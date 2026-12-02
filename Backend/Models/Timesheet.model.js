@@ -86,14 +86,34 @@ const timesheetSchema = new mongoose.Schema(
     },
 
     submitted_at: { type: Date, default: null },
-    approved_by: { type: mongoose.Schema.Types.ObjectId, default: null },
-    rejected_by: { type: mongoose.Schema.Types.ObjectId, default: null },
+
+    approved_by: {
+      type: mongoose.Schema.Types.ObjectId,
+      default: null,
+    },
+    approved_by_model: {
+      type: String,
+      enum: ["User", "Manager", "Admin", "SuperAdmin"],
+      default: null,
+    },
+
+    rejected_by: {
+      type: mongoose.Schema.Types.ObjectId,
+      default: null,
+    },
+    rejected_by_model: {
+      type: String,
+      enum: ["User", "Manager", "Admin", "SuperAdmin"],
+      default: null,
+    },
+
+    remarks: { type: String, trim: true, maxlength: 500, default: "" },
     remarks: { type: String, trim: true, maxlength: 500, default: "" },
 
     escalation_level: { type: Number, default: 0 },
     last_escalated_at: { type: Date, default: null },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 timesheetSchema.index(

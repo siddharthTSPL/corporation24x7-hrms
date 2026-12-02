@@ -393,6 +393,11 @@ const approveTimesheet = async (req, res, next) => {
 
   timesheet.status = "approved";
   timesheet.approved_by = actor.id;
+  timesheet.approved_by_model = actor.model;
+
+  timesheet.rejected_by = null;
+  timesheet.rejected_by_model = null;
+
   timesheet.remarks = remarks || "";
   timesheet.currentHandler = null;
   timesheet.currentHandlerModel = null;
@@ -427,6 +432,11 @@ const rejectTimesheet = async (req, res, next) => {
 
   timesheet.status = "rejected";
   timesheet.rejected_by = actor.id;
+  timesheet.rejected_by_model = actor.model;
+
+  timesheet.approved_by = null;
+  timesheet.approved_by_model = null;
+
   timesheet.remarks = remarks;
   timesheet.currentHandler = null;
   timesheet.currentHandlerModel = null;
@@ -607,20 +617,28 @@ const EMPLOYEE_MODELS = { User, Manager, Admin };
 // Timesheet.approved_by / rejected_by don't record which collection they
 // belong to, so resolving a display name means a best-effort lookup across
 // all three actor collections (cached per report run to avoid repeat queries).
-const resolveActorName = async (id, cache) => {
-  if (!id) return null;
-  const key = id.toString();
+const resolveActorName = async (id, model, cache) => {
+  if (!id || !model) return null;
+
+  if (model === "SuperAdmin") return "Super Admin";
+
+  const Model = EMPLOYEE_MODELS[model];
+
+  if (!Model) return null;
+
+  const key = `${model}:${id.toString()}`;
+
   if (cache.has(key)) return cache.get(key);
-  for (const Model of Object.values(EMPLOYEE_MODELS)) {
-    const doc = await Model.findById(id).select("f_name l_name").lean();
-    if (doc) {
-      const name = `${doc.f_name || ""} ${doc.l_name || ""}`.trim() || null;
-      cache.set(key, name);
-      return name;
-    }
-  }
-  cache.set(key, null);
-  return null;
+
+  const doc = await Model.findById(id).select("f_name l_name").lean();
+
+  const name = doc
+    ? `${doc.f_name || ""} ${doc.l_name || ""}`.trim() || null
+    : null;
+
+  cache.set(key, name);
+
+  return name;
 };
 
 // "Off" placeholder rows (week-off/holiday days with no logged entry) have
@@ -706,10 +724,17 @@ const getTimesheetDetailedReport = async (req, res, next) => {
   if (billable !== undefined) logFilter.billable = billable === "true";
 
   let logs = await TimeLog.find(logFilter)
-    .populate({ path: "logged_by", select: "f_name l_name work_email designation department" })
+    .populate({
+      path: "logged_by",
+      select: "f_name l_name work_email designation department",
+    })
     .populate({ path: "job", select: "title project max_hours_per_day" })
     .populate({ path: "project", select: "name code" })
-    .populate({ path: "timesheet", select: "status approved_by rejected_by remarks week_start week_end" })
+    .populate({
+      path: "timesheet",
+      select:
+        "status approved_by approved_by_model rejected_by rejected_by_model remarks week_start week_end",
+    })
     .sort({ log_date: 1 })
     .lean();
 
@@ -745,10 +770,19 @@ const getTimesheetDetailedReport = async (req, res, next) => {
     let approvedByName = null;
     let rejectedByName = null;
     if (ts?.status === "approved" && ts.approved_by) {
-      approvedByName = await resolveActorName(ts.approved_by, nameCache);
+      approvedByName = await resolveActorName(
+        ts.approved_by,
+        ts.approved_by_model,
+        nameCache,
+      );
     }
+
     if (ts?.status === "rejected" && ts.rejected_by) {
-      rejectedByName = await resolveActorName(ts.rejected_by, nameCache);
+      rejectedByName = await resolveActorName(
+        ts.rejected_by,
+        ts.rejected_by_model,
+        nameCache,
+      );
     }
 
     const isOffDay = log.day_type === "week_off" || log.day_type === "holiday";
