@@ -284,6 +284,10 @@ const joinRoom = async (socket, actor, person, roomKey, { audio = true, video } 
   socket.data.callRooms = socket.data.callRooms || new Set();
   socket.data.callRooms.add(roomKey);
 
+  // Same person coming back after a network drop: their old (disconnected) peer is still inside its grace period.
+  // Remove it now that the new peer exists, so nobody sees them leave + re-enter and they never hit the lobby / lock.
+  if (!alreadyIn) await dropStalePeers(socket, actor.key, roomKey);
+
   if (!alreadyIn) {
     // a second person picked up => the call is live
     if (room.status === "ringing" && distinctCount >= 2) {
@@ -419,6 +423,40 @@ const leaveRoom = async (socket, roomKey, reason = "hangup") => {
   if (r.empty) return finalizeRoom(room, room.status === "ringing" ? "cancelled" : "all_left");
   // a 1:1 call is over as soon as either side hangs up
   if (room.kind === "direct" && r.personGone && room.status === "active") return finalizeRoom(room, "hangup");
+};
+
+// ---------- weak network: grace period instead of an instant "kick" ----------
+// When a socket drops (bad wifi / mobile data) the person is NOT removed from the call straight away. They stay
+// "in the call" for CALL_DISCONNECT_GRACE_MS (their audio keeps flowing, the media transports are separate UDP
+// connections). If they reconnect in time, joinRoom() swaps the old peer for the new one without any lobby /
+// "locked" / "left the meeting" side effects. Only after the grace period do they really leave.
+const GRACE_MS = Math.max(0, parseInt(process.env.CALL_DISCONNECT_GRACE_MS, 10) || 120000);
+const pendingLeaves = new Map(); // old socketId -> { socket, actorKey, roomKeys:Set, timer }
+
+const scheduleLeaveOnDisconnect = (socket, actorKey) => {
+  const roomKeys = new Set(socket.data.callRooms || []);
+  if (!roomKeys.size) return;
+  const entry = { socket, actorKey, roomKeys, timer: null };
+  entry.timer = setTimeout(() => {
+    pendingLeaves.delete(socket.id);
+    for (const roomKey of entry.roomKeys) {
+      leaveRoom(socket, roomKey, "disconnected").catch((e) => console.error("[call] grace leave failed:", e.message));
+    }
+  }, GRACE_MS);
+  if (entry.timer.unref) entry.timer.unref();
+  pendingLeaves.set(socket.id, entry);
+};
+
+const dropStalePeers = async (newSocket, actorKey, roomKey) => {
+  for (const [sid, entry] of [...pendingLeaves]) {
+    if (sid === newSocket.id || entry.actorKey !== actorKey || !entry.roomKeys.has(roomKey)) continue;
+    entry.roomKeys.delete(roomKey);
+    if (!entry.roomKeys.size) {
+      clearTimeout(entry.timer);
+      pendingLeaves.delete(sid);
+    }
+    await leaveRoom(entry.socket, roomKey, "reconnected").catch((e) => console.error("[call] stale peer cleanup failed:", e.message));
+  }
 };
 
 const declineCall = async (actor, roomKey, reason = "declined") => {
@@ -610,6 +648,7 @@ module.exports = {
   joinRoom,
   inviteToGroupCall,
   leaveRoom,
+  scheduleLeaveOnDisconnect,
   declineCall,
   endForAll,
   kickPeer,

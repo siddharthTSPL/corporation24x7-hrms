@@ -43,7 +43,9 @@ const CFG = {
   // paused on the server (audio + screen share keep flowing). Videos come back once it stays above HIGH_BPS.
   lowBps: int(process.env.SFU_LOW_BPS, 250000),
   highBps: int(process.env.SFU_HIGH_BPS, 500000),
-  lowHoldMs: int(process.env.SFU_LOW_HOLD_MS, 2000),
+  lowHoldMs: int(process.env.SFU_LOW_HOLD_MS, 1500),
+  // Upload limit per sender (camera layers + screen share together). Must be >= what clients send.
+  maxIncomingBps: int(process.env.SFU_MAX_INCOMING_BPS, 2500000),
   highHoldMs: int(process.env.SFU_HIGH_HOLD_MS, 8000),
 };
 
@@ -143,20 +145,22 @@ const makeTransport = (rec, sending) =>
     enableUdp: true,
     enableTcp: true,
     preferUdp: true,
-    initialAvailableOutgoingBitrate: 600000,
+    // start cautious: on a weak link the first burst must not crowd out audio
+    initialAvailableOutgoingBitrate: 400000,
   }).then(async (t) => {
-    if (sending) await t.setMaxIncomingBitrate(1500000).catch(() => {});
+    if (sending) await t.setMaxIncomingBitrate(CFG.maxIncomingBps).catch(() => {});
     return t;
   });
 
 // ------------------------------------------------------------------ weak network: audio first
 
-// Pause / resume the camera videos of one listener depending on their estimated downlink.
+// Pause / resume the camera AND screen-share videos of one listener depending on their estimated downlink.
+// Audio (voice + screen-share audio) is never paused, so on a bad link people still hear everything.
 const setLowBandwidth = (peer, low) => {
   if (peer.closed || peer.lowBw === low) return;
   peer.lowBw = low;
   for (const rec of peer.consumers.values()) {
-    if (rec.source !== "cam") continue;
+    if (rec.source !== "cam" && rec.source !== "screen") continue;
     rec.held = low;
     (low ? rec.consumer.pause() : rec.consumer.resume()).catch(() => {});
   }
@@ -440,7 +444,7 @@ const addConsumer = async (sr, viewer, producerId, info, spatial) => {
   const rec = { consumer, producerId, owner: info.owner, source: info.source, spatial: null, held: false };
   // Audio gets bandwidth before any video, so on a weak link voice stays clear while video degrades.
   if (consumer.kind === "audio") consumer.setPriority(255).catch(() => {});
-  if (viewer.lowBw && info.source === "cam") rec.held = true;
+  if (viewer.lowBw && (info.source === "cam" || info.source === "screen")) rec.held = true;
   viewer.consumers.set(consumer.id, rec);
   viewer.byProducer.set(producerId, rec);
   consumer.on("producerclose", () => dropConsumer(viewer, consumer.id));

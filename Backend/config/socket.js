@@ -137,8 +137,10 @@ const initSocket = (httpServer) => {
     cors: { origin: allowedOrigins, credentials: true },
     // websocket first, long-polling as a fallback (IIS/proxies without WS support).
     transports: ["polling", "websocket"],
-    pingInterval: 25000,
-    pingTimeout: 20000,
+    // Weak networks: be patient before declaring a client dead (a slow ping answer is not a dropped user).
+    pingInterval: 20000,
+    pingTimeout: 60000,
+    connectTimeout: 45000,
     // IIS / ARR / nginx buffer or re-compress long-poll responses, which makes
     // live events show up late ("only after refresh"). Keep payloads untouched.
     httpCompression: false,

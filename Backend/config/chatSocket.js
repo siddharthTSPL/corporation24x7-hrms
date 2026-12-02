@@ -368,12 +368,12 @@ const registerChatSocket = (io, socket) => {
   // ----- disconnect: leave every call, flip presence -----
   socket.on("disconnect", async () => {
     controls.leaveAllLobbies(socket);
-    for (const roomKey of [...(socket.data.callRooms || [])]) {
-      try {
-        await calls.leaveRoom(socket, roomKey, "disconnected");
-      } catch (err) {
-        console.error("[socket] leave-on-disconnect failed:", err.message);
-      }
+    // Do NOT drop the person from the call the moment their socket dies (weak network = "kicked").
+    // They keep their place for a grace period and are swapped in place when they reconnect.
+    try {
+      calls.scheduleLeaveOnDisconnect(socket, actor.key);
+    } catch (err) {
+      console.error("[socket] schedule leave failed:", err.message);
     }
     if (!isGuest && presence.remove(actor.key, socket.id)) {
       emitToOrganisation(actor.organisation_id, "presence:update", { key: actor.key, ...presence.publicState(actor.key) });
