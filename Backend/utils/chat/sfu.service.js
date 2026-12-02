@@ -35,18 +35,40 @@ const CFG = {
   port: int(process.env.MEDIASOUP_PORT, 40000),
   listenIp: process.env.MEDIASOUP_LISTEN_IP || "0.0.0.0",
   announced: process.env.MEDIASOUP_ANNOUNCED_IP || "",
-  peersPerRouter: int(process.env.SFU_PEERS_PER_ROUTER, 150),
+  // 25 people per router => a 100-person meeting is spread over 4 CPU cores instead of piling onto one
+  peersPerRouter: int(process.env.SFU_PEERS_PER_ROUTER, 25),
   allBelow: int(process.env.SFU_ALL_BELOW, 24),
   audioMax: int(process.env.SFU_AUDIO_MAX, 16),
-  videoMax: int(process.env.SFU_VIDEO_MAX, 9, 0),
+  // videos per viewer: 15 = one full page of tiles (16 tiles incl. yourself). The viewer's screen can lower it (see setView).
+  videoMax: int(process.env.SFU_VIDEO_MAX, 15, 0),
+  // Very big rooms (more than LARGE_ABOVE people): fewer videos per viewer, and in a smaller size, so the server's upload
+  // and every viewer's download stay small. Voice is not affected.
+  largeAbove: int(process.env.SFU_LARGE_ABOVE, 24),
+  videoMaxLarge: int(process.env.SFU_VIDEO_MAX_LARGE, 15, 0),
+  // rooms up to this size get clear 360p pictures; bigger rooms get small pictures (server upload grows with people x videos)
+  clearUpTo: int(process.env.SFU_CLEAR_UP_TO, 50),
+  // Weak-network protection (like Google Meet): when a listener's downlink estimate stays below LOW_BPS while video is
+  // flowing, their CAMERA videos are switched off on the server (avatar shown, audio + screen share keep flowing).
+  // Because audio-only traffic can never raise the estimate, every PROBE_MS the videos are switched on for a TRIAL_MS
+  // test: they stay on if the estimate reaches HIGH_BPS, otherwise they go off again. So video always comes back by itself.
+  lowBps: int(process.env.SFU_LOW_BPS, 150000),
+  highBps: int(process.env.SFU_HIGH_BPS, 300000),
+  lowHoldMs: int(process.env.SFU_LOW_HOLD_MS, 4000),
+  graceMs: int(process.env.SFU_BW_GRACE_MS, 10000), // after joining, the estimate needs time to ramp up
+  probeMs: int(process.env.SFU_PROBE_MS, 20000),
+  trialMs: int(process.env.SFU_TRIAL_MS, 10000),
+  trialLowMs: int(process.env.SFU_TRIAL_LOW_MS, 5000),
+  trialHighMs: int(process.env.SFU_TRIAL_HIGH_MS, 3000),
+  // Upload limit per sender (camera layers + screen share together). Must be >= what clients send.
+  maxIncomingBps: int(process.env.SFU_MAX_INCOMING_BPS, 2500000),
 };
 
 const MEDIA_CODECS = [
   { kind: "audio", mimeType: "audio/opus", clockRate: 48000, channels: 2, parameters: { useinbandfec: 1, usedtx: 1 } },
-  { kind: "video", mimeType: "video/VP8", clockRate: 90000, parameters: { "x-google-start-bitrate": 1000 } },
+  { kind: "video", mimeType: "video/VP8", clockRate: 90000, parameters: { "x-google-start-bitrate": 400 } },
   {
     kind: "video", mimeType: "video/H264", clockRate: 90000,
-    parameters: { "packetization-mode": 1, "profile-level-id": "42e01f", "level-asymmetry-allowed": 1, "x-google-start-bitrate": 1000 },
+    parameters: { "packetization-mode": 1, "profile-level-id": "42e01f", "level-asymmetry-allowed": 1, "x-google-start-bitrate": 400 },
   },
 ];
 
@@ -91,7 +113,7 @@ const getRoom = (roomKey) => {
   let sr = sfuRooms.get(roomKey);
   if (!sr) {
     sr = {
-      roomKey, routers: [], peers: new Map(), speakers: [], producerOwner: new Map(), pipes: new Map(),
+      roomKey, routers: [], peers: new Map(), views: new Map(), speakers: [], producerOwner: new Map(), pipes: new Map(),
       q: Promise.resolve(), syncTimer: null, syncing: false, again: false, closed: false, breakoutWas: false,
     };
     sfuRooms.set(roomKey, sr);
@@ -137,17 +159,108 @@ const makeTransport = (rec, sending) =>
     enableUdp: true,
     enableTcp: true,
     preferUdp: true,
-    initialAvailableOutgoingBitrate: 1000000,
+    // start cautious: on a weak link the first burst must not crowd out audio
+    initialAvailableOutgoingBitrate: 400000,
   }).then(async (t) => {
-    if (sending) await t.setMaxIncomingBitrate(3000000).catch(() => {});
+    if (sending) await t.setMaxIncomingBitrate(CFG.maxIncomingBps).catch(() => {});
     return t;
   });
+
+// ------------------------------------------------------------------ weak network: audio first
+
+// Switch one listener's CAMERA videos off / on (audio and screen share are never touched).
+const holdCams = (peer, hold) => {
+  for (const rec of peer.consumers.values()) {
+    if (rec.source !== "cam") continue;
+    rec.held = hold;
+    (hold ? rec.consumer.pause() : rec.consumer.resume()).catch(() => {});
+  }
+};
+
+const setLowBandwidth = (peer, low) => {
+  if (peer.closed || peer.lowBw === low) return;
+  peer.lowBw = low;
+  peer.bwTrial = false;
+  holdCams(peer, low);
+  emit(peer.id, "sfu:bandwidth", { roomKey: peer.roomKey, low });
+};
+
+// true when this listener is really receiving at least one live camera video (so the estimate is measured under load)
+const receivingVideo = (peer) => {
+  for (const rec of peer.consumers.values()) {
+    if (rec.source === "cam" && !rec.held && !rec.consumer.closed && !rec.consumer.paused && !rec.consumer.producerPaused) return true;
+  }
+  return false;
+};
+
+const watchBandwidth = (peer) => {
+  const t = peer.recv;
+  const st = { since: Date.now(), below: 0, above: 0, heldAt: 0, trialUntil: 0 };
+  const hold = () => {
+    peer.bwTrial = false;
+    st.heldAt = Date.now();
+    st.below = 0;
+    st.above = 0;
+    holdCams(peer, true);
+  };
+  // while videos are off only audio flows, so the estimate says nothing: test again from time to time
+  peer.bwTimer = setInterval(() => {
+    if (peer.closed) return clearInterval(peer.bwTimer);
+    if (!peer.lowBw) return;
+    const now = Date.now();
+    if (peer.bwTrial) {
+      if (now >= st.trialUntil) hold(); // trial inconclusive: videos off again
+    } else if (now - st.heldAt >= CFG.probeMs) {
+      peer.bwTrial = true;
+      st.trialUntil = now + CFG.trialMs;
+      st.below = 0;
+      st.above = 0;
+      holdCams(peer, false);
+    }
+  }, 1000);
+  if (peer.bwTimer.unref) peer.bwTimer.unref();
+
+  t.enableTraceEvent(["bwe"]).catch(() => {});
+  t.on("trace", (tr) => {
+    if (peer.closed || !tr || tr.type !== "bwe" || tr.direction !== "out") return;
+    const bps = tr.info && Number(tr.info.availableBitrate);
+    if (!Number.isFinite(bps) || bps <= 0) return;
+    const now = Date.now();
+    if (now - st.since < CFG.graceMs) return;
+    if (peer.lowBw && !peer.bwTrial) return; // videos are off: audio-only estimate means nothing
+    if (!receivingVideo(peer)) {
+      st.below = 0;
+      st.above = 0;
+      return;
+    }
+    if (bps < CFG.lowBps) {
+      st.above = 0;
+      st.below = st.below || now;
+      if (!peer.lowBw && now - st.below >= CFG.lowHoldMs) {
+        setLowBandwidth(peer, true);
+        st.heldAt = now;
+        st.below = 0;
+      } else if (peer.bwTrial && now - st.below >= CFG.trialLowMs) hold();
+    } else if (bps >= CFG.highBps) {
+      st.below = 0;
+      st.above = st.above || now;
+      if (peer.bwTrial && now - st.above >= CFG.trialHighMs) {
+        setLowBandwidth(peer, false); // link is fine again: videos stay on
+        st.above = 0;
+      }
+    } else {
+      st.below = 0;
+      st.above = 0;
+    }
+  });
+};
 
 // ------------------------------------------------------------------ peers
 
 const closePeer = (sr, peer) => {
   if (peer.closed) return;
   peer.closed = true;
+  clearInterval(peer.bwTimer);
   try { peer.send && peer.send.close(); } catch { /* closed */ }
   try { peer.recv && peer.recv.close(); } catch { /* closed */ }
   for (const id of peer.producers.keys()) sr.producerOwner.delete(id);
@@ -178,10 +291,11 @@ const init = async (roomKey, socketId) => {
     const routerRec = await pickRouter(sr);
     const peer = {
       id: socketId, roomKey, routerRec, send: null, recv: null, rtpCapabilities: null, ready: false, closed: false,
-      producers: new Map(), bySource: new Map(), consumers: new Map(), byProducer: new Map(),
+      producers: new Map(), bySource: new Map(), consumers: new Map(), byProducer: new Map(), lowBw: false,
     };
     peer.send = await makeTransport(routerRec, true);
     peer.recv = await makeTransport(routerRec, false);
+    watchBandwidth(peer);
     routerRec.peers += 1;
     routerRec.worker.load += 1;
     sr.peers.set(socketId, peer);
@@ -241,7 +355,26 @@ const closeProducerById = async (roomKey, socketId, { producerId }) => {
 const resumeConsumer = async (roomKey, socketId, { consumerId }) => {
   const { peer } = getPeer(roomKey, socketId);
   const rec = peer.consumers.get(String(consumerId));
-  if (rec) await rec.consumer.resume();
+  if (rec && !rec.held) await rec.consumer.resume();
+};
+
+// Network changed (wifi <-> mobile data) or dropped for a moment: the client asks for new ICE credentials and
+// calls transport.restartIce({ iceParameters }) so audio / video recover without rejoining the meeting.
+const restartIce = async (roomKey, socketId, { transportId }) => {
+  const { peer } = getPeer(roomKey, socketId);
+  const t = peer.send && peer.send.id === transportId ? peer.send : peer.recv && peer.recv.id === transportId ? peer.recv : null;
+  if (!t) throw err("Unknown transport.", 404);
+  return { iceParameters: await t.restartIce() };
+};
+
+// The viewer tells us how many video tiles fit on their screen (phone 5, laptop 15): we never send more videos than that.
+const setView = async (roomKey, socketId, { maxVideos }) => {
+  const sr = getRoom(roomKey);
+  const n = Math.max(1, Math.min(32, parseInt(maxVideos, 10) || 0));
+  if (!parseInt(maxVideos, 10)) return;
+  if (sr.views.get(socketId) === n) return;
+  sr.views.set(socketId, n);
+  scheduleSync(sr);
 };
 
 const removePeer = (roomKey, socketId) => {
@@ -249,6 +382,7 @@ const removePeer = (roomKey, socketId) => {
   const peer = sr && sr.peers.get(socketId);
   if (!peer) return;
   closePeer(sr, peer);
+  sr.views.delete(socketId);
   sr.speakers = sr.speakers.filter((id) => id !== socketId);
   scheduleSync(sr);
 };
@@ -274,8 +408,12 @@ const onVolumes = (sr, volumes) => {
     if (id && !ids.includes(id)) ids.push(id);
   }
   if (!ids.length) return;
+  const top = Math.max(CFG.audioMax, CFG.videoMax);
+  const before = sr.speakers.slice(0, top).join("|");
   sr.speakers = [...ids, ...sr.speakers.filter((id) => !ids.includes(id))].slice(0, 64);
-  scheduleSync(sr);
+  // small rooms: everybody hears everybody, the ranking does not matter. Big rooms: only re-plan when the set of
+  // loudest people changed (re-planning 100 listeners 4 times a second would waste CPU for nothing).
+  if (sr.peers.size > CFG.allBelow && sr.speakers.slice(0, top).join("|") !== before) scheduleSync(sr);
 };
 
 const scheduleSync = (sr) => {
@@ -283,7 +421,7 @@ const scheduleSync = (sr) => {
   sr.syncTimer = setTimeout(() => {
     sr.syncTimer = null;
     runSync(sr).catch((e) => console.error("[sfu] sync failed:", e.message));
-  }, 200);
+  }, sr.peers.size > CFG.allBelow ? 700 : 200);
   if (sr.syncTimer.unref) sr.syncTimer.unref();
 };
 
@@ -319,6 +457,10 @@ const breakoutActive = (rr) => !!(rr.live && rr.live.breakout && rr.live.breakou
 
 const wantedFor = (sr, rr, viewer, ranked, presenters) => {
   const small = sr.peers.size <= CFG.allBelow;
+  // how many videos this viewer can see: server limit, and never more than the tiles on the viewer's screen (phones: 5)
+  const view = sr.views.get(viewer.id);
+  const videoMaxBase = sr.peers.size > CFG.largeAbove ? CFG.videoMaxLarge : CFG.videoMax;
+  const videoMax = view !== undefined ? Math.min(videoMaxBase, view) : videoMaxBase;
   const bo = breakoutActive(rr);
   const live = bo ? require("./meetingLive.service") : null;
   const allowed = (id) => id !== viewer.id && sr.peers.has(id) && (!bo || live.canSignal(rr, viewer.id, id));
@@ -330,10 +472,12 @@ const wantedFor = (sr, rr, viewer, ranked, presenters) => {
   let a = 0;
   let v = 0;
   for (const id of ranked) {
-    if (!small && a >= CFG.audioMax && v >= CFG.videoMax) break;
+    if (!small && a >= CFG.audioMax && v >= videoMax) break;
     if (!allowed(id)) continue;
-    if (small || a < CFG.audioMax) { add(id, "mic"); a += 1; }
-    if (small || v < CFG.videoMax) { add(id, "cam"); v += 1; }
+    // count a slot only when that person really has a mic / camera running: people with the camera off must not use up the 15 video places
+    const src = sr.peers.get(id).bySource;
+    if ((small || a < CFG.audioMax) && src.has("mic")) { add(id, "mic"); a += 1; }
+    if (v < videoMax && src.has("cam")) { add(id, "cam"); v += 1; }
   }
   for (const id of presenters) {
     if (!allowed(id)) continue;
@@ -364,7 +508,12 @@ const ensurePiped = (sr, producerId, from, to) => {
   return sr.pipes.get(key);
 };
 
-const spatialFor = (camCount) => (camCount <= 4 ? 2 : camCount <= 9 ? 1 : 0);
+// which simulcast size a viewer gets: 720p for a few people, 360p up to 16 videos (clear in a 4x4 grid), small pictures
+// only in huge rooms (more than CLEAR_UP_TO people) where the server's upload would otherwise explode.
+const spatialFor = (camCount, large = false, huge = false) => {
+  if (large) return huge ? (camCount <= 4 ? 1 : 0) : camCount <= 16 ? 1 : 0;
+  return camCount <= 4 ? 2 : camCount <= 16 ? 1 : 0;
+};
 
 const setLayers = (rec, spatial) => {
   if (rec.source !== "cam" || rec.spatial === spatial) return;
@@ -382,7 +531,10 @@ const addConsumer = async (sr, viewer, producerId, info, spatial) => {
     consumer.close();
     return;
   }
-  const rec = { consumer, producerId, owner: info.owner, source: info.source, spatial: null };
+  const rec = { consumer, producerId, owner: info.owner, source: info.source, spatial: null, held: false };
+  // Audio gets bandwidth before any video, so on a weak link voice stays clear while video degrades.
+  if (consumer.kind === "audio") consumer.setPriority(255).catch(() => {});
+  if (viewer.lowBw && !viewer.bwTrial && info.source === "cam") rec.held = true;
   viewer.consumers.set(consumer.id, rec);
   viewer.byProducer.set(producerId, rec);
   consumer.on("producerclose", () => dropConsumer(viewer, consumer.id));
@@ -410,7 +562,7 @@ const syncViewer = async (sr, rr, viewer, ranked, presenters) => {
   }
   let cams = 0;
   for (const info of want.values()) if (info.source === "cam") cams += 1;
-  const spatial = spatialFor(cams);
+  const spatial = spatialFor(cams, sr.peers.size > CFG.largeAbove, sr.peers.size > CFG.clearUpTo);
   for (const [producerId, info] of want) {
     const have = viewer.byProducer.get(producerId);
     if (have) setLayers(have, spatial);
@@ -436,4 +588,4 @@ const stats = () => ({
   consumers: [...sfuRooms.values()].reduce((n, r) => n + [...r.peers.values()].reduce((m, p) => m + p.consumers.size, 0), 0),
 });
 
-module.exports = { init, connectTransport, ready, produce, closeProducerById, resumeConsumer, removePeer, closeRoom, stats, CFG };
+module.exports = { init, connectTransport, restartIce, ready, produce, closeProducerById, resumeConsumer, setView, removePeer, closeRoom, stats, CFG };

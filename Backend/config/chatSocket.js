@@ -11,6 +11,7 @@ const rooms = require("../utils/chat/callRooms");
 const controls = require("../utils/chat/meetingControls.service");
 const live = require("../utils/chat/meetingLive.service");
 const sfu = require("../utils/chat/sfu.service");
+const { getIceServers } = require("../utils/chat/ice.utils");
 const presence = require("../utils/chat/presence");
 const { resolvePeople, personKey } = require("../utils/chat/people.utils");
 const { emitToOrganisation } = require("./socket");
@@ -30,8 +31,8 @@ const allow = (socket, bucket, max, windowMs) => {
 // no inviting, no host controls. Everything else is refused before the handler runs.
 const GUEST_EVENTS = new Set([
   "chat:whoami", "call:join", "call:leave", "call:signal", "call:media-state",
-  "sfu:init", "sfu:ready", "sfu:connect", "sfu:produce", "sfu:producer-close", "sfu:consumer-resume",
-  "call:screen-share:start", "call:screen-share:stop",
+  "sfu:init", "sfu:ready", "sfu:connect", "sfu:restart-ice", "sfu:produce", "sfu:producer-close", "sfu:consumer-resume", "sfu:view",
+  "call:screen-share:start", "call:screen-share:stop", "call:net-report",
   "call:hand:raise", "call:hand:lower", "call:reaction",
   "meeting:state", "meeting:lobby-leave",
   // live extras guests may use: see the room's state, captions, Q&A, pulse, whiteboard (view only)
@@ -199,10 +200,29 @@ const registerChatSocket = (io, socket) => {
 
   on("sfu:init", async ({ roomKey }) => {
     if (!allow(socket, "sfuinit", 10, 60000)) throw tooMany();
-    return sfu.init(inCall(roomKey), socket.id);
+    // iceServers (STUN + TURN) are handed to the client so media still connects on networks that block UDP / odd ports.
+    const media = await sfu.init(inCall(roomKey), socket.id);
+    return { ...media, iceServers: getIceServers(actor.key) };
   });
   on("sfu:connect", async (p) => sfu.connectTransport(inCall(p.roomKey), socket.id, { transportId: String(p.transportId || ""), dtlsParameters: p.dtlsParameters }));
+  on("sfu:restart-ice", async (p) => {
+    if (!allow(socket, "sfuice", 20, 60000)) throw tooMany();
+    return sfu.restartIce(inCall(p.roomKey), socket.id, { transportId: String(p.transportId || "") });
+  });
+  on("sfu:view", async (p) => sfu.setView(inCall(p.roomKey), socket.id, { maxVideos: p.maxVideos }));
   on("sfu:ready", async (p) => sfu.ready(inCall(p.roomKey), socket.id, { rtpCapabilities: p.rtpCapabilities }));
+
+  // Network health sample from the client (about every 10 s while in a call), logged as ONE json line per sample:
+  //   grep "[net-report]" in your node log. Set NET_REPORT_LOG=0 to switch it off.
+  //   up = upload estimate (bps), rtt (ms), tp = connection path e.g. "relay/tcp", loss / jit = what the server saw of this
+  //   user's audio, conceal = % of received audio that had to be faked (audible glitches), held = camera paused for weak upload.
+  on("call:net-report", async (p) => {
+    if (process.env.NET_REPORT_LOG === "0") return;
+    if (!allow(socket, "netrep", 12, 60000)) return;
+    const n = (v) => (Number.isFinite(Number(v)) ? Math.round(Number(v) * 100) / 100 : null);
+    const s = (v, len = 24) => String(v == null ? "" : v).slice(0, len);
+    console.log("[net-report]", JSON.stringify({ u: s(actor.key, 40), r: s(p.roomKey, 48), up: n(p.upBps), rtt: n(p.rttMs), tp: s(p.path), loss: n(p.audioLossPct), jit: n(p.audioJitterMs), conceal: n(p.concealPct), held: !!p.uplinkHeld, low: !!p.lowBw, net: s(p.netType) }));
+  });
   on("sfu:produce", async (p) => {
     if (!allow(socket, "sfuproduce", 30, 10000)) throw tooMany();
     return sfu.produce(inCall(p.roomKey), socket.id, { transportId: String(p.transportId || ""), kind: p.kind, rtpParameters: p.rtpParameters, appData: p.appData });
@@ -213,14 +233,15 @@ const registerChatSocket = (io, socket) => {
     return sfu.resumeConsumer(inCall(p.roomKey), socket.id, { consumerId: p.consumerId });
   });
 
-  on("call:media-state", async ({ roomKey, audio, video, screen }) => {
+  on("call:media-state", async ({ roomKey, audio, video, screen, weak }) => {
     const room = rooms.get(String(roomKey));
     const peer = room && room.peers.get(socket.id);
     if (!peer) throw Object.assign(new Error("You are not in this call."), { statusCode: 403 });
     if (typeof audio === "boolean") peer.audio = audio;
     if (typeof video === "boolean") peer.video = video;
     if (typeof screen === "boolean") peer.screen = screen;
-    socket.to(`call:${room.roomKey}`).emit("call:media-state", { roomKey: room.roomKey, socketId: socket.id, key: actor.key, audio: peer.audio, video: peer.video, screen: peer.screen });
+    if (typeof weak === "boolean") peer.weak = weak; // sender's upload is weak: camera is switched off automatically
+    socket.to(`call:${room.roomKey}`).emit("call:media-state", { roomKey: room.roomKey, socketId: socket.id, key: actor.key, audio: peer.audio, video: peer.video, screen: peer.screen, weak: !!peer.weak });
   });
 
   // One presenter at a time. The share itself is just another video track the
@@ -359,14 +380,16 @@ const registerChatSocket = (io, socket) => {
   on("meeting:qa:delete", L(live.qaDelete));
 
   // ----- disconnect: leave every call, flip presence -----
-  socket.on("disconnect", async () => {
+  socket.on("disconnect", async (reason) => {
     controls.leaveAllLobbies(socket);
-    for (const roomKey of [...(socket.data.callRooms || [])]) {
-      try {
-        await calls.leaveRoom(socket, roomKey, "disconnected");
-      } catch (err) {
-        console.error("[socket] leave-on-disconnect failed:", err.message);
-      }
+    // why did the socket die? ("ping timeout", "transport close", "transport error"...) - the key to weak-network debugging
+    if (socket.data.callRooms && socket.data.callRooms.size) console.log(`[net] ${actor.key} socket closed while in a call: reason=${reason}`);
+    // Do NOT drop the person from the call the moment their socket dies (weak network = "kicked").
+    // They keep their place for a grace period and are swapped in place when they reconnect.
+    try {
+      calls.scheduleLeaveOnDisconnect(socket, actor.key);
+    } catch (err) {
+      console.error("[socket] schedule leave failed:", err.message);
     }
     if (!isGuest && presence.remove(actor.key, socket.id)) {
       emitToOrganisation(actor.organisation_id, "presence:update", { key: actor.key, ...presence.publicState(actor.key) });
