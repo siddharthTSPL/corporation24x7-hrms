@@ -31,7 +31,7 @@ const allow = (socket, bucket, max, windowMs) => {
 // no inviting, no host controls. Everything else is refused before the handler runs.
 const GUEST_EVENTS = new Set([
   "chat:whoami", "call:join", "call:leave", "call:signal", "call:media-state",
-  "sfu:init", "sfu:ready", "sfu:connect", "sfu:restart-ice", "sfu:produce", "sfu:producer-close", "sfu:consumer-resume",
+  "sfu:init", "sfu:ready", "sfu:connect", "sfu:restart-ice", "sfu:produce", "sfu:producer-close", "sfu:consumer-resume", "sfu:view",
   "call:screen-share:start", "call:screen-share:stop", "call:net-report",
   "call:hand:raise", "call:hand:lower", "call:reaction",
   "meeting:state", "meeting:lobby-leave",
@@ -209,6 +209,7 @@ const registerChatSocket = (io, socket) => {
     if (!allow(socket, "sfuice", 20, 60000)) throw tooMany();
     return sfu.restartIce(inCall(p.roomKey), socket.id, { transportId: String(p.transportId || "") });
   });
+  on("sfu:view", async (p) => sfu.setView(inCall(p.roomKey), socket.id, { maxVideos: p.maxVideos }));
   on("sfu:ready", async (p) => sfu.ready(inCall(p.roomKey), socket.id, { rtpCapabilities: p.rtpCapabilities }));
 
   // Network health sample from the client (about every 10 s while in a call), logged as ONE json line per sample:
@@ -232,14 +233,15 @@ const registerChatSocket = (io, socket) => {
     return sfu.resumeConsumer(inCall(p.roomKey), socket.id, { consumerId: p.consumerId });
   });
 
-  on("call:media-state", async ({ roomKey, audio, video, screen }) => {
+  on("call:media-state", async ({ roomKey, audio, video, screen, weak }) => {
     const room = rooms.get(String(roomKey));
     const peer = room && room.peers.get(socket.id);
     if (!peer) throw Object.assign(new Error("You are not in this call."), { statusCode: 403 });
     if (typeof audio === "boolean") peer.audio = audio;
     if (typeof video === "boolean") peer.video = video;
     if (typeof screen === "boolean") peer.screen = screen;
-    socket.to(`call:${room.roomKey}`).emit("call:media-state", { roomKey: room.roomKey, socketId: socket.id, key: actor.key, audio: peer.audio, video: peer.video, screen: peer.screen });
+    if (typeof weak === "boolean") peer.weak = weak; // sender's upload is weak: camera is switched off automatically
+    socket.to(`call:${room.roomKey}`).emit("call:media-state", { roomKey: room.roomKey, socketId: socket.id, key: actor.key, audio: peer.audio, video: peer.video, screen: peer.screen, weak: !!peer.weak });
   });
 
   // One presenter at a time. The share itself is just another video track the
