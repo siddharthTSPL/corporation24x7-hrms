@@ -39,14 +39,20 @@ const CFG = {
   allBelow: int(process.env.SFU_ALL_BELOW, 24),
   audioMax: int(process.env.SFU_AUDIO_MAX, 16),
   videoMax: int(process.env.SFU_VIDEO_MAX, 9, 0),
+  // Weak-network protection: when a listener's downlink estimate stays below LOW_BPS, their camera videos are
+  // paused on the server (audio + screen share keep flowing). Videos come back once it stays above HIGH_BPS.
+  lowBps: int(process.env.SFU_LOW_BPS, 250000),
+  highBps: int(process.env.SFU_HIGH_BPS, 500000),
+  lowHoldMs: int(process.env.SFU_LOW_HOLD_MS, 2000),
+  highHoldMs: int(process.env.SFU_HIGH_HOLD_MS, 8000),
 };
 
 const MEDIA_CODECS = [
   { kind: "audio", mimeType: "audio/opus", clockRate: 48000, channels: 2, parameters: { useinbandfec: 1, usedtx: 1 } },
-  { kind: "video", mimeType: "video/VP8", clockRate: 90000, parameters: { "x-google-start-bitrate": 1000 } },
+  { kind: "video", mimeType: "video/VP8", clockRate: 90000, parameters: { "x-google-start-bitrate": 400 } },
   {
     kind: "video", mimeType: "video/H264", clockRate: 90000,
-    parameters: { "packetization-mode": 1, "profile-level-id": "42e01f", "level-asymmetry-allowed": 1, "x-google-start-bitrate": 1000 },
+    parameters: { "packetization-mode": 1, "profile-level-id": "42e01f", "level-asymmetry-allowed": 1, "x-google-start-bitrate": 400 },
   },
 ];
 
@@ -137,11 +143,50 @@ const makeTransport = (rec, sending) =>
     enableUdp: true,
     enableTcp: true,
     preferUdp: true,
-    initialAvailableOutgoingBitrate: 1000000,
+    initialAvailableOutgoingBitrate: 600000,
   }).then(async (t) => {
-    if (sending) await t.setMaxIncomingBitrate(3000000).catch(() => {});
+    if (sending) await t.setMaxIncomingBitrate(1500000).catch(() => {});
     return t;
   });
+
+// ------------------------------------------------------------------ weak network: audio first
+
+// Pause / resume the camera videos of one listener depending on their estimated downlink.
+const setLowBandwidth = (peer, low) => {
+  if (peer.closed || peer.lowBw === low) return;
+  peer.lowBw = low;
+  for (const rec of peer.consumers.values()) {
+    if (rec.source !== "cam") continue;
+    rec.held = low;
+    (low ? rec.consumer.pause() : rec.consumer.resume()).catch(() => {});
+  }
+  emit(peer.id, "sfu:bandwidth", { roomKey: peer.roomKey, low });
+};
+
+const watchBandwidth = (peer) => {
+  const t = peer.recv;
+  let below = 0; // timestamp when the estimate first dropped under lowBps (0 = not below)
+  let above = 0; // timestamp when it first came back over highBps
+  t.enableTraceEvent(["bwe"]).catch(() => {});
+  t.on("trace", (tr) => {
+    if (peer.closed || !tr || tr.type !== "bwe" || tr.direction !== "out") return;
+    const bps = tr.info && Number(tr.info.availableBitrate);
+    if (!Number.isFinite(bps) || bps <= 0) return;
+    const now = Date.now();
+    if (bps < CFG.lowBps) {
+      above = 0;
+      below = below || now;
+      if (!peer.lowBw && now - below >= CFG.lowHoldMs) setLowBandwidth(peer, true);
+    } else if (bps > CFG.highBps) {
+      below = 0;
+      above = above || now;
+      if (peer.lowBw && now - above >= CFG.highHoldMs) setLowBandwidth(peer, false);
+    } else {
+      below = 0;
+      above = 0;
+    }
+  });
+};
 
 // ------------------------------------------------------------------ peers
 
@@ -178,10 +223,11 @@ const init = async (roomKey, socketId) => {
     const routerRec = await pickRouter(sr);
     const peer = {
       id: socketId, roomKey, routerRec, send: null, recv: null, rtpCapabilities: null, ready: false, closed: false,
-      producers: new Map(), bySource: new Map(), consumers: new Map(), byProducer: new Map(),
+      producers: new Map(), bySource: new Map(), consumers: new Map(), byProducer: new Map(), lowBw: false,
     };
     peer.send = await makeTransport(routerRec, true);
     peer.recv = await makeTransport(routerRec, false);
+    watchBandwidth(peer);
     routerRec.peers += 1;
     routerRec.worker.load += 1;
     sr.peers.set(socketId, peer);
@@ -241,7 +287,16 @@ const closeProducerById = async (roomKey, socketId, { producerId }) => {
 const resumeConsumer = async (roomKey, socketId, { consumerId }) => {
   const { peer } = getPeer(roomKey, socketId);
   const rec = peer.consumers.get(String(consumerId));
-  if (rec) await rec.consumer.resume();
+  if (rec && !rec.held) await rec.consumer.resume();
+};
+
+// Network changed (wifi <-> mobile data) or dropped for a moment: the client asks for new ICE credentials and
+// calls transport.restartIce({ iceParameters }) so audio / video recover without rejoining the meeting.
+const restartIce = async (roomKey, socketId, { transportId }) => {
+  const { peer } = getPeer(roomKey, socketId);
+  const t = peer.send && peer.send.id === transportId ? peer.send : peer.recv && peer.recv.id === transportId ? peer.recv : null;
+  if (!t) throw err("Unknown transport.", 404);
+  return { iceParameters: await t.restartIce() };
 };
 
 const removePeer = (roomKey, socketId) => {
@@ -382,7 +437,10 @@ const addConsumer = async (sr, viewer, producerId, info, spatial) => {
     consumer.close();
     return;
   }
-  const rec = { consumer, producerId, owner: info.owner, source: info.source, spatial: null };
+  const rec = { consumer, producerId, owner: info.owner, source: info.source, spatial: null, held: false };
+  // Audio gets bandwidth before any video, so on a weak link voice stays clear while video degrades.
+  if (consumer.kind === "audio") consumer.setPriority(255).catch(() => {});
+  if (viewer.lowBw && info.source === "cam") rec.held = true;
   viewer.consumers.set(consumer.id, rec);
   viewer.byProducer.set(producerId, rec);
   consumer.on("producerclose", () => dropConsumer(viewer, consumer.id));
@@ -436,4 +494,4 @@ const stats = () => ({
   consumers: [...sfuRooms.values()].reduce((n, r) => n + [...r.peers.values()].reduce((m, p) => m + p.consumers.size, 0), 0),
 });
 
-module.exports = { init, connectTransport, ready, produce, closeProducerById, resumeConsumer, removePeer, closeRoom, stats, CFG };
+module.exports = { init, connectTransport, restartIce, ready, produce, closeProducerById, resumeConsumer, removePeer, closeRoom, stats, CFG };

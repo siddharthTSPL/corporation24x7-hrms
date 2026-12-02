@@ -11,6 +11,7 @@ const rooms = require("../utils/chat/callRooms");
 const controls = require("../utils/chat/meetingControls.service");
 const live = require("../utils/chat/meetingLive.service");
 const sfu = require("../utils/chat/sfu.service");
+const { getIceServers } = require("../utils/chat/ice.utils");
 const presence = require("../utils/chat/presence");
 const { resolvePeople, personKey } = require("../utils/chat/people.utils");
 const { emitToOrganisation } = require("./socket");
@@ -30,7 +31,7 @@ const allow = (socket, bucket, max, windowMs) => {
 // no inviting, no host controls. Everything else is refused before the handler runs.
 const GUEST_EVENTS = new Set([
   "chat:whoami", "call:join", "call:leave", "call:signal", "call:media-state",
-  "sfu:init", "sfu:ready", "sfu:connect", "sfu:produce", "sfu:producer-close", "sfu:consumer-resume",
+  "sfu:init", "sfu:ready", "sfu:connect", "sfu:restart-ice", "sfu:produce", "sfu:producer-close", "sfu:consumer-resume",
   "call:screen-share:start", "call:screen-share:stop",
   "call:hand:raise", "call:hand:lower", "call:reaction",
   "meeting:state", "meeting:lobby-leave",
@@ -199,9 +200,15 @@ const registerChatSocket = (io, socket) => {
 
   on("sfu:init", async ({ roomKey }) => {
     if (!allow(socket, "sfuinit", 10, 60000)) throw tooMany();
-    return sfu.init(inCall(roomKey), socket.id);
+    // iceServers (STUN + TURN) are handed to the client so media still connects on networks that block UDP / odd ports.
+    const media = await sfu.init(inCall(roomKey), socket.id);
+    return { ...media, iceServers: getIceServers(actor.key) };
   });
   on("sfu:connect", async (p) => sfu.connectTransport(inCall(p.roomKey), socket.id, { transportId: String(p.transportId || ""), dtlsParameters: p.dtlsParameters }));
+  on("sfu:restart-ice", async (p) => {
+    if (!allow(socket, "sfuice", 20, 60000)) throw tooMany();
+    return sfu.restartIce(inCall(p.roomKey), socket.id, { transportId: String(p.transportId || "") });
+  });
   on("sfu:ready", async (p) => sfu.ready(inCall(p.roomKey), socket.id, { rtpCapabilities: p.rtpCapabilities }));
   on("sfu:produce", async (p) => {
     if (!allow(socket, "sfuproduce", 30, 10000)) throw tooMany();
