@@ -437,8 +437,10 @@ const scheduleLeaveOnDisconnect = (socket, actorKey) => {
   const roomKeys = new Set(socket.data.callRooms || []);
   if (!roomKeys.size) return;
   const entry = { socket, actorKey, roomKeys, timer: null };
+  console.log(`[call] ${actorKey} lost connection, keeping their seat for ${Math.round(GRACE_MS / 1000)}s`);
   entry.timer = setTimeout(() => {
     pendingLeaves.delete(socket.id);
+    console.log(`[call] ${actorKey} did not come back in time -> left the call`);
     for (const roomKey of entry.roomKeys) {
       leaveRoom(socket, roomKey, "disconnected").catch((e) => console.error("[call] grace leave failed:", e.message));
     }
@@ -455,6 +457,7 @@ const dropStalePeers = async (newSocket, actorKey, roomKey) => {
       clearTimeout(entry.timer);
       pendingLeaves.delete(sid);
     }
+    console.log(`[call] ${actorKey} came back, old peer replaced`);
     await leaveRoom(entry.socket, roomKey, "reconnected").catch((e) => console.error("[call] stale peer cleanup failed:", e.message));
   }
 };

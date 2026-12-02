@@ -32,7 +32,7 @@ const allow = (socket, bucket, max, windowMs) => {
 const GUEST_EVENTS = new Set([
   "chat:whoami", "call:join", "call:leave", "call:signal", "call:media-state",
   "sfu:init", "sfu:ready", "sfu:connect", "sfu:restart-ice", "sfu:produce", "sfu:producer-close", "sfu:consumer-resume",
-  "call:screen-share:start", "call:screen-share:stop",
+  "call:screen-share:start", "call:screen-share:stop", "call:net-report",
   "call:hand:raise", "call:hand:lower", "call:reaction",
   "meeting:state", "meeting:lobby-leave",
   // live extras guests may use: see the room's state, captions, Q&A, pulse, whiteboard (view only)
@@ -210,6 +210,18 @@ const registerChatSocket = (io, socket) => {
     return sfu.restartIce(inCall(p.roomKey), socket.id, { transportId: String(p.transportId || "") });
   });
   on("sfu:ready", async (p) => sfu.ready(inCall(p.roomKey), socket.id, { rtpCapabilities: p.rtpCapabilities }));
+
+  // Network health sample from the client (about every 10 s while in a call), logged as ONE json line per sample:
+  //   grep "[net-report]" in your node log. Set NET_REPORT_LOG=0 to switch it off.
+  //   up = upload estimate (bps), rtt (ms), tp = connection path e.g. "relay/tcp", loss / jit = what the server saw of this
+  //   user's audio, conceal = % of received audio that had to be faked (audible glitches), held = camera paused for weak upload.
+  on("call:net-report", async (p) => {
+    if (process.env.NET_REPORT_LOG === "0") return;
+    if (!allow(socket, "netrep", 12, 60000)) return;
+    const n = (v) => (Number.isFinite(Number(v)) ? Math.round(Number(v) * 100) / 100 : null);
+    const s = (v, len = 24) => String(v == null ? "" : v).slice(0, len);
+    console.log("[net-report]", JSON.stringify({ u: s(actor.key, 40), r: s(p.roomKey, 48), up: n(p.upBps), rtt: n(p.rttMs), tp: s(p.path), loss: n(p.audioLossPct), jit: n(p.audioJitterMs), conceal: n(p.concealPct), held: !!p.uplinkHeld, low: !!p.lowBw, net: s(p.netType) }));
+  });
   on("sfu:produce", async (p) => {
     if (!allow(socket, "sfuproduce", 30, 10000)) throw tooMany();
     return sfu.produce(inCall(p.roomKey), socket.id, { transportId: String(p.transportId || ""), kind: p.kind, rtpParameters: p.rtpParameters, appData: p.appData });
@@ -366,8 +378,10 @@ const registerChatSocket = (io, socket) => {
   on("meeting:qa:delete", L(live.qaDelete));
 
   // ----- disconnect: leave every call, flip presence -----
-  socket.on("disconnect", async () => {
+  socket.on("disconnect", async (reason) => {
     controls.leaveAllLobbies(socket);
+    // why did the socket die? ("ping timeout", "transport close", "transport error"...) - the key to weak-network debugging
+    if (socket.data.callRooms && socket.data.callRooms.size) console.log(`[net] ${actor.key} socket closed while in a call: reason=${reason}`);
     // Do NOT drop the person from the call the moment their socket dies (weak network = "kicked").
     // They keep their place for a grace period and are swapped in place when they reconnect.
     try {
