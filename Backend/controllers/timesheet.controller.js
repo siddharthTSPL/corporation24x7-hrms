@@ -12,6 +12,7 @@ const TSJob = require("../Models/Tsjob.model");
 const { resolveActor, resolveOrgId, getDirectReportIds, httpError } = require("../utils/heirarchy.utils");
 const { getISTDateParts, istDateFromYMD, parseISTDateOnly, endOfISTDay, toISTKey } = require("../utils/Istdate.utils");
 const { getWeekOffMapForRange, getDayTypeMapForRange } = require("../automatic/weekoffcalendar");
+const { notifyTimesheetPending, notifyTimesheetDecision } = require("../utils/Timesheetnotify.utils");
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
@@ -61,6 +62,41 @@ const getManagerNextHandler = async (managerId, organisation_id) => {
     handlerModel: manager.reporting_manager_model,
     status: adminRoute?.status || "pending_reporting_manager",
   };
+};
+
+const PENDING_TIMESHEET_STATUSES = [
+  "pending_manager",
+  "pending_reporting_manager",
+  "pending_coadmin",
+  "pending_admin",
+  "pending_superadmin",
+];
+
+// Who may act on a pending timesheet: the current handler, an admin in the
+// custom approver pool, or the SuperAdmin (org owner) as a safety net so a
+// timesheet can never be stranded in a queue nobody can see.
+const canActOnTimesheet = async (timesheet, actor) => {
+  if (
+    timesheet.currentHandler?.toString() === actor.id.toString() &&
+    timesheet.currentHandlerModel === actor.model
+  ) return true;
+  if (actor.model === "Admin" && isInPool(timesheet, actor.id)) return true;
+  if (actor.model === "SuperAdmin" && PENDING_TIMESHEET_STATUSES.includes(timesheet.status)) return true;
+  // The main Admin (e.g. the manager's real reporting manager) can also act on
+  // timesheets that were routed to one of their Co-Admins.
+  if (
+    actor.model === "Admin" &&
+    timesheet.currentHandlerModel === "Admin" &&
+    timesheet.currentHandler &&
+    PENDING_TIMESHEET_STATUSES.includes(timesheet.status)
+  ) {
+    return !!(await Admin.exists({
+      _id: timesheet.currentHandler,
+      reporting_manager: actor.id,
+      reporting_manager_model: "Admin",
+    }));
+  }
+  return false;
 };
 
 const isTimesheetOwner = (timesheet, actor) =>
@@ -175,12 +211,6 @@ const submitTimesheet = async (req, res, next) => {
     return next(httpError("No draft time logs found for this week", 400));
   }
 
-  const totalMinutes = logs.reduce((s, l) => s + l.duration_minutes, 0);
-  const workingMinutes = logs.reduce((s, l) => s + (l.regular_minutes ?? l.duration_minutes), 0);
-  const overtimeMinutes = logs.reduce((s, l) => s + (l.overtime_minutes || 0), 0);
-  const billableMinutes = logs.filter((l) => l.billable).reduce((s, l) => s + l.duration_minutes, 0);
-  const totalBilledAmount = logs.reduce((s, l) => s + (l.billed_amount || 0), 0);
-
   const routing = await resolveFirstHandler({ actor, organisation_id });
 
   let timesheet = await Timesheet.findOne({
@@ -189,12 +219,21 @@ const submitTimesheet = async (req, res, next) => {
     week_start: start,
   });
 
+  // FIX (false LOP): extra entries logged for a week whose timesheet is already
+  // pending/approved used to hit a 409 and stay "draft" forever, so those days
+  // counted as LOP in payroll even though the employee had filled them.
+  // They are now merged into the existing week's timesheet.
+  let mergeIntoExisting = false;
+  let wasApproved = false;
   if (timesheet) {
-    if (!["draft", "rejected"].includes(timesheet.status)) {
+    if (["draft", "rejected"].includes(timesheet.status)) {
+      timesheet.handlerChain = [];
+    } else if (PENDING_TIMESHEET_STATUSES.includes(timesheet.status) || timesheet.status === "approved") {
+      mergeIntoExisting = true;
+      wasApproved = timesheet.status === "approved";
+    } else {
       return next(httpError(`Timesheet is already ${timesheet.status} and cannot be re-submitted`, 409));
     }
-    // Reset routing chain on re-submission
-    timesheet.handlerChain = [];
   } else {
     timesheet = new Timesheet({
       organisation_id,
@@ -205,26 +244,50 @@ const submitTimesheet = async (req, res, next) => {
     });
   }
 
-  timesheet.time_logs = logs.map((l) => l._id);
+  const existingLogs = mergeIntoExisting && timesheet.time_logs?.length
+    ? await TimeLog.find({ _id: { $in: timesheet.time_logs } })
+    : [];
+  const allLogs = [...existingLogs, ...logs];
+
+  const totalMinutes = allLogs.reduce((s, l) => s + l.duration_minutes, 0);
+  const workingMinutes = allLogs.reduce((s, l) => s + (l.regular_minutes ?? l.duration_minutes), 0);
+  const overtimeMinutes = allLogs.reduce((s, l) => s + (l.overtime_minutes || 0), 0);
+  const billableMinutes = allLogs.filter((l) => l.billable).reduce((s, l) => s + l.duration_minutes, 0);
+  const totalBilledAmount = allLogs.reduce((s, l) => s + (l.billed_amount || 0), 0);
+
+  timesheet.time_logs = allLogs.map((l) => l._id);
   timesheet.total_minutes = totalMinutes;
   timesheet.working_minutes = workingMinutes;
   timesheet.overtime_minutes = overtimeMinutes;
   timesheet.billable_minutes = billableMinutes;
   timesheet.total_billed_amount = Math.round(totalBilledAmount * 100) / 100;
-  timesheet.currentHandler = routing?.handler || null;
-  timesheet.currentHandlerModel = routing?.handlerModel || null;
-  timesheet.approverPool = routing?.pool || [];
-  timesheet.status = routing ? routing.status : "approved";
+
+  // Still pending: keep it in the same approver's queue, only totals change.
+  // Fresh / rejected / previously-approved: route again for approval.
+  if (!(mergeIntoExisting && !wasApproved)) {
+    timesheet.currentHandler = routing?.handler || null;
+    timesheet.currentHandlerModel = routing?.handlerModel || null;
+    timesheet.approverPool = routing?.pool || [];
+    timesheet.status = routing ? routing.status : "approved";
+    if (routing) timesheet.approved_by = null;
+    timesheet.escalation_level = 0;
+    timesheet.last_escalated_at = null;
+    if (wasApproved) timesheet.handlerChain = [];
+  }
   timesheet.submitted_at = new Date();
-  timesheet.escalation_level = 0;
-  timesheet.last_escalated_at = null;
 
   await timesheet.save();
 
   await TimeLog.updateMany(
     { _id: { $in: logs.map((l) => l._id) } },
-    { $set: { status: "submitted", timesheet: timesheet._id } }
+    { $set: { status: timesheet.status === "approved" ? "approved" : "submitted", timesheet: timesheet._id } }
   );
+
+  if (timesheet.status === "approved") {
+    notifyTimesheetDecision({ timesheetId: timesheet._id });
+  } else {
+    notifyTimesheetPending({ timesheetId: timesheet._id });
+  }
 
   res.status(200).json({ success: true, message: "Timesheet submitted", timesheet });
 };
@@ -253,6 +316,16 @@ const getPendingApprovals = async (req, res, next) => {
   const actor = resolveActor(req);
   const organisation_id = resolveOrgId(req);
 
+  let coAdminIds = [];
+  if (actor.model === "Admin") {
+    const coAdmins = await Admin.find({
+      organisation_id,
+      reporting_manager: actor.id,
+      reporting_manager_model: "Admin",
+    }).select("_id").lean();
+    coAdminIds = coAdmins.map((a) => a._id);
+  }
+
   const timesheets = await Timesheet.find({
     organisation_id,
     ...(actor.model === "Admin"
@@ -260,9 +333,12 @@ const getPendingApprovals = async (req, res, next) => {
           $or: [
             { currentHandler: actor.id, currentHandlerModel: "Admin" },
             { approverPool: actor.id },
+            ...(coAdminIds.length ? [{ currentHandler: { $in: coAdminIds }, currentHandlerModel: "Admin" }] : []),
           ],
         }
-      : { currentHandler: actor.id, currentHandlerModel: actor.model }),
+      : actor.model === "SuperAdmin"
+        ? {}
+        : { currentHandler: actor.id, currentHandlerModel: actor.model }),
     $nor: [{ owner: actor.id, owner_model: actor.model }],
     status: {
       $in: ["pending_manager", "pending_reporting_manager", "pending_coadmin", "pending_admin", "pending_superadmin"],
@@ -291,11 +367,7 @@ const approveTimesheet = async (req, res, next) => {
     return next(httpError("You cannot approve your own timesheet", 403));
   }
 
-  const isHandler =
-    (timesheet.currentHandler?.toString() === actor.id.toString() &&
-      timesheet.currentHandlerModel === actor.model) ||
-    (actor.model === "Admin" && isInPool(timesheet, actor.id));
-  if (!isHandler) return next(httpError("This timesheet is not in your queue", 403));
+  if (!(await canActOnTimesheet(timesheet, actor))) return next(httpError("This timesheet is not in your queue", 403));
 
   const isCustomAdminApproval = actor.model === "Admin" && timesheet.approverPool?.length > 0;
   let nextHandler = null;
@@ -311,6 +383,7 @@ const approveTimesheet = async (req, res, next) => {
     timesheet.status = nextHandler.status;
     timesheet.remarks = remarks || "Approved and sent to the next approver";
     await timesheet.save();
+    notifyTimesheetPending({ timesheetId: timesheet._id });
     return res.status(200).json({
       success: true,
       message: "Timesheet approved and sent to the next approver",
@@ -320,6 +393,11 @@ const approveTimesheet = async (req, res, next) => {
 
   timesheet.status = "approved";
   timesheet.approved_by = actor.id;
+  timesheet.approved_by_model = actor.model;
+
+  timesheet.rejected_by = null;
+  timesheet.rejected_by_model = null;
+
   timesheet.remarks = remarks || "";
   timesheet.currentHandler = null;
   timesheet.currentHandlerModel = null;
@@ -327,6 +405,8 @@ const approveTimesheet = async (req, res, next) => {
 
   await timesheet.save();
   await TimeLog.updateMany({ timesheet: timesheet._id }, { $set: { status: "approved" } });
+
+  notifyTimesheetDecision({ timesheetId: timesheet._id });
 
   res.status(200).json({ success: true, message: "Timesheet approved", timesheet });
 };
@@ -348,14 +428,15 @@ const rejectTimesheet = async (req, res, next) => {
     return next(httpError("You cannot reject your own timesheet", 403));
   }
 
-  const isHandler =
-    (timesheet.currentHandler?.toString() === actor.id.toString() &&
-      timesheet.currentHandlerModel === actor.model) ||
-    (actor.model === "Admin" && isInPool(timesheet, actor.id));
-  if (!isHandler) return next(httpError("This timesheet is not in your queue", 403));
+  if (!(await canActOnTimesheet(timesheet, actor))) return next(httpError("This timesheet is not in your queue", 403));
 
   timesheet.status = "rejected";
   timesheet.rejected_by = actor.id;
+  timesheet.rejected_by_model = actor.model;
+
+  timesheet.approved_by = null;
+  timesheet.approved_by_model = null;
+
   timesheet.remarks = remarks;
   timesheet.currentHandler = null;
   timesheet.currentHandlerModel = null;
@@ -367,6 +448,8 @@ const rejectTimesheet = async (req, res, next) => {
     { timesheet: timesheet._id },
     { $set: { status: "draft", timesheet: null } }
   );
+
+  notifyTimesheetDecision({ timesheetId: timesheet._id });
 
   res.status(200).json({ success: true, message: "Timesheet rejected", timesheet });
 };
@@ -392,11 +475,7 @@ const forwardTimesheet = async (req, res, next) => {
     return next(httpError("You cannot forward your own timesheet", 403));
   }
 
-  const isHandler =
-    (timesheet.currentHandler?.toString() === actor.id.toString() &&
-      timesheet.currentHandlerModel === actor.model) ||
-    (actor.model === "Admin" && isInPool(timesheet, actor.id));
-  if (!isHandler) return next(httpError("This timesheet is not in your queue", 403));
+  if (!(await canActOnTimesheet(timesheet, actor))) return next(httpError("This timesheet is not in your queue", 403));
 
   let nextHandler = null;
   let nextHandlerModel = null;
@@ -444,6 +523,8 @@ const forwardTimesheet = async (req, res, next) => {
   timesheet.remarks = remarks || "";
 
   await timesheet.save();
+
+  notifyTimesheetPending({ timesheetId: timesheet._id });
 
   res.status(200).json({ success: true, message: "Timesheet forwarded", timesheet });
 };
@@ -536,20 +617,28 @@ const EMPLOYEE_MODELS = { User, Manager, Admin };
 // Timesheet.approved_by / rejected_by don't record which collection they
 // belong to, so resolving a display name means a best-effort lookup across
 // all three actor collections (cached per report run to avoid repeat queries).
-const resolveActorName = async (id, cache) => {
-  if (!id) return null;
-  const key = id.toString();
+const resolveActorName = async (id, model, cache) => {
+  if (!id || !model) return null;
+
+  if (model === "SuperAdmin") return "Super Admin";
+
+  const Model = EMPLOYEE_MODELS[model];
+
+  if (!Model) return null;
+
+  const key = `${model}:${id.toString()}`;
+
   if (cache.has(key)) return cache.get(key);
-  for (const Model of Object.values(EMPLOYEE_MODELS)) {
-    const doc = await Model.findById(id).select("f_name l_name").lean();
-    if (doc) {
-      const name = `${doc.f_name || ""} ${doc.l_name || ""}`.trim() || null;
-      cache.set(key, name);
-      return name;
-    }
-  }
-  cache.set(key, null);
-  return null;
+
+  const doc = await Model.findById(id).select("f_name l_name").lean();
+
+  const name = doc
+    ? `${doc.f_name || ""} ${doc.l_name || ""}`.trim() || null
+    : null;
+
+  cache.set(key, name);
+
+  return name;
 };
 
 // "Off" placeholder rows (week-off/holiday days with no logged entry) have
@@ -635,10 +724,17 @@ const getTimesheetDetailedReport = async (req, res, next) => {
   if (billable !== undefined) logFilter.billable = billable === "true";
 
   let logs = await TimeLog.find(logFilter)
-    .populate({ path: "logged_by", select: "f_name l_name work_email designation department" })
+    .populate({
+      path: "logged_by",
+      select: "f_name l_name work_email designation department",
+    })
     .populate({ path: "job", select: "title project max_hours_per_day" })
     .populate({ path: "project", select: "name code" })
-    .populate({ path: "timesheet", select: "status approved_by rejected_by remarks week_start week_end" })
+    .populate({
+      path: "timesheet",
+      select:
+        "status approved_by approved_by_model rejected_by rejected_by_model remarks week_start week_end",
+    })
     .sort({ log_date: 1 })
     .lean();
 
@@ -674,10 +770,19 @@ const getTimesheetDetailedReport = async (req, res, next) => {
     let approvedByName = null;
     let rejectedByName = null;
     if (ts?.status === "approved" && ts.approved_by) {
-      approvedByName = await resolveActorName(ts.approved_by, nameCache);
+      approvedByName = await resolveActorName(
+        ts.approved_by,
+        ts.approved_by_model,
+        nameCache,
+      );
     }
+
     if (ts?.status === "rejected" && ts.rejected_by) {
-      rejectedByName = await resolveActorName(ts.rejected_by, nameCache);
+      rejectedByName = await resolveActorName(
+        ts.rejected_by,
+        ts.rejected_by_model,
+        nameCache,
+      );
     }
 
     const isOffDay = log.day_type === "week_off" || log.day_type === "holiday";
@@ -779,4 +884,5 @@ module.exports = {
   getAllTimesheets,
   getTimesheetDetailedReport,
   getWeekBounds,
+  resolveFirstHandler,
 };
