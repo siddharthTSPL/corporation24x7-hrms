@@ -799,7 +799,7 @@ const findallmanagers = async (req, res, next) => {
 
     const organisation_id = req.admin.organisation_id;
 
-    const [managers, admins] = await Promise.all([
+    const [managers, admins, superAdmins] = await Promise.all([
       Managermodel.find({ organisation_id, working_status: "working" })
         .select(EXCLUDE)
         .populate("reporting_manager", "f_name l_name work_email designation")
@@ -809,10 +809,24 @@ const findallmanagers = async (req, res, next) => {
           "uid f_name l_name work_email designation department office_location role organisation_id profile_image"
         )
         .lean(),
+      SuperAdminModel.find({
+        $or: [
+          { _id: organisation_id },
+          { organisation_id: String(organisation_id) },
+        ],
+      })
+        .select("uid f_name l_name work_email email designation department office_location role organisation_id profile_image")
+        .lean(),
     ]);
 
     const allManagers = [
       ...admins.map((admin) => ({ ...admin, isAdmin: true })),
+      ...superAdmins.map((superAdmin) => ({
+        ...superAdmin,
+        work_email: superAdmin.work_email || superAdmin.email,
+        role: "superadmin",
+        isSuperAdmin: true,
+      })),
       ...managers,
     ];
 

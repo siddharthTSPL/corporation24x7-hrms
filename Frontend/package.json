@@ -13,8 +13,8 @@
   "dependencies": {
     "@lottiefiles/react-lottie-player": "^3.6.0",
     "@reduxjs/toolkit": "^2.11.2",
-    "@tailwindcss/vite": "^4.2.2",
     "@sapphi-red/web-noise-suppressor": "^0.4.1",
+    "@tailwindcss/vite": "^4.2.2",
     "@tanstack/react-query": "^5.100.10",
     "axios": "^1.14.0",
     "country-state-city": "^3.2.1",
@@ -35,7 +35,7 @@
     "react-router-dom": "^7.13.2",
     "recharts": "^3.8.1",
     "socket.io": "^4.8.4",
-    "socket.io-client": "^4.8.1",
+    "socket.io-client": "^4.8.4",
     "tailwindcss": "^4.2.2",
     "xlsx": "^0.18.5",
     "zustand": "^5.0.14"
