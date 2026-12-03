@@ -1,3 +1,4 @@
+
 {
   "name": "backend",
   "version": "1.0.0",
@@ -20,7 +21,7 @@
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "crypto": "^1.0.1",
-    "date-holidays": "^3.26.11",
+    "date-holidays": "^3.26.3",
     "dotenv": "^17.3.1",
     "exceljs": "^4.4.0",
     "express": "^5.2.1",
@@ -39,17 +40,13 @@
     "multer-storage-cloudinary": "^4.0.0",
     "node-cron": "^4.2.1",
     "nodemailer": "^8.0.2",
-    "otp-generator": "^4.0.1",
+    "otp-generator": "^4.0.0",
     "pdf-lib": "^1.17.1",
     "react-geolocated": "^4.4.0",
-<<<<<<< HEAD
     "socket.io": "^4.8.4",
-    "xlsx": "^0.18.5"
-=======
     "supertest": "^7.3.1",
     "xlsx": "^0.18.5",
     "zod": "^4.6.7"
->>>>>>> f2cb165483f3e99fcbd46f2f6a7c17ebc555278d
   },
   "type": "commonjs"
 }

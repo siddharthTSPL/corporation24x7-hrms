@@ -39,6 +39,10 @@ const {
   superadminBulkApprove,
   superadminBulkReject,
   superadminMarkPaid,
+  superadminApply,
+  superadminUpdate,
+  superadminDelete,
+  superadminGetMy,
 } = require("../controllers/reimbursement.controller");
 
 // Accepts up to 5 receipt files + 5 supporting-document files per claim.
@@ -122,6 +126,34 @@ reimbursementRouter.post("/admin/markPaid", adminauthmiddleware, asyncHandler(ad
 
 // ---- SuperAdmin ----------------------------------------------------------
 // Reviewing Admin claims
+// ---- SuperAdmin: Own Reimbursement Claims -------------------------------
+
+reimbursementRouter.post(
+  "/superadmin/apply",
+  superadminmiddleware,
+  claimAttachments,
+  asyncHandler(superadminApply),
+);
+
+reimbursementRouter.put(
+  "/superadmin/update/:id",
+  superadminmiddleware,
+  claimAttachments,
+  asyncHandler(superadminUpdate),
+);
+
+reimbursementRouter.delete(
+  "/superadmin/delete/:id",
+  superadminmiddleware,
+  asyncHandler(superadminDelete),
+);
+
+reimbursementRouter.get(
+  "/superadmin/my",
+  superadminmiddleware,
+  asyncHandler(superadminGetMy),
+);
+
 reimbursementRouter.get(
   "/superadmin/pending",
   superadminmiddleware,  asyncHandler(superadminGetPending),
