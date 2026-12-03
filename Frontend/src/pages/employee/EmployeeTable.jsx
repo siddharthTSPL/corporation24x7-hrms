@@ -1318,6 +1318,7 @@ function ReportingManagerSelect({
     (m) => m._id !== excludeId,
   );
   const adminList = withAdminList.filter((m) => m.isAdmin);
+  const superAdminList = withAdminList.filter((m) => m.isSuperAdmin);
   const pureManagers = managersList;
   return (
     <Field label={label}>
@@ -1334,6 +1335,16 @@ function ReportingManagerSelect({
               <option key={a._id} value={a._id}>
                 {a.f_name} {a.l_name} — {a.work_email} (
                 {a.role?.replace("_", " ") || "Admin"})
+              </option>
+            ))}
+          </optgroup>
+        )}
+        {superAdminList.length > 0 && (
+          <optgroup label="SuperAdmins">
+            {superAdminList.map((superAdmin) => (
+              <option key={superAdmin._id} value={superAdmin._id}>
+                {superAdmin.f_name} {superAdmin.l_name} — {superAdmin.work_email} (
+                SuperAdmin)
               </option>
             ))}
           </optgroup>
@@ -5440,7 +5451,6 @@ export default function EmployeeTable() {
                 <option value="">All Roles</option>
                 <option value="employee">Employee</option>
                 <option value="manager">Manager</option>
-                <option value="senior_manager">Senior Manager</option>
                 <option value="official">Official</option>
               </select>
               <LocationCombobox
@@ -6064,7 +6074,6 @@ export default function EmployeeTable() {
                 }
               >
                 <option value="manager">Manager</option>
-                <option value="senior_manager">Senior Manager</option>
                 <option value="official">Official</option>
               </select>
             </Field>
@@ -6197,7 +6206,6 @@ export default function EmployeeTable() {
                 }
               >
                 <option value="manager">Manager</option>
-                <option value="senior_manager">Senior Manager</option>
               </select>
             </Field>
             <ReportingManagerSelect

@@ -25,7 +25,6 @@ const ROLE_OPTIONS = [
   { value: "all", label: "All Roles" },
   { value: "employee", label: "Employee" },
   { value: "manager", label: "Manager" },
-  { value: "senior_manager", label: "Senior Manager" },
   { value: "admin", label: "Admin" },
   { value: "senior_admin", label: "Senior Admin" },
   { value: "official", label: "Official" },

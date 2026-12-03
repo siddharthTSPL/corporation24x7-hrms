@@ -1,5 +1,6 @@
 const Managermodel = require("../Models/manager.model");
 const Adminmodel = require("../Models/Admin.model");
+const SuperAdminModel = require("../Models/superadmin.model");
 const PermissionModel = require("../Models/permission.model");
 
 // ─── Role-based default permissions ───────────────────────────────────────────
@@ -281,6 +282,13 @@ const resolveReportingManager = async (reporting_manager_id, organisation_id) =>
     .select("_id")
     .lean();
   if (admin) return { reportingManagerId: admin._id, reportingManagerModel: "Admin" };
+
+  const superAdmin = await SuperAdminModel.findOne({
+    _id: reporting_manager_id,
+  })
+    .select("_id")
+    .lean();
+  if (superAdmin) return { reportingManagerId: superAdmin._id, reportingManagerModel: "SuperAdmin" };
 
   return { reportingManagerId: null, reportingManagerModel: null };
 };
