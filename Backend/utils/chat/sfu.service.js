@@ -44,9 +44,9 @@ const CFG = {
   // Very big rooms (more than LARGE_ABOVE people): fewer videos per viewer, and in a smaller size, so the server's upload
   // and every viewer's download stay small. Voice is not affected.
   largeAbove: int(process.env.SFU_LARGE_ABOVE, 24),
-  videoMaxLarge: int(process.env.SFU_VIDEO_MAX_LARGE, 15, 0),
+  videoMaxLarge: int(process.env.SFU_VIDEO_MAX_LARGE, 6, 0),
   // rooms up to this size get clear 360p pictures; bigger rooms get small pictures (server upload grows with people x videos)
-  clearUpTo: int(process.env.SFU_CLEAR_UP_TO, 50),
+  clearUpTo: int(process.env.SFU_CLEAR_UP_TO, 24),
   // Weak-network protection (like Google Meet): when a listener's downlink estimate stays below LOW_BPS while video is
   // flowing, their CAMERA videos are switched off on the server (avatar shown, audio + screen share keep flowing).
   // Because audio-only traffic can never raise the estimate, every PROBE_MS the videos are switched on for a TRIAL_MS
@@ -63,8 +63,12 @@ const CFG = {
   maxIncomingBps: int(process.env.SFU_MAX_INCOMING_BPS, 2500000),
 };
 
+// MEDIASOUP_FORCE_TCP=1 in .env: all media goes over TCP (no packet loss on the way in). Use it when UDP is dropped by the
+// server NIC / firewall / hosting provider. Slightly more latency, but audio does not cut.
+const FORCE_TCP = /^(1|true|yes)$/i.test(String(process.env.MEDIASOUP_FORCE_TCP || ""));
+
 const MEDIA_CODECS = [
-  { kind: "audio", mimeType: "audio/opus", clockRate: 48000, channels: 2, parameters: { useinbandfec: 1, usedtx: 1 } },
+  { kind: "audio", mimeType: "audio/opus", clockRate: 48000, channels: 2, parameters: { useinbandfec: 1, usedtx: 0, minptime: 10, ptime: 20 } },
   { kind: "video", mimeType: "video/VP8", clockRate: 90000, parameters: { "x-google-start-bitrate": 400 } },
   {
     kind: "video", mimeType: "video/H264", clockRate: 90000,
@@ -156,9 +160,9 @@ const transportParams = (t) => ({ id: t.id, iceParameters: t.iceParameters, iceC
 const makeTransport = (rec, sending) =>
   rec.router.createWebRtcTransport({
     webRtcServer: rec.worker.webRtcServer,
-    enableUdp: true,
+    enableUdp: !FORCE_TCP,
     enableTcp: true,
-    preferUdp: true,
+    preferUdp: !FORCE_TCP,
     // start cautious: on a weak link the first burst must not crowd out audio
     initialAvailableOutgoingBitrate: 400000,
   }).then(async (t) => {
