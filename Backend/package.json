@@ -42,14 +42,8 @@
     "otp-generator": "^4.0.1",
     "pdf-lib": "^1.17.1",
     "react-geolocated": "^4.4.0",
-<<<<<<< HEAD
     "socket.io": "^4.8.4",
     "xlsx": "^0.18.5"
-=======
-    "supertest": "^7.3.1",
-    "xlsx": "^0.18.5",
-    "zod": "^4.6.7"
->>>>>>> f2cb165483f3e99fcbd46f2f6a7c17ebc555278d
   },
   "type": "commonjs"
 }

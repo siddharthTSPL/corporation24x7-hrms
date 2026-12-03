@@ -1800,8 +1800,8 @@ function JobDetailModal({ jobId, open, onClose }) {
                 {job.assigned_to_info?.model === "User"
                   ? "Employee"
                   : job.assigned_to_info?.role ||
-                    job.assigned_to_info?.model ||
-                    ""}
+                  job.assigned_to_info?.model ||
+                  ""}
               </div>
             </div>
             <div className="bg-gray-50/80 ring-1 ring-gray-100 rounded-xl p-3 min-w-0">
@@ -1815,8 +1815,8 @@ function JobDetailModal({ jobId, open, onClose }) {
                 {job.assigned_by_info?.model === "User"
                   ? "Employee"
                   : job.assigned_by_info?.role ||
-                    job.assigned_by_info?.model ||
-                    ""}
+                  job.assigned_by_info?.model ||
+                  ""}
               </div>
             </div>
             <div className="bg-gray-50/80 ring-1 ring-gray-100 rounded-xl p-3 min-w-0">
@@ -2430,6 +2430,7 @@ export default function AdminTimesheet() {
   const { data: tsData, refetch: refetchTS } = useMyTimesheets();
   const timesheets = tsData?.timesheets || [];
 
+
   const { data: approvalsData, refetch: refetchApprovals } =
     usePendingApprovals();
   const approvals = approvalsData?.timesheets || [];
@@ -2525,8 +2526,8 @@ export default function AdminTimesheet() {
   const slotParams = (i) =>
     reportView === "monthly"
       ? buildReportParams({
-          week_start: monthWeekStarts[i] ?? monthWeekStarts[0],
-        })
+        week_start: monthWeekStarts[i] ?? monthWeekStarts[0],
+      })
       : reportParams;
   const rep0 = useTimesheetDetailedReport(slotParams(0));
   const rep1 = useTimesheetDetailedReport(slotParams(1));
@@ -3447,8 +3448,8 @@ export default function AdminTimesheet() {
                                   {row.name
                                     ? row.name.slice(0, 2).toUpperCase()
                                     : String(row.person)
-                                        .slice(-2)
-                                        .toUpperCase()}
+                                      .slice(-2)
+                                      .toUpperCase()}
                                 </div>
                                 <div className="min-w-0">
                                   <div className="text-[13px] font-semibold text-gray-900 truncate">
@@ -3690,27 +3691,46 @@ export default function AdminTimesheet() {
                       setLogModal(true);
                     }}
                   />
+
                   <div className="flex justify-end">
-                    <Btn
-                      onClick={() =>
-                        submitTS.mutate(
-                          { week_start: weekStart },
-                          {
-                            onSuccess: () => {
-                              refetchTS();
-                              refetchWeek();
+                    {isWeekSubmitted ? (
+                      <div
+                        className={`px-4 py-2.5 rounded-xl text-sm font-semibold border ${currentWeekSheet.status === "approved"
+                            ? "bg-green-50 text-green-700 border-green-200"
+                            : "bg-amber-50 text-amber-700 border-amber-200"
+                          }`}
+                      >
+                        {currentWeekSheet.status === "approved"
+                          ? "✓ Approved"
+                          : "✓ Submitted for Approval"}
+                      </div>
+                    ) : (
+                      <Btn
+                        onClick={() =>
+                          submitTS.mutate(
+                            { week_start: weekStart },
+                            {
+                              onSuccess: async () => {
+                                await Promise.all([
+                                  refetchTS(),
+                                  refetchWeek(),
+                                ]);
+                              },
                             },
-                          },
-                        )
-                      }
-                      disabled={submitTS.isPending}
-                      className="w-full sm:w-auto"
-                    >
-                      {submitTS.isPending
-                        ? "Submitting…"
-                        : "Submit Week for Approval"}
-                    </Btn>
+                          )
+                        }
+                        disabled={submitTS.isPending || totalWeekMins === 0}
+                        className="w-full sm:w-auto"
+                      >
+                        {submitTS.isPending
+                          ? "Submitting…"
+                          : currentWeekSheet?.status === "rejected"
+                            ? "Resubmit for Approval"
+                            : "Submit Week for Approval"}
+                      </Btn>
+                    )}
                   </div>
+
                 </div>
               </div>
             </div>
