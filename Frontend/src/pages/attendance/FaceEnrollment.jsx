@@ -119,10 +119,21 @@ export default function FaceEnrollment() {
   const [captureTarget, setCaptureTarget] = useState(null);
   const [toast, setToast] = useState(null);
 
-  const employees = useMemo(
-    () => [...(employeeData?.users || []), ...(adminData?.admins || [])],
-    [employeeData, adminData]
-  );
+  const employees = useMemo(() => {
+  const allEmployees = [
+    ...(employeeData?.users || []),
+    ...(adminData?.admins || []),
+  ];
+
+  return allEmployees.sort((a, b) => {
+    const nameA = `${a.f_name || ""} ${a.l_name || ""}`.trim();
+    const nameB = `${b.f_name || ""} ${b.l_name || ""}`.trim();
+
+    return nameA.localeCompare(nameB, "en", {
+      sensitivity: "base",
+    });
+  });
+}, [employeeData, adminData]);
 
   const enrolledIds = useMemo(
     () => new Set((faceData?.profiles || []).map((p) => String(p.employee))),
