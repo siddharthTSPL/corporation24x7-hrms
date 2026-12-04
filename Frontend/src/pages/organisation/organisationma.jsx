@@ -84,14 +84,12 @@ const STYLES = `
 
 // ---------------------------------------------------------------------------
 // Build the tree from the same API data (nothing in the data is changed):
-// Organisation -> Admin -> managers -> (sub-managers / employees)
+// Super Admin -> Admins -> Managers -> (sub-managers / employees)
 // ---------------------------------------------------------------------------
 const idStr = (v) => (v ? String(v._id || v) : "");
 const fullName = (p) => `${p?.f_name || ""} ${p?.l_name || ""}`.trim();
 
-// Same pipeline as the SuperAdmin org chart (flat lists -> tree built here):
-// Org -> admins -> (co-admins / managers) -> (sub-managers / employees)
-// "Co-admin" is not a role: it is just an Admin whose reporting_manager is another Admin.
+// Flat lists are arranged by role and reporting-manager fields.
 function buildOrgTree({ data, lines, mark }) {
   const admins = data.admins || [];
   const managers = data.managers || [];
@@ -139,27 +137,9 @@ function buildOrgTree({ data, lines, mark }) {
     if (seen.has(key)) return null;
     seen.add(key);
 
-    const coAdmins = admins.filter(
-      (x) => idStr(x.reporting_manager) === id && x.reporting_manager_model === "Admin",
-    );
-    const coAdminParent =
-      a.reporting_manager_model === "Admin"
-        ? admins.find((x) => idStr(x._id) === idStr(a.reporting_manager))
-        : null;
-    const parentCoAdmins = coAdminParent
-      ? admins.filter(
-          (x) =>
-            idStr(x.reporting_manager) === idStr(coAdminParent._id) &&
-            x.reporting_manager_model === "Admin",
-        )
-      : [];
-    const isOnlyCoAdminForParent =
-      parentCoAdmins.length === 1 && idStr(parentCoAdmins[0]._id) === id;
-    const managerAdminId = isOnlyCoAdminForParent ? idStr(coAdminParent._id) : id;
     const admManagers = managers.filter(
-      (m) => idStr(m.reporting_manager) === managerAdminId && m.reporting_manager_model === "Admin",
+      (m) => idStr(m.reporting_manager) === id && m.reporting_manager_model === "Admin",
     );
-    const showManagersHere = coAdmins.length === 0 || coAdmins.length > 1;
 
     return {
       key,
@@ -169,43 +149,18 @@ function buildOrgTree({ data, lines, mark }) {
       empid: a.empid || "—",
       image: a.profile_image,
       hay: [a.department, a.designation],
-      children: [
-        ...coAdmins.map(adminNode).filter(Boolean),
-        ...(showManagersHere ? admManagers.map(mgrNode).filter(Boolean) : []),
-      ],
+      children: admManagers.map(mgrNode).filter(Boolean),
     };
   };
 
-  const rootAdmins = admins.filter(
-    (admin) =>
-      admin.reporting_manager_model !== "Admin" ||
-      !admins.some((parent) => idStr(parent._id) === idStr(admin.reporting_manager)),
-  );
-
-  // managers whose parent is missing (same as SuperAdmin "unassigned") still show at top level
-  const orphanManagers = managers.filter((m) => {
-    if (!m.reporting_manager) return true;
-    if (m.reporting_manager_model === "Admin")
-      return !admins.some((a) => idStr(a._id) === idStr(m.reporting_manager));
-    if (m.reporting_manager_model === "Manager")
-      return !managers.some((x) => idStr(x._id) === idStr(m.reporting_manager));
-    return false;
-  });
-
-  const children = rootAdmins.map(adminNode).filter(Boolean);
-  orphanManagers.forEach((m) => {
-    const n = mgrNode(m);
-    if (n) children.push(n);
-  });
-
   return {
     key: "org",
-    kind: "org",
-    name: data.organisation_name || "Organisation",
-    lines: data.super_admin ? [fullName(data.super_admin) || data.super_admin.name] : [],
-    image: data.organisation_logo,
-    hay: [data.super_admin?.name],
-    children,
+    kind: "sa",
+    name: fullName(data.super_admin) || data.super_admin?.name || "Super Admin",
+    lines: [data.organisation_name || "Organisation"],
+    image: data.super_admin?.profile_image || data.organisation_logo,
+    hay: [data.super_admin?.name, data.organisation_name],
+    children: admins.map(adminNode).filter(Boolean),
   };
 }
 

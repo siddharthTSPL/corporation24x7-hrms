@@ -111,7 +111,7 @@ const STYLES = `
 
 // ---------------------------------------------------------------------------
 // Build the tree from the same API data (nothing in the data is changed):
-// Organisation -> Admin -> (managers + co-admins) -> (sub-managers / employees)
+// Super Admin -> Admins -> Managers -> (sub-managers / employees)
 // ---------------------------------------------------------------------------
 const empNode = (e) => ({
   key: `e-${e.id}`,
@@ -166,18 +166,18 @@ function buildAdminTree(data) {
         empid: data.admin.empid || "—",
         image: data.admin.profile_image,
         hay: [data.admin.department, data.admin.designation],
-        children: [...managers, ...coAdmins],
+        children: managers,
       }
     : null;
 
   return {
     key: "org",
-    kind: "org",
-    name: data.organisation_name || "Organisation",
-    lines: data.super_admin?.name ? [data.super_admin.name] : [],
-    image: data.organisation_logo,
-    hay: [data.super_admin?.name],
-    children: admin ? [admin] : [...managers, ...coAdmins],
+    kind: "sa",
+    name: data.super_admin?.name || "Super Admin",
+    lines: [data.organisation_name || "Organisation"],
+    image: data.super_admin?.profile_image || data.organisation_logo,
+    hay: [data.super_admin?.name, data.organisation_name],
+    children: [...(admin ? [admin] : []), ...coAdmins],
   };
 }
 

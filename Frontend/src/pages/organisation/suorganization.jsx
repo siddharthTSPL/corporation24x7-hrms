@@ -725,7 +725,7 @@ function ReviewsTab({ uid, role }) {
 
 // ---------------------------------------------------------------------------
 // Build the tree (same relations as before, nothing in the data is changed):
-// Super Admin -> admins -> (co-admins / managers) -> (sub-managers / employees)
+// Super Admin -> Admins -> Managers -> (sub-managers / employees)
 // ---------------------------------------------------------------------------
 function buildOrgTree({ superAdmin, admins, managers, employees, open }) {
   const seen = new Set(); // guards against a bad reporting loop in the data
@@ -779,33 +779,11 @@ function buildOrgTree({ superAdmin, admins, managers, employees, open }) {
     if (seen.has(key)) return null;
     seen.add(key);
 
-    const coAdmins = admins.filter(
-      (x) =>
-        idStr(x.reporting_manager) === id &&
-        x.reporting_manager_model === "Admin",
-    );
-    const coAdminParent =
-      a.reporting_manager_model === "Admin"
-        ? admins.find((x) => idStr(x._id) === idStr(a.reporting_manager))
-        : null;
-    const parentCoAdmins = coAdminParent
-      ? admins.filter(
-          (x) =>
-            idStr(x.reporting_manager) === idStr(coAdminParent._id) &&
-            x.reporting_manager_model === "Admin",
-        )
-      : [];
-    const isOnlyCoAdminForParent =
-      parentCoAdmins.length === 1 && idStr(parentCoAdmins[0]._id) === id;
-    const managerAdminId = isOnlyCoAdminForParent
-      ? idStr(coAdminParent._id)
-      : id;
     const admManagers = managers.filter(
       (m) =>
-        idStr(m.reporting_manager) === managerAdminId &&
+        idStr(m.reporting_manager) === id &&
         m.reporting_manager_model === "Admin",
     );
-    const showManagersHere = coAdmins.length === 0 || coAdmins.length > 1;
 
     return {
       key,
@@ -817,20 +795,9 @@ function buildOrgTree({ superAdmin, admins, managers, employees, open }) {
       image: a.profile_image,
       hay: [a.department, a.designation],
       onClick: () => open(a, "admin"),
-      children: [
-        ...coAdmins.map(adminNode).filter(Boolean),
-        ...(showManagersHere ? admManagers.map(mgrNode).filter(Boolean) : []),
-      ],
+      children: admManagers.map(mgrNode).filter(Boolean),
     };
   };
-
-  const rootAdmins = admins.filter(
-    (admin) =>
-      admin.reporting_manager_model !== "Admin" ||
-      !admins.some(
-        (parent) => idStr(parent._id) === idStr(admin.reporting_manager),
-      ),
-  );
 
   return {
     key: "sa",
@@ -842,7 +809,7 @@ function buildOrgTree({ superAdmin, admins, managers, employees, open }) {
     image: superAdmin?.profile_image,
     hay: [],
     onClick: () => open(superAdmin, "superadmin"),
-    children: rootAdmins.map(adminNode).filter(Boolean),
+    children: admins.map(adminNode).filter(Boolean),
   };
 }
 

@@ -4972,7 +4972,6 @@ const getOrgInfo = async (req, res, next) => {
       }));
 
     const rootManagers = makeAdminManagers(chartAdmin._id);
-    const hasSingleCoAdmin = coAdmins.length === 1;
     const chartCoAdmins = coAdmins.map((coAdmin) => ({
       id: coAdmin._id,
       empid: coAdmin.empid,
@@ -4983,10 +4982,7 @@ const getOrgInfo = async (req, res, next) => {
       department: coAdmin.department,
       office_location: coAdmin.office_location,
       profile_image: coAdmin.profile_image || null,
-      managers: [
-        ...makeAdminManagers(coAdmin._id),
-        ...(hasSingleCoAdmin ? rootManagers : []),
-      ],
+      managers: makeAdminManagers(coAdmin._id),
     }));
     const unassignedManagers = managers
       .filter((mgr) => !mgr.reporting_manager)
@@ -5014,7 +5010,7 @@ const getOrgInfo = async (req, res, next) => {
       }));
     const topLevelManagers = [
       ...unassignedManagers,
-      ...(hasSingleCoAdmin ? [] : rootManagers),
+      ...rootManagers,
     ];
 
     return res.status(200).json({
