@@ -1910,8 +1910,7 @@ const getOrgInfoForManager = async (req, res, next) => {
 
     // only people who are currently working (terminated / fired / resigned are excluded)
     const WORKING = { $in: ["working", null] };
-    // Same pipeline as the SuperAdmin org chart: send flat lists with their
-    // reporting fields, the page builds the tree (co-admin = Admin reporting to an Admin).
+    // Send manager reporting fields so the organization chart can preserve role hierarchy.
     const [admins, managers, employees] = await Promise.all([
       AdminModel.find({ organisation_id, working_status: WORKING }).select("empid f_name l_name work_email designation department office_location role reporting_manager reporting_manager_model profile_image").lean(),
       managermodel.find({ organisation_id, working_status: WORKING }).select("empid f_name l_name work_email designation department office_location role reporting_manager reporting_manager_model profile_image").lean(),

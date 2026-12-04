@@ -919,12 +919,18 @@ const getAdminTeamManagerIds = async (adminId, organisation_id) => {
 
   const managerIds = new Set();
   let frontierIds = allManagers
-    .filter(
-      (m) =>
+  .filter(
+    (m) =>
+      (
         m.reporting_manager_model === "Admin" &&
         rootAdminIds.has(String(m.reporting_manager))
-    )
-    .map((m) => String(m._id));
+      ) ||
+      (
+        m.reporting_manager_model === "SuperAdmin" &&
+        String(m.reporting_manager) === String(scopeRootId)
+      )
+  )
+  .map((m) => String(m._id));
 
   while (frontierIds.length) {
     frontierIds.forEach((id) => managerIds.add(id));
@@ -1011,8 +1017,8 @@ const getAdminAttendanceScope = async (adminId, organisation_id) => {
 
   const parentAdminDocs = parentAdminIds.length
     ? await Adminmodel.find({ organisation_id, _id: { $in: parentAdminIds } })
-        .select("reporting_manager reporting_manager_model")
-        .lean()
+      .select("reporting_manager reporting_manager_model")
+      .lean()
     : [];
 
   // Include reporting managers above the visible admins so their attendance
@@ -1023,8 +1029,8 @@ const getAdminAttendanceScope = async (adminId, organisation_id) => {
   let managerFrontier = reportingManagerIds;
   const allManagers = managerFrontier.length
     ? await Managermodel.find({ organisation_id })
-        .select("_id reporting_manager reporting_manager_model")
-        .lean()
+      .select("_id reporting_manager reporting_manager_model")
+      .lean()
     : [];
   while (managerFrontier.length) {
     const next = allManagers
@@ -1105,33 +1111,33 @@ const getMyTeamOverview = async (req, res, next) => {
     const [users, managers] = await Promise.all([
       teamManagerIds.length
         ? Usermodel.find({
-            organisation_id,
-            working_status: "working",
-            Under_manager: { $in: teamManagerIds },
+          organisation_id,
+          working_status: "working",
+          Under_manager: { $in: teamManagerIds },
+        })
+          .select(
+            "empid uid f_name l_name work_email role department designation office_location profile_image Under_manager organisation_id"
+          )
+          .populate({
+            path: "Under_manager",
+            select: "empid uid f_name l_name work_email role",
           })
-            .select(
-              "empid uid f_name l_name work_email role department designation office_location profile_image Under_manager organisation_id"
-            )
-            .populate({
-              path: "Under_manager",
-              select: "empid uid f_name l_name work_email role",
-            })
-            .lean()
+          .lean()
         : [],
       teamManagerIds.length
         ? Managermodel.find({
-            organisation_id,
-            working_status: "working",
-            _id: { $in: teamManagerIds },
+          organisation_id,
+          working_status: "working",
+          _id: { $in: teamManagerIds },
+        })
+          .select(
+            "empid uid f_name l_name work_email role designation office_location department gender personal_contact e_contact profile_image reporting_manager reporting_manager_model organisation_id"
+          )
+          .populate({
+            path: "reporting_manager",
+            select: "empid uid f_name l_name work_email role",
           })
-            .select(
-              "empid uid f_name l_name work_email role designation office_location department gender personal_contact e_contact profile_image reporting_manager reporting_manager_model organisation_id"
-            )
-            .populate({
-              path: "reporting_manager",
-              select: "empid uid f_name l_name work_email role",
-            })
-            .lean()
+          .lean()
         : [],
     ]);
 
@@ -2789,11 +2795,11 @@ const showallleaves = async (req, res, next) => {
         .lean(),
       adminLeaveScopeIds.length > 0
         ? AdminLeave.find({ organisation_id, admin: { $in: adminLeaveScopeIds } })
-            .populate("admin", "f_name l_name work_email designation")
-            .populate("approvedBy")
-            .populate("rejectedBy")
-            .sort({ createdAt: -1 })
-            .lean()
+          .populate("admin", "f_name l_name work_email designation")
+          .populate("approvedBy")
+          .populate("rejectedBy")
+          .sort({ createdAt: -1 })
+          .lean()
         : [],
     ]);
 
@@ -2908,13 +2914,13 @@ const acceptLeave = async (req, res, next) => {
         leave.directed_to_model !== "Admin"
       )
 
-      if (!isAdminHandler(leave, req.admin._id))
+        if (!isAdminHandler(leave, req.admin._id))
 
-        return next(
-          Object.assign(new Error("This leave is not directed to you"), {
-            statusCode: 403,
-          })
-        );
+          return next(
+            Object.assign(new Error("This leave is not directed to you"), {
+              statusCode: 403,
+            })
+          );
       if (!["pending_admin", "pending_coadmin", "forwarded_admin"].includes(leave.status))
         return next(
           Object.assign(new Error("Leave is not pending for admin action"), {
@@ -2986,12 +2992,12 @@ const acceptLeave = async (req, res, next) => {
         leave.directed_to_model !== "Admin"
       )
 
-      if (!isAdminHandler(leave, req.admin._id))
-        return next(
-          Object.assign(new Error("This leave is not directed to you"), {
-            statusCode: 403,
-          })
-        );
+        if (!isAdminHandler(leave, req.admin._id))
+          return next(
+            Object.assign(new Error("This leave is not directed to you"), {
+              statusCode: 403,
+            })
+          );
       if (
         !["pending_admin", "pending_coadmin", "forwarded_admin", "pending_reporting_manager"].includes(leave.status)
       )
@@ -3119,13 +3125,13 @@ const rejectLeave = async (req, res, next) => {
         leave.directed_to_model !== "Admin"
       )
 
-      if (!isAdminHandler(leave, req.admin._id))
+        if (!isAdminHandler(leave, req.admin._id))
 
-        return next(
-          Object.assign(new Error("This leave is not directed to you"), {
-            statusCode: 403,
-          })
-        );
+          return next(
+            Object.assign(new Error("This leave is not directed to you"), {
+              statusCode: 403,
+            })
+          );
       if (!["pending_admin", "pending_coadmin", "forwarded_admin"].includes(leave.status))
         return next(
           Object.assign(new Error("Leave is not pending for admin action"), {
@@ -3174,13 +3180,13 @@ const rejectLeave = async (req, res, next) => {
         leave.directed_to_model !== "Admin"
       )
 
-      if (!isAdminHandler(leave, req.admin._id))
+        if (!isAdminHandler(leave, req.admin._id))
 
-        return next(
-          Object.assign(new Error("This leave is not directed to you"), {
-            statusCode: 403,
-          })
-        );
+          return next(
+            Object.assign(new Error("This leave is not directed to you"), {
+              statusCode: 403,
+            })
+          );
       if (
         !["pending_admin", "pending_coadmin", "forwarded_admin", "pending_reporting_manager"].includes(leave.status)
       )
@@ -3483,7 +3489,7 @@ const editleaveadmin = async (req, res, next) => {
     const nextDays =
       Math.round(
         (nextEnd - nextStart) /
-          (1000 * 60 * 60 * 24)
+        (1000 * 60 * 60 * 24)
       ) + 1;
 
     const requiresSupportingDocument =
@@ -4435,11 +4441,11 @@ const getTodayCheckins = async (req, res) => {
   const { adminIds, managerIds: teamManagerIds } = await getAdminAttendanceScope(req.admin._id, organisation_id);
   const teamEmployees = teamManagerIds.length
     ? await Usermodel.find({
-        organisation_id,
-        Under_manager: { $in: teamManagerIds },
-      })
-        .select("_id")
-        .lean()
+      organisation_id,
+      Under_manager: { $in: teamManagerIds },
+    })
+      .select("_id")
+      .lean()
     : [];
   const scopedEmployeeIds = [
     ...adminIds,
@@ -4494,19 +4500,19 @@ const getAttendanceOverview = async (req, res, next) => {
     const [admins, managers, employees] = await Promise.all([
       teamAdminIds.length
         ? Adminmodel.find({ organisation_id, working_status: "working", _id: { $in: teamAdminIds } })
-            .select("empid f_name l_name work_email role designation department office_location profile_image reporting_manager reporting_manager_model")
-            .lean()
+          .select("empid f_name l_name work_email role designation department office_location profile_image reporting_manager reporting_manager_model")
+          .lean()
         : [],
       teamManagerIds.length
-  ? Managermodel.find({ organisation_id, working_status: "working", _id: { $in: teamManagerIds } })
-            .select("empid f_name l_name work_email role designation department office_location profile_image reporting_manager reporting_manager_model")
-            .lean()
+        ? Managermodel.find({ organisation_id, working_status: "working", _id: { $in: teamManagerIds } })
+          .select("empid f_name l_name work_email role designation department office_location profile_image reporting_manager reporting_manager_model")
+          .lean()
         : [],
-     teamManagerIds.length
-  ? Usermodel.find({ organisation_id, working_status: "working", Under_manager: { $in: teamManagerIds } })
-            .select("empid f_name l_name work_email role designation department office_location profile_image Under_manager")
-            .populate({ path: "Under_manager", select: "f_name l_name empid" })
-            .lean()
+      teamManagerIds.length
+        ? Usermodel.find({ organisation_id, working_status: "working", Under_manager: { $in: teamManagerIds } })
+          .select("empid f_name l_name work_email role designation department office_location profile_image Under_manager")
+          .populate({ path: "Under_manager", select: "f_name l_name empid" })
+          .lean()
         : [],
     ]);
 
@@ -4575,8 +4581,8 @@ const getAttendanceOverview = async (req, res, next) => {
         avatar: u.profile_image || null,
         reportingManager: u.Under_manager
           ? [u.Under_manager.f_name, u.Under_manager.l_name]
-              .filter(Boolean)
-              .join(" ")
+            .filter(Boolean)
+            .join(" ")
           : "—",
       })),
     ];
@@ -4612,10 +4618,10 @@ const getAttendanceOverview = async (req, res, next) => {
         const status = onLeave
           ? "on_leave"
           : checkedIn
-          ? checkedOut
-            ? r.status || "absent"
-            : "on_duty"
-          : "absent";
+            ? checkedOut
+              ? r.status || "absent"
+              : "on_duty"
+            : "absent";
         return {
           ...p,
           leaveType: lv?.leaveType || null,
@@ -4716,18 +4722,18 @@ const getAttendanceHistory = async (req, res, next) => {
     const [admin, manager, employee] = await Promise.all([
       teamAdminIds.length
         ? Adminmodel.findOne({ organisation_id, $and: [{ _id: employeeId }, { _id: { $in: teamAdminIds } }] })
-            .select("empid f_name l_name work_email role designation department office_location")
-            .lean()
+          .select("empid f_name l_name work_email role designation department office_location")
+          .lean()
         : null,
       teamManagerIds.length
         ? Managermodel.findOne({
-            organisation_id,
-            $and: [{ _id: employeeId }, { _id: { $in: teamManagerIds } }],
-          })
-            .select(
-              "empid f_name l_name work_email role designation department office_location"
-            )
-            .lean()
+          organisation_id,
+          $and: [{ _id: employeeId }, { _id: { $in: teamManagerIds } }],
+        })
+          .select(
+            "empid f_name l_name work_email role designation department office_location"
+          )
+          .lean()
         : null,
       Usermodel.findOne({
         _id: employeeId,
@@ -4776,10 +4782,10 @@ const getAttendanceHistory = async (req, res, next) => {
         r.source === "face"
           ? "face"
           : r.source === "field"
-          ? "field"
-          : r.source === "agent"
-          ? "agent"
-          : "system",
+            ? "field"
+            : r.source === "agent"
+              ? "agent"
+              : "system",
       status: r.status || "absent",
       activeMinutes: r.activeMinutes ?? 0,
       idleMinutes: r.idleMinutes ?? 0,
@@ -4848,13 +4854,13 @@ const getOrgInfo = async (req, res, next) => {
     const organisation_id = currentAdmin.organisation_id;
     const chartAdmin = currentAdmin.reporting_manager_model === "Admin" && currentAdmin.reporting_manager
       ? await Adminmodel.findOne({
-          _id: currentAdmin.reporting_manager,
-          organisation_id,
-        })
-          .select(
-            "empid f_name l_name work_email designation department office_location organisation_id profile_image reporting_manager reporting_manager_model"
-          )
-          .lean() || currentAdmin
+        _id: currentAdmin.reporting_manager,
+        organisation_id,
+      })
+        .select(
+          "empid f_name l_name work_email designation department office_location organisation_id profile_image reporting_manager reporting_manager_model"
+        )
+        .lean() || currentAdmin
       : currentAdmin;
 
     const superAdmin = await SuperAdminModel.findById(organisation_id)
@@ -4865,7 +4871,7 @@ const getOrgInfo = async (req, res, next) => {
 
     const allManagers = await Managermodel.find({ organisation_id })
       .select(
-        "empid f_name l_name work_email designation department office_location reporting_manager reporting_manager_model profile_image working_status"
+        "empid f_name l_name work_email role designation department office_location reporting_manager reporting_manager_model profile_image working_status"
       )
       .lean();
 
@@ -4947,6 +4953,7 @@ const getOrgInfo = async (req, res, next) => {
         empid: mgr.empid,
         name: `${mgr.f_name} ${mgr.l_name}`,
         email: mgr.work_email,
+        role: mgr.role || "manager",
         designation: mgr.designation,
         department: mgr.department,
         office_location: mgr.office_location,
@@ -4966,7 +4973,6 @@ const getOrgInfo = async (req, res, next) => {
       }));
 
     const rootManagers = makeAdminManagers(chartAdmin._id);
-    const hasSingleCoAdmin = coAdmins.length === 1;
     const chartCoAdmins = coAdmins.map((coAdmin) => ({
       id: coAdmin._id,
       empid: coAdmin.empid,
@@ -4977,10 +4983,7 @@ const getOrgInfo = async (req, res, next) => {
       department: coAdmin.department,
       office_location: coAdmin.office_location,
       profile_image: coAdmin.profile_image || null,
-      managers: [
-        ...makeAdminManagers(coAdmin._id),
-        ...(hasSingleCoAdmin ? rootManagers : []),
-      ],
+      managers: makeAdminManagers(coAdmin._id),
     }));
     const unassignedManagers = managers
       .filter((mgr) => !mgr.reporting_manager)
@@ -4989,6 +4992,7 @@ const getOrgInfo = async (req, res, next) => {
         empid: mgr.empid,
         name: `${mgr.f_name} ${mgr.l_name}`,
         email: mgr.work_email,
+        role: mgr.role || "manager",
         designation: mgr.designation,
         department: mgr.department,
         office_location: mgr.office_location,
@@ -5008,7 +5012,7 @@ const getOrgInfo = async (req, res, next) => {
       }));
     const topLevelManagers = [
       ...unassignedManagers,
-      ...(hasSingleCoAdmin ? [] : rootManagers),
+      ...rootManagers,
     ];
 
     return res.status(200).json({
@@ -5018,11 +5022,11 @@ const getOrgInfo = async (req, res, next) => {
       organisation_logo: superAdmin?.profile_image || null,
       super_admin: superAdmin
         ? {
-            id: superAdmin._id,
-            name: `${superAdmin.f_name} ${superAdmin.l_name}`,
-            email: superAdmin.email,
-            profile_image: superAdmin.profile_image || null,
-          }
+          id: superAdmin._id,
+          name: `${superAdmin.f_name} ${superAdmin.l_name}`,
+          email: superAdmin.email,
+          profile_image: superAdmin.profile_image || null,
+        }
         : null,
       admin: {
         id: chartAdmin._id,
@@ -5057,6 +5061,7 @@ const buildManagerTree = (managers, parentId, parentModel, employees) => {
       empid: mgr.empid,
       name: `${mgr.f_name} ${mgr.l_name}`,
       email: mgr.work_email,
+      role: mgr.role || "manager",
       designation: mgr.designation,
       department: mgr.department,
       office_location: mgr.office_location,
@@ -5105,10 +5110,10 @@ const buildManagerTreeWithCurrentFlags = (
         : false,
       isCurrentUserManager: currentEmployeeId
         ? employees.some(
-            (e) =>
-              e.Under_manager?.toString() === mgr._id.toString() &&
-              e._id.toString() === currentEmployeeId.toString()
-          )
+          (e) =>
+            e.Under_manager?.toString() === mgr._id.toString() &&
+            e._id.toString() === currentEmployeeId.toString()
+        )
         : false,
       employees: employees
         .filter((emp) => emp.Under_manager?.toString() === mgr._id.toString())
@@ -5170,13 +5175,13 @@ const getAllPersonalDocumentsAdmin = async (req, res, next) => {
       uploaderModel: doc.uploaderModel,
       uploader: doc.uploader
         ? {
-            id: doc.uploader._id,
-            name: `${doc.uploader.f_name} ${doc.uploader.l_name}`,
-            email: doc.uploader.work_email,
-            contact: doc.uploader.personal_contact,
-            department: doc.uploader.department,
-            designation: doc.uploader.designation,
-          }
+          id: doc.uploader._id,
+          name: `${doc.uploader.f_name} ${doc.uploader.l_name}`,
+          email: doc.uploader.work_email,
+          contact: doc.uploader.personal_contact,
+          department: doc.uploader.department,
+          designation: doc.uploader.designation,
+        }
         : null,
     })),
   });
@@ -5218,13 +5223,13 @@ const getAllExpenseDocumentsAdmin = async (req, res, next) => {
       uploaderModel: doc.uploaderModel,
       uploader: doc.uploader
         ? {
-            id: doc.uploader._id,
-            name: `${doc.uploader.f_name} ${doc.uploader.l_name}`,
-            email: doc.uploader.work_email,
-            contact: doc.uploader.personal_contact,
-            department: doc.uploader.department,
-            designation: doc.uploader.designation,
-          }
+          id: doc.uploader._id,
+          name: `${doc.uploader.f_name} ${doc.uploader.l_name}`,
+          email: doc.uploader.work_email,
+          contact: doc.uploader.personal_contact,
+          department: doc.uploader.department,
+          designation: doc.uploader.designation,
+        }
         : null,
     })),
   });
@@ -5271,12 +5276,12 @@ const getDocumentDetailsAdmin = async (req, res, next) => {
       uploaderModel: document.uploaderModel,
       uploader: document.uploader
         ? {
-            id: document.uploader._id,
-            name: `${document.uploader.f_name} ${document.uploader.l_name}`,
-            email: document.uploader.work_email,
-            department: document.uploader.department,
-            designation: document.uploader.designation,
-          }
+          id: document.uploader._id,
+          name: `${document.uploader.f_name} ${document.uploader.l_name}`,
+          email: document.uploader.work_email,
+          department: document.uploader.department,
+          designation: document.uploader.designation,
+        }
         : null,
     },
   });

@@ -383,7 +383,7 @@ const approveTimesheet = async (req, res, next) => {
     timesheet.status = nextHandler.status;
     timesheet.remarks = remarks || "Approved and sent to the next approver";
     await timesheet.save();
-    notifyTimesheetPending({ timesheetId: timesheet._id });
+    notifyTimesheetPending({ timesheetId: timesheet._id, forwarded: true });
     return res.status(200).json({
       success: true,
       message: "Timesheet approved and sent to the next approver",
@@ -420,7 +420,13 @@ const rejectTimesheet = async (req, res, next) => {
   const { timesheetId, remarks } = req.body;
 
   if (!timesheetId) return next(httpError("timesheetId is required", 400));
-  if (!remarks) return next(httpError("remarks are required when rejecting", 400));
+  const rejectionReason = typeof remarks === "string" ? remarks.trim() : "";
+  if (!rejectionReason) {
+    return next(httpError("remarks are required when rejecting", 400));
+  }
+  if (rejectionReason.length > 500) {
+    return next(httpError("remarks must be 500 characters or fewer", 400));
+  }
 
   const timesheet = await Timesheet.findOne({ _id: timesheetId, organisation_id });
   if (!timesheet) return next(httpError("Timesheet not found", 404));
@@ -437,7 +443,7 @@ const rejectTimesheet = async (req, res, next) => {
   timesheet.approved_by = null;
   timesheet.approved_by_model = null;
 
-  timesheet.remarks = remarks;
+  timesheet.remarks = rejectionReason;
   timesheet.currentHandler = null;
   timesheet.currentHandlerModel = null;
   timesheet.approverPool = [];
@@ -524,7 +530,7 @@ const forwardTimesheet = async (req, res, next) => {
 
   await timesheet.save();
 
-  notifyTimesheetPending({ timesheetId: timesheet._id });
+  notifyTimesheetPending({ timesheetId: timesheet._id, forwarded: true });
 
   res.status(200).json({ success: true, message: "Timesheet forwarded", timesheet });
 };
