@@ -135,6 +135,51 @@ export const getAllEmployees = async () => {
   return res.data;
 };
 
+// ==========================================
+// TEAM LEAD MANAGEMENT APIs
+// ==========================================
+
+// 1. Promote Employee to Team Lead
+export const promoteEmployeeToTeamLead = async (employeeId) => {
+  const res = await api.patch(
+    `superadmin/employee/${employeeId}/promote-team-lead`
+  );
+  return res.data;
+};
+
+// 2. Assign Employee to Team Lead
+export const assignEmployeeToTeamLead = async (data) => {
+  const res = await api.patch(
+    "superadmin/employee/assign-team-lead",
+    data
+  );
+  return res.data;
+};
+
+// Get all employees assigned to a Team Lead
+export const getTeamLeadMembers = async (teamLeadId) => {
+  const res = await api.get(
+    `superadmin/team-lead/${teamLeadId}/members`
+  );
+  return res.data;
+};
+
+// 4. Remove Employee from Team Lead
+export const removeEmployeeFromTeamLead = async (employeeId) => {
+  const res = await api.patch(
+    `superadmin/employee/${employeeId}/remove-team-lead`
+  );
+  return res.data;
+};
+
+// 5. Demote Team Lead back to Regular Employee
+export const demoteTeamLeadToEmployee = async (employeeId) => {
+  const res = await api.patch(
+    `superadmin/employee/${employeeId}/demote-team-lead`,
+  );
+  return res.data;
+};
+
 export const editEmployee = async (uid, data) => {
   const res = await api.put(`superadmin/editemployee/${uid}`, data);
   return res.data;

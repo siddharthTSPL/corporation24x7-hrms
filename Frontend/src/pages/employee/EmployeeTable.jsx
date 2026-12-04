@@ -43,8 +43,9 @@ import {
   useAddEmployee,
   useFindAllManagers,
   useFindAllManagerswithoutAdmin,
+  useFindAllEmployeesFull,
+  useGetMeAdmin,
 } from "../../auth/server-state/adminauth/adminauth.hook";
-import { useFindAllEmployeesFull } from "../../auth/server-state/adminauth/adminauth.hook";
 import { uploadDocument } from "../../../src/auth/api/adminapi/document/addocument.api";
 import { prepareUploadFile } from "../../lib/prepareUploadFile";
 // ^ actual path apne project structure ke hisaab se adjust karo — jis file me aapne ye upload wala code (uploadDocument function) rakha hai
@@ -68,7 +69,6 @@ import {
   useAdminInactiveUsers,
   useGetActiveUserCount,
 } from "../../auth/server-state/adminother/adminother.hook";
-import { useGetMeAdmin } from "../../auth/server-state/adminauth/adminauth.hook";
 import { useGetAllDepartments } from "../../auth/server-state/department/department.hook";
 import { useFieldTeams } from "../../auth/server-state/fieldOperations/fieldOperations.hook";
 import axios from "axios";

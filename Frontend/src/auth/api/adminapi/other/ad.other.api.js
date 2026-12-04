@@ -211,3 +211,41 @@ export const getAttendanceHistory = async () => {
   const res = await api.get("admin/getattendance");
   return res.data;
 };
+
+
+// ==========================================
+// TEAM LEAD MANAGEMENT APIs
+// ==========================================
+
+// 1. Promote Employee to Team Lead
+export const promoteEmployeeToTeamLead = async (employeeId) => {
+  const res = await api.patch(
+    `/admin/employee/${employeeId}/promote-team-lead`
+  );
+  return res.data;
+};
+
+// 2. Assign or change Employee's Team Lead
+export const assignEmployeeToTeamLead = async (data) => {
+  const res = await api.patch(
+    "/admin/employee/assign-team-lead",
+    data
+  );
+  return res.data;
+};
+
+// 3. Remove Employee from Team Lead
+export const removeEmployeeFromTeamLead = async (employeeId) => {
+  const res = await api.patch(
+    `/admin/employee/${employeeId}/remove-team-lead`
+  );
+  return res.data;
+};
+
+// 4. Get Employees assigned to a Team Lead
+export const getTeamLeadMembers = async (teamLeadId) => {
+  const res = await api.get(
+    `/admin/team-lead/${teamLeadId}/members`
+  );
+  return res.data;
+};
