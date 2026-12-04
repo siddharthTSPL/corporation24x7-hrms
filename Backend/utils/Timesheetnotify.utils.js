@@ -8,6 +8,7 @@ const Admin = require("../Models/Admin.model");
 const SuperAdmin = require("../Models/superadmin.model");
 const TimesheetNotificationSettings = require("../Models/Timesheetnotificationsettings.model");
 const TimesheetNotificationLog = require("../Models/Timesheetnotificationlog.model");
+const { createNotification } = require("./Notification.utils");
 const { sendEmail } = require("./nodemailer.utils");
 const { getISTDateParts, istDateFromYMD } = require("./Istdate.utils");
 const { formatDate, escapeHtml } = require("./helpers/emailtemp");
@@ -21,7 +22,7 @@ const PORTAL_BASE = (
   "https://torchxsuite.com/talent"
 ).replace(/\/+$/, "");
 
-const PAGE_BY_MODEL = {
+const PAGE_PATH_BY_MODEL = {
   User: "/employee-timesheet",
   Manager: "/manager-timesheet",
   Admin: "/admin-timesheet",
@@ -147,7 +148,7 @@ const resolveNameAnyModel = async (id, organisation_id) => {
   return "";
 };
 
-const linkFor = (model) => `${PORTAL_BASE}${PAGE_BY_MODEL[model] || "/login"}`;
+const linkFor = (model) => `${PORTAL_BASE}${PAGE_PATH_BY_MODEL[model] || "/login"}`;
 
 const periodLabel = (ts) => {
   const lastDay = new Date(new Date(ts.week_end).getTime() - DAY_MS);
@@ -242,7 +243,11 @@ const dispatch = async ({ organisation_id, eventKey, type, recipient, build, ref
 
 const submittedAtMs = (ts) => (ts.submitted_at ? new Date(ts.submitted_at).getTime() : 0);
 
-const _notifyTimesheetPending = async ({ timesheetId, escalated = false }) => {
+const _notifyTimesheetPending = async ({
+  timesheetId,
+  escalated = false,
+  forwarded = false,
+}) => {
   const ts = await Timesheet.findById(timesheetId).lean();
   if (!ts || !PENDING_STATUSES.includes(ts.status)) return 0;
 
@@ -256,6 +261,31 @@ const _notifyTimesheetPending = async ({ timesheetId, escalated = false }) => {
 
   for (const target of approverTargets(ts)) {
     const approver = await loadPerson(target.model, target.id, ts.organisation_id);
+    if (!approver || !approver.active) continue;
+
+    const event = escalated ? "escalated" : forwarded ? "forwarded" : "submitted";
+    const notificationMessage = escalated
+      ? `A timesheet from ${ownerName} has been escalated to you for review (${period}).`
+      : forwarded
+        ? `A timesheet from ${ownerName} was forwarded to you for review (${period}).`
+        : `${ownerName} submitted a timesheet for approval (${period}).`;
+
+    await createNotification({
+      organisation_id: ts.organisation_id,
+      recipientModel: target.model,
+      recipientId: target.id,
+      type: "timesheet",
+      title: escalated
+        ? "Timesheet Escalated for Approval"
+        : forwarded
+          ? "Timesheet Forwarded for Approval"
+          : "Timesheet Awaiting Approval",
+      message: notificationMessage,
+      link: PAGE_PATH_BY_MODEL[target.model] || null,
+      priority: "high",
+      meta: { timesheetId: ts._id, status: ts.status, event },
+    });
+
     if (!canEmail(approver)) continue;
 
     const eventKey = `pending:${ts._id}:${submittedAtMs(ts)}:${(ts.handlerChain || []).length}:${target.id}`;
@@ -271,11 +301,11 @@ const _notifyTimesheetPending = async ({ timesheetId, escalated = false }) => {
           preheader: `${ownerName} submitted a timesheet for ${period}`,
           headerTitle: "Timesheet Awaiting Your Review",
           recipientName: approver.name,
-          intro: `<strong>${escapeHtml(ownerName)}</strong> has submitted a timesheet for <strong>${escapeHtml(period)}</strong>${
-            escalated
-              ? ", and it has been escalated to you because the previous approver did not review it in time"
-              : ""
-          }. It is now waiting for your review.`,
+          intro: escalated
+            ? `<strong>${escapeHtml(ownerName)}</strong>'s timesheet for <strong>${escapeHtml(period)}</strong> has been escalated to you because the previous approver did not review it in time.`
+            : forwarded
+              ? `A timesheet from <strong>${escapeHtml(ownerName)}</strong> for <strong>${escapeHtml(period)}</strong> was forwarded to you for review.`
+              : `<strong>${escapeHtml(ownerName)}</strong> has submitted a timesheet for <strong>${escapeHtml(period)}</strong>. It is now waiting for your review.`,
           rows: [
             ["Employee", ownerName],
             ["Timesheet period", period],
@@ -303,7 +333,7 @@ const _notifyTimesheetDecision = async ({ timesheetId }) => {
   if (!settings.alerts.decision_to_employee) return 0;
 
   const owner = await loadPerson(ts.owner_model, ts.owner, ts.organisation_id);
-  if (!canEmail(owner)) return 0;
+  if (!owner || !owner.active) return 0;
 
   const isApproved = ts.status === "approved";
   const reviewerId = isApproved ? ts.approved_by : ts.rejected_by;
@@ -313,6 +343,30 @@ const _notifyTimesheetDecision = async ({ timesheetId }) => {
   const reviewedBy = reviewerName || (isApproved ? "Approved automatically" : "Your approver");
   const period = periodLabel(ts);
   const remarks = ts.remarks || "";
+
+  await createNotification({
+    organisation_id: ts.organisation_id,
+    recipientModel: ts.owner_model,
+    recipientId: ts.owner,
+    type: "timesheet",
+    title: `Timesheet ${isApproved ? "Approved" : "Rejected"}`,
+    message: isApproved
+      ? `Your timesheet for ${period} was approved by ${reviewedBy}.`
+      : `Your timesheet for ${period} was rejected by ${reviewedBy}.${remarks ? ` Reason: ${remarks}` : ""}`,
+    link: PAGE_PATH_BY_MODEL[ts.owner_model] || null,
+    priority: isApproved ? "medium" : "high",
+    createdBy: reviewerId || undefined,
+    createdByModel: isApproved ? ts.approved_by_model : ts.rejected_by_model,
+    meta: {
+      timesheetId: ts._id,
+      status: ts.status,
+      reviewerId: reviewerId || null,
+      reviewerModel: isApproved ? ts.approved_by_model : ts.rejected_by_model,
+      remarks,
+    },
+  });
+
+  if (!canEmail(owner)) return 0;
 
   return (await dispatch({
     organisation_id: ts.organisation_id,
