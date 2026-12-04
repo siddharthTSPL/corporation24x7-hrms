@@ -100,8 +100,9 @@ function canLoadWithCors(src) {
 */
 function collectCenteredTexts(target, badSrc) {
   const tr = target.getBoundingClientRect();
-  const headFont =
-    getComputedStyle(target.querySelector(".ot-name") || target).fontFamily;
+  const headFont = getComputedStyle(
+    target.querySelector(".ot-name") || target,
+  ).fontFamily;
   const out = [];
   const push = (el, text, font, color, ls = 0, shape = null) => {
     if (!text) return;
@@ -133,12 +134,20 @@ function collectCenteredTexts(target, badSrc) {
       const wrap = el.closest(".ot-cardwrap");
       const bg =
         card && card.classList.contains("is-active") && wrap
-          ? getComputedStyle(wrap).getPropertyValue("--ot-acc").trim() || "#64748b"
+          ? getComputedStyle(wrap).getPropertyValue("--ot-acc").trim() ||
+            "#64748b"
           : "#64748b";
-      push(el, initialsOf(el.getAttribute("alt") || ""), `700 ${size}px ${headFont}`, "#ffffff", 0, {
-        kind: "circle",
-        bg,
-      });
+      push(
+        el,
+        initialsOf(el.getAttribute("alt") || ""),
+        `700 ${size}px ${headFont}`,
+        "#ffffff",
+        0,
+        {
+          kind: "circle",
+          bg,
+        },
+      );
     } else {
       const cs = getComputedStyle(el);
       push(
@@ -200,7 +209,13 @@ function drawCenteredTexts(canvas, scale, items) {
     ctx.fillStyle = s.bg;
     if (s.kind === "circle") {
       ctx.beginPath();
-      ctx.arc(s.x + s.w / 2, s.y + s.h / 2, Math.min(s.w, s.h) / 2, 0, Math.PI * 2);
+      ctx.arc(
+        s.x + s.w / 2,
+        s.y + s.h / 2,
+        Math.min(s.w, s.h) / 2,
+        0,
+        Math.PI * 2,
+      );
       ctx.closePath();
     } else {
       rr(s.x, s.y, s.w, s.h, s.h / 2);
@@ -213,7 +228,8 @@ function drawCenteredTexts(canvas, scale, items) {
     if ("letterSpacing" in ctx) ctx.letterSpacing = `${it.ls}px`;
     const m = ctx.measureText(it.text);
     // centre the visible glyphs (not the font's line box) inside the circle / pill
-    const y = it.cy + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
+    const y =
+      it.cy + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
     ctx.fillText(it.text, it.cx + it.ls / 2, y);
   });
   ctx.restore();
@@ -426,6 +442,21 @@ export const TREE_STYLES = `
   }
   .ot-rep  { display:block; margin-top:6px; font-size:10px; font-weight:500; color:#a8b0bd; transition:color .15s; }
 
+  .ot-tl-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 6px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: #ede9fe;
+    color: #6d28d9;
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
   /* normal (not in the highlighted line) */
   .ot-card.is-muted { opacity:.8; }
   .ot-card.is-muted img.ot-av { filter:grayscale(1); }
@@ -557,7 +588,7 @@ function OrgCard({ node, emp = false }) {
         {(node.lines || []).map((l, i) => (
           <Hi key={i} text={l} q={c.q} className="ot-sub" />
         ))}
-        {node.empid && <span className="ot-id">{node.empid}</span>}
+        {node.isTeamLead && <span className="ot-tl-badge">Team Lead</span>}
         <span className="ot-rep">
           {kids.length} Reportee{kids.length !== 1 ? "s" : ""}
         </span>
@@ -574,9 +605,19 @@ function OrgCard({ node, emp = false }) {
           }}
         >
           <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
-            <path d="M1.5 5h7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+            <path
+              d="M1.5 5h7"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+            />
             {!isOpen && (
-              <path d="M5 1.5v7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+              <path
+                d="M5 1.5v7"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
             )}
           </svg>
         </button>
@@ -590,16 +631,26 @@ const posClass = (i, n) =>
   n === 1 ? "only" : i === 0 ? "first" : i === n - 1 ? "last" : "mid";
 
 function EmpList({ emps, chain = false }) {
+  const c = useContext(Ctx);
+
   return (
     <div className={`ot-vlist${chain ? " ot-vlist--chain" : ""}`}>
-      {emps.map((e, i) => (
-        <div
-          className={`ot-vitem ot-vitem--${posClass(i, emps.length)}`}
-          key={e.key}
-        >
-          <OrgCard node={e} emp />
-        </div>
-      ))}
+      {emps.map((e, i) => {
+        const isOpen = c.forceAll || c.open.has(e.key);
+        const kids = e.children || [];
+
+        return (
+          <div
+            className={`ot-vitem ot-vitem--${posClass(i, emps.length)}`}
+            key={e.key}
+          >
+            <OrgCard node={e} emp />
+
+            {/* Render employees assigned to a Team Lead */}
+            {isOpen && kids.length > 0 && <EmpList emps={kids} />}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -658,7 +709,14 @@ function SkeletonTree() {
     flexShrink: 0,
   });
   return (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 24 }}>
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        gap: 24,
+      }}
+    >
       <div style={box(176, 104)} />
       <div style={{ display: "flex", gap: 20 }}>
         {[1, 2, 3].map((i) => (

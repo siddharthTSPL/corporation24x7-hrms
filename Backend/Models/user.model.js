@@ -3,11 +3,12 @@ const bcrypt = require("bcrypt");
 
 const userSchema = new mongoose.Schema(
   {
-    empid:{
+    empid: {
       type: String,
       required: true,
       unique: true,
-  },
+    },
+
     organisation_id: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "SuperAdmin",
@@ -24,10 +25,6 @@ const userSchema = new mongoose.Schema(
     },
 
     department: {
-      // Free-text department name/code. Used to be a fixed enum
-      // (OPR/BPO/ENG/HR/MGMT) - now each organisation manages its own list
-      // of departments (see Models/department.model.js) via TorchX Management,
-      // so this just stores whatever department name was picked.
       type: String,
       required: [true, "Department is required"],
       trim: true,
@@ -36,6 +33,13 @@ const userSchema = new mongoose.Schema(
     Under_manager: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Manager",
+      default: null,
+    },
+
+    // NEW: Team Lead assigned to this employee
+    teamLeadId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
       default: null,
     },
 
@@ -97,6 +101,13 @@ const userSchema = new mongoose.Schema(
       default: "employee",
     },
 
+    // NEW: Employee sub-role
+    employeeType: {
+      type: String,
+      enum: ["Regular Employee", "Team Lead"],
+      default: "Regular Employee",
+    },
+
     designation: {
       type: String,
       required: [true, "Designation is required"],
@@ -108,16 +119,23 @@ const userSchema = new mongoose.Schema(
       trim: true,
       validate: {
         validator: function (value) {
-          return typeof value === "string" && value.trim().length > 0 && value.length <= 100;
+          return (
+            typeof value === "string" &&
+            value.trim().length > 0 &&
+            value.length <= 100
+          );
         },
-        message: "Office location must be a valid, non-empty location name (max 100 characters)",
+        message:
+          "Office location must be a valid, non-empty location name (max 100 characters)",
       },
     },
-  shift: {
+
+    shift: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Shift",
       default: null,
     },
+
     is_fresher: { type: Boolean, default: true },
     total_experience: { type: Number, default: 0 },
     previous_company: { type: String },
@@ -136,19 +154,29 @@ const userSchema = new mongoose.Schema(
       enum: ["active", "inactive"],
       default: "active",
     },
-     working_status:{
-      type:String,
-      enum:["working","resigned","fired","terminated"],
-      default:"working"
+
+    working_status: {
+      type: String,
+      enum: ["working", "resigned", "fired", "terminated"],
+      default: "working",
     },
+
     noticePeriod: {
       active: { type: Boolean, default: false },
-      exitType: { type: String, enum: ["resigned", "fired", "terminated", null], default: null },
+      exitType: {
+        type: String,
+        enum: ["resigned", "fired", "terminated", null],
+        default: null,
+      },
       months: { type: Number, default: null },
       initiatedOn: { type: Date, default: null },
       lastWorkingDay: { type: Date, default: null },
       initiatedBy: { type: mongoose.Schema.Types.ObjectId, default: null },
-      initiatedByModel: { type: String, enum: ["Admin", "SuperAdmin", null], default: null },
+      initiatedByModel: {
+        type: String,
+        enum: ["Admin", "SuperAdmin", null],
+        default: null,
+      },
     },
 
     isFirstLogin: { type: Boolean, default: true },
@@ -156,17 +184,16 @@ const userSchema = new mongoose.Schema(
     isverified: { type: Boolean, default: false },
     date_of_joining: { type: Date, default: null },
     date_of_birth: { type: Date, default: null },
-    // Calendar year the "Happy Birthday" popup was last shown/dismissed for
-    // this person, so it appears once on their birthday (first login of that
-    // day) and then stays quiet for the rest of the year.
+
     lastBirthdayWishYear: { type: Number, default: null },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 userSchema.index({ uid: 1, organisation_id: 1 }, { unique: true });
 userSchema.index({ work_email: 1, organisation_id: 1 }, { unique: true });
 userSchema.index({ Under_manager: 1, status: 1 });
+userSchema.index({ teamLeadId: 1, status: 1 });
 userSchema.index({ department: 1, status: 1 });
 userSchema.index({ status: 1 });
 userSchema.index({ organisation_id: 1 });
@@ -181,16 +208,18 @@ userSchema.methods.isValidPassword = async function (password) {
   return await bcrypt.compare(password, this.password);
 };
 
-
-// Onboarding hand-off: when a brand-new record is saved, tell the org's IT and
-// Accounts teams (if configured). See utils/Onboardingteams.utils.js.
+// Onboarding hand-off
 userSchema.pre("save", function () {
   this.$locals.__wasNew = this.isNew;
 });
+
 userSchema.post("save", function (doc) {
   if (doc.$locals && doc.$locals.__wasNew) {
     doc.$locals.__wasNew = false;
-    require("../utils/Onboardingteams.utils").scheduleOnboardingTeamNotice("User", doc._id);
+    require("../utils/Onboardingteams.utils").scheduleOnboardingTeamNotice(
+      "User",
+      doc._id,
+    );
   }
 });
 
