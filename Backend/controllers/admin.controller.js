@@ -4871,7 +4871,7 @@ const getOrgInfo = async (req, res, next) => {
 
     const allManagers = await Managermodel.find({ organisation_id })
       .select(
-        "empid f_name l_name work_email designation department office_location reporting_manager reporting_manager_model profile_image working_status"
+        "empid f_name l_name work_email role designation department office_location reporting_manager reporting_manager_model profile_image working_status"
       )
       .lean();
 
@@ -4953,6 +4953,7 @@ const getOrgInfo = async (req, res, next) => {
         empid: mgr.empid,
         name: `${mgr.f_name} ${mgr.l_name}`,
         email: mgr.work_email,
+        role: mgr.role || "manager",
         designation: mgr.designation,
         department: mgr.department,
         office_location: mgr.office_location,
@@ -4991,6 +4992,7 @@ const getOrgInfo = async (req, res, next) => {
         empid: mgr.empid,
         name: `${mgr.f_name} ${mgr.l_name}`,
         email: mgr.work_email,
+        role: mgr.role || "manager",
         designation: mgr.designation,
         department: mgr.department,
         office_location: mgr.office_location,
@@ -5059,6 +5061,7 @@ const buildManagerTree = (managers, parentId, parentModel, employees) => {
       empid: mgr.empid,
       name: `${mgr.f_name} ${mgr.l_name}`,
       email: mgr.work_email,
+      role: mgr.role || "manager",
       designation: mgr.designation,
       department: mgr.department,
       office_location: mgr.office_location,
