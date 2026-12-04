@@ -29,12 +29,20 @@ const {
   adminGetAll,
   adminApprove,
   adminReject,
+  adminBulkApprove,
+  adminBulkReject,
   adminMarkPaid,
   superadminGetPending,
   superadminGetAll,
   superadminApprove,
   superadminReject,
+  superadminBulkApprove,
+  superadminBulkReject,
   superadminMarkPaid,
+  superadminApply,
+  superadminUpdate,
+  superadminDelete,
+  superadminGetMy,
 } = require("../controllers/reimbursement.controller");
 
 // Accepts up to 5 receipt files + 5 supporting-document files per claim.
@@ -112,10 +120,40 @@ reimbursementRouter.get("/admin/pending", adminauthmiddleware, asyncHandler(admi
 reimbursementRouter.get("/admin/all", adminauthmiddleware, asyncHandler(adminGetAll));
 reimbursementRouter.post("/admin/approve", adminauthmiddleware, asyncHandler(adminApprove));
 reimbursementRouter.post("/admin/reject", adminauthmiddleware, asyncHandler(adminReject));
+reimbursementRouter.post("/admin/bulk-approve", adminauthmiddleware, asyncHandler(adminBulkApprove));
+reimbursementRouter.post("/admin/bulk-reject", adminauthmiddleware, asyncHandler(adminBulkReject));
 reimbursementRouter.post("/admin/markPaid", adminauthmiddleware, asyncHandler(adminMarkPaid));
 
 // ---- SuperAdmin ----------------------------------------------------------
 // Reviewing Admin claims
+// ---- SuperAdmin: Own Reimbursement Claims -------------------------------
+
+reimbursementRouter.post(
+  "/superadmin/apply",
+  superadminmiddleware,
+  claimAttachments,
+  asyncHandler(superadminApply),
+);
+
+reimbursementRouter.put(
+  "/superadmin/update/:id",
+  superadminmiddleware,
+  claimAttachments,
+  asyncHandler(superadminUpdate),
+);
+
+reimbursementRouter.delete(
+  "/superadmin/delete/:id",
+  superadminmiddleware,
+  asyncHandler(superadminDelete),
+);
+
+reimbursementRouter.get(
+  "/superadmin/my",
+  superadminmiddleware,
+  asyncHandler(superadminGetMy),
+);
+
 reimbursementRouter.get(
   "/superadmin/pending",
   superadminmiddleware,  asyncHandler(superadminGetPending),
@@ -127,6 +165,14 @@ reimbursementRouter.post(
 reimbursementRouter.post(
   "/superadmin/reject",
   superadminmiddleware,  asyncHandler(superadminReject),
+);
+reimbursementRouter.post(
+  "/superadmin/bulk-approve",
+  superadminmiddleware, asyncHandler(superadminBulkApprove),
+);
+reimbursementRouter.post(
+  "/superadmin/bulk-reject",
+  superadminmiddleware, asyncHandler(superadminBulkReject),
 );
 reimbursementRouter.post(
   "/superadmin/markPaid",

@@ -96,10 +96,10 @@ const managerSchema = new mongoose.Schema(
     },
 
     reporting_manager_model: {
-      type: String,
-      enum: ["Admin", "Manager"],
-      default: null,
-    },
+  type: String,
+  enum: ["Admin", "Manager", "SuperAdmin"],
+  default: null,
+},
 
     is_fresher: { type: Boolean, default: true },
     total_experience: { type: Number, default: 0 },

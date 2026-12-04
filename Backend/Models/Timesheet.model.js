@@ -86,14 +86,34 @@ const timesheetSchema = new mongoose.Schema(
     },
 
     submitted_at: { type: Date, default: null },
-    approved_by: { type: mongoose.Schema.Types.ObjectId, default: null },
-    rejected_by: { type: mongoose.Schema.Types.ObjectId, default: null },
+
+    approved_by: {
+      type: mongoose.Schema.Types.ObjectId,
+      default: null,
+    },
+    approved_by_model: {
+      type: String,
+      enum: ["User", "Manager", "Admin", "SuperAdmin"],
+      default: null,
+    },
+
+    rejected_by: {
+      type: mongoose.Schema.Types.ObjectId,
+      default: null,
+    },
+    rejected_by_model: {
+      type: String,
+      enum: ["User", "Manager", "Admin", "SuperAdmin"],
+      default: null,
+    },
+
+    remarks: { type: String, trim: true, maxlength: 500, default: "" },
     remarks: { type: String, trim: true, maxlength: 500, default: "" },
 
     escalation_level: { type: Number, default: 0 },
     last_escalated_at: { type: Date, default: null },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 timesheetSchema.index(
@@ -105,6 +125,7 @@ timesheetSchema.index({ organisation_id: 1, status: 1 });
 timesheetSchema.index({ organisation_id: 1, approverPool: 1, status: 1 });
 timesheetSchema.index({ status: 1, last_escalated_at: 1 });
 
+timesheetSchema.plugin(require("../utils/gamification/hooks").timesheetPlugin); // gamification
 module.exports =
   mongoose.models.Timesheet ||
   mongoose.model("Timesheet", timesheetSchema);

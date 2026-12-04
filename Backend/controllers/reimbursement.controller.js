@@ -1,6 +1,9 @@
 const Reimbursement = require("../Models/reimbursement.model");
 const imagekit = require("../utils/imagekit.utils");
-const { resolveCustomRouting, isInPool } = require("../utils/approvalFlow.utils");
+const {
+  resolveCustomRouting,
+  isInPool,
+} = require("../utils/approvalFlow.utils");
 
 const ALLOWED_TYPES = [
   "Travel",
@@ -12,10 +15,15 @@ const ALLOWED_TYPES = [
   "Other",
 ];
 
-const err = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
+const err = (message, statusCode = 400) =>
+  Object.assign(new Error(message), { statusCode });
 
-// True only when the actor (employee/manager/admin) has filled in every
-// bank field needed to actually pay out a reimbursement.
+// SuperAdmin has no organisation_id of its own: its _id IS the organisation id.
+const getOrganisationId = (actor, model) =>
+  model === "SuperAdmin" ? actor._id : actor.organisation_id;
+
+// True only when the actor (employee/manager/admin/superadmin) has filled in
+// every bank field needed to actually pay out a reimbursement.
 const hasBankDetails = (actor) =>
   !!(
     actor?.bank_name?.trim() &&
@@ -56,8 +64,9 @@ const uploadAttachments = async (files = [], organisationId) => {
 
 // Custom approval flow: when the org has an active "reimbursement" flow, a
 // submitted claim is restricted to the chosen admins (approverPool). Admin's
-// own claims always go to the SuperAdmin, so they never get a pool. Returns []
-// when no custom flow applies, which keeps the default routing untouched.
+// and SuperAdmin's own claims always go to the SuperAdmin, so they never get a
+// pool. Returns [] when no custom flow applies, which keeps the default
+// routing untouched.
 const REQUESTER_ROLE = { User: "Employee", Manager: "Manager" };
 
 const resolveApproverPool = async (actor, model) => {
@@ -82,18 +91,28 @@ const visibleToAdmin = (adminId) => ({
 });
 
 // Builds the snapshot + actor fields shared by every "apply" handler, given
-// the authenticated actor (req.employee / req.manager / req.admin) and which
-// model it maps to.
+// the authenticated actor (req.employee / req.manager / req.admin /
+// req.superAdmin) and which model it maps to.
 const buildActorSnapshot = (actor, model) => ({
   submittedBy: actor._id,
   submitterModel: model,
-  organisation_id: actor.organisation_id,
-  employeeName: `${actor.f_name} ${actor.l_name}`,
-  empid: actor.empid,
-  department: actor.department,
-  designation: actor.designation,
-  email: actor.work_email,
+
+  // SuperAdmin's _id is the organisation id (see getOrganisationId).
+  organisation_id: getOrganisationId(actor, model),
+
+  employeeName:
+    [actor.f_name, actor.l_name].filter(Boolean).join(" ").trim() ||
+    "Super Admin",
+
+  empid: actor.empid || "N/A",
+  department: actor.department || "",
+  designation: actor.designation || "",
+
+  // SuperAdmin model uses `email`; the other models use `work_email`.
+  email: actor.work_email || actor.email || "",
+
   reportingManager: model === "User" ? actor.Under_manager || null : null,
+
   bankAccount: {
     bankName: actor.bank_name || "",
     accountHolderName: actor.account_holder_name || "",
@@ -113,19 +132,37 @@ const validateClaimBody = (body) => {
   return null;
 };
 
-// Shared "apply" logic used by employee/manager/admin apply handlers.
+// Shared "apply" logic used by employee/manager/admin/superadmin apply handlers.
 const createClaim = async ({ actor, model, body, files, asDraft }) => {
   const validationError = validateClaimBody(body);
   if (!asDraft && validationError) throw err(validationError);
 
-  if (!asDraft && !hasBankDetails(actor))
-    throw err("Bank details is not available. Please update your bank details in Settings before submitting a reimbursement claim.");
+  // The claim schema requires an employee id; SuperAdmin's can be empty.
+  if (model === "SuperAdmin" && !actor.empid?.trim()) {
+    throw err(
+      "Please add your Employee ID in SuperAdmin Settings before creating a reimbursement claim.",
+    );
+  }
 
-  const receipts = await uploadAttachments(files?.receipts, actor.organisation_id);
-  const supportingDocuments = await uploadAttachments(files?.supportingDocuments, actor.organisation_id);
+  if (!asDraft && !hasBankDetails(actor)) {
+    throw err(
+      "Bank details are not available. Please update your bank details in Settings before submitting a reimbursement claim.",
+    );
+  }
 
-  if (!asDraft && receipts.length === 0)
-    throw err("At least one receipt/invoice must be attached to submit a claim");
+  const organisationId = getOrganisationId(actor, model);
+
+  const receipts = await uploadAttachments(files?.receipts, organisationId);
+  const supportingDocuments = await uploadAttachments(
+    files?.supportingDocuments,
+    organisationId,
+  );
+
+  if (!asDraft && receipts.length === 0) {
+    throw err(
+      "At least one receipt/invoice must be attached to submit a claim",
+    );
+  }
 
   const approverPool = asDraft ? [] : await resolveApproverPool(actor, model);
 
@@ -153,7 +190,7 @@ const createClaim = async ({ actor, model, body, files, asDraft }) => {
 const updateClaim = async ({ actor, model, id, body, files }) => {
   const claim = await Reimbursement.findOne({
     _id: id,
-    organisation_id: actor.organisation_id,
+    organisation_id: getOrganisationId(actor, model),
     submittedBy: actor._id,
     submitterModel: model,
   });
@@ -177,20 +214,33 @@ const updateClaim = async ({ actor, model, id, body, files }) => {
     if (body[field] !== undefined) claim[field] = body[field];
   });
   if (body.reimbursementPolicyAcknowledged !== undefined)
-    claim.reimbursementPolicyAcknowledged = !!body.reimbursementPolicyAcknowledged;
+    claim.reimbursementPolicyAcknowledged =
+      !!body.reimbursementPolicyAcknowledged;
 
-  const newReceipts = await uploadAttachments(files?.receipts, claim.organisation_id);
-  const newSupportingDocuments = await uploadAttachments(files?.supportingDocuments, claim.organisation_id);
+  const newReceipts = await uploadAttachments(
+    files?.receipts,
+    claim.organisation_id,
+  );
+  const newSupportingDocuments = await uploadAttachments(
+    files?.supportingDocuments,
+    claim.organisation_id,
+  );
   if (newReceipts.length) claim.receipts.push(...newReceipts);
-  if (newSupportingDocuments.length) claim.supportingDocuments.push(...newSupportingDocuments);
+  if (newSupportingDocuments.length)
+    claim.supportingDocuments.push(...newSupportingDocuments);
 
   if (body.status === "submitted") {
     const validationError = validateClaimBody(claim.toObject());
     if (validationError) throw err(validationError);
     if (!hasBankDetails(actor))
-      throw err("Bank details is not available. Please update your bank details in Settings before submitting a reimbursement claim.");
+      throw err(
+        "Bank details are not available. Please update your bank details in Settings before submitting a reimbursement claim.",
+      );
     if (claim.receipts.length === 0)
-      throw err("At least one receipt/invoice must be attached to submit a claim");
+      throw err(
+        "At least one receipt/invoice must be attached to submit a claim",
+      );
+
     // Re-snapshot bank details in case they were added/changed after the
     // draft was first saved.
     claim.bankAccount = {
@@ -212,7 +262,7 @@ const updateClaim = async ({ actor, model, id, body, files }) => {
 const deleteClaim = async ({ actor, model, id }) => {
   const claim = await Reimbursement.findOne({
     _id: id,
-    organisation_id: actor.organisation_id,
+    organisation_id: getOrganisationId(actor, model),
     submittedBy: actor._id,
     submitterModel: model,
   });
@@ -224,7 +274,7 @@ const deleteClaim = async ({ actor, model, id }) => {
 
 const listMyClaims = async ({ actor, model }) => {
   return Reimbursement.find({
-    organisation_id: actor.organisation_id,
+    organisation_id: getOrganisationId(actor, model),
     submittedBy: actor._id,
     submitterModel: model,
     isDeleted: false,
@@ -235,13 +285,20 @@ const listMyClaims = async ({ actor, model }) => {
 };
 
 // Admin reviews claims raised by User/Manager. SuperAdmin can review claims
-// raised by Admin, Manager, or Employee — i.e. everything org-wide.
+// raised by Admin, Manager, Employee or SuperAdmin — i.e. everything org-wide.
 // `approverModel` may be a single role string or an array of roles.
 // Pass `adminId` for an Admin's queue so pooled claims are limited to the
 // admins chosen in the approval flow. SuperAdmin omits it and sees everything.
-const listQueueForApprover = async ({ organisation_id, approverModel, status, adminId }) => {
+const listQueueForApprover = async ({
+  organisation_id,
+  approverModel,
+  status,
+  adminId,
+}) => {
   const query = { organisation_id, isDeleted: false };
-  query.approverModel = Array.isArray(approverModel) ? { $in: approverModel } : approverModel;
+  query.approverModel = Array.isArray(approverModel)
+    ? { $in: approverModel }
+    : approverModel;
   if (status) query.status = status;
   if (adminId) Object.assign(query, visibleToAdmin(adminId));
   return Reimbursement.find(query)
@@ -264,10 +321,19 @@ const decideClaim = async ({
   if (!claim) throw err("Reimbursement claim not found", 404);
   if (!allowedApproverModels.includes(claim.approverModel))
     throw err("You are not authorized to act on this claim", 403);
-  if (actorModel === "Admin" && claim.approverPool?.length && !isInPool(claim, actorId))
+  if (
+    actorModel === "Admin" &&
+    claim.approverPool?.length &&
+    !isInPool(claim, actorId)
+  )
     throw err("This claim is assigned to other approving admins", 403);
   if (claim.status !== "submitted")
     throw err(`Cannot ${decision} a claim that is not pending review`, 400);
+
+  // NOTE: a SuperAdmin is the top of the chain, so they can approve their own
+  // claim. If your lead wants that blocked, add here:
+  // if (claim.submittedBy.toString() === actorId.toString() && claim.submitterModel === actorModel)
+  //   throw err("You cannot approve your own claim", 403);
 
   if (decision === "approve") {
     claim.status = "approved";
@@ -287,12 +353,24 @@ const decideClaim = async ({
   return claim;
 };
 
-const markPaid = async ({ organisation_id, id, actorId, actorModel, paymentReference, financeNotes, allowedApproverModels }) => {
+const markPaid = async ({
+  organisation_id,
+  id,
+  actorId,
+  actorModel,
+  paymentReference,
+  financeNotes,
+  allowedApproverModels,
+}) => {
   const claim = await Reimbursement.findOne({ _id: id, organisation_id });
   if (!claim) throw err("Reimbursement claim not found", 404);
   if (!allowedApproverModels.includes(claim.approverModel))
     throw err("You are not authorized to act on this claim", 403);
-  if (actorModel === "Admin" && claim.approverPool?.length && !isInPool(claim, actorId))
+  if (
+    actorModel === "Admin" &&
+    claim.approverPool?.length &&
+    !isInPool(claim, actorId)
+  )
     throw err("This claim is assigned to other approving admins", 403);
   if (claim.status !== "approved")
     throw err("Only an approved claim can be marked as paid", 400);
@@ -320,22 +398,47 @@ const employeeApply = async (req, res) => {
     files: req.files,
     asDraft: req.body.status === "draft",
   });
-  res.status(201).json({ success: true, message: "Reimbursement claim submitted", reimbursement: claim });
+  res
+    .status(201)
+    .json({
+      success: true,
+      message: "Reimbursement claim submitted",
+      reimbursement: claim,
+    });
 };
 
 const employeeUpdate = async (req, res) => {
-  const claim = await updateClaim({ actor: req.employee, model: "User", id: req.params.id, body: req.body, files: req.files });
-  res.status(200).json({ success: true, message: "Reimbursement claim updated", reimbursement: claim });
+  const claim = await updateClaim({
+    actor: req.employee,
+    model: "User",
+    id: req.params.id,
+    body: req.body,
+    files: req.files,
+  });
+  res
+    .status(200)
+    .json({
+      success: true,
+      message: "Reimbursement claim updated",
+      reimbursement: claim,
+    });
 };
 
 const employeeDelete = async (req, res) => {
   await deleteClaim({ actor: req.employee, model: "User", id: req.params.id });
-  res.status(200).json({ success: true, message: "Reimbursement claim deleted" });
+  res
+    .status(200)
+    .json({ success: true, message: "Reimbursement claim deleted" });
 };
 
 const employeeGetMy = async (req, res) => {
-  const reimbursements = await listMyClaims({ actor: req.employee, model: "User" });
-  res.status(200).json({ success: true, count: reimbursements.length, reimbursements });
+  const reimbursements = await listMyClaims({
+    actor: req.employee,
+    model: "User",
+  });
+  res
+    .status(200)
+    .json({ success: true, count: reimbursements.length, reimbursements });
 };
 
 // ---------------------------------------------------------------------------
@@ -350,22 +453,51 @@ const managerApply = async (req, res) => {
     files: req.files,
     asDraft: req.body.status === "draft",
   });
-  res.status(201).json({ success: true, message: "Reimbursement claim submitted", reimbursement: claim });
+  res
+    .status(201)
+    .json({
+      success: true,
+      message: "Reimbursement claim submitted",
+      reimbursement: claim,
+    });
 };
 
 const managerUpdate = async (req, res) => {
-  const claim = await updateClaim({ actor: req.manager, model: "Manager", id: req.params.id, body: req.body, files: req.files });
-  res.status(200).json({ success: true, message: "Reimbursement claim updated", reimbursement: claim });
+  const claim = await updateClaim({
+    actor: req.manager,
+    model: "Manager",
+    id: req.params.id,
+    body: req.body,
+    files: req.files,
+  });
+  res
+    .status(200)
+    .json({
+      success: true,
+      message: "Reimbursement claim updated",
+      reimbursement: claim,
+    });
 };
 
 const managerDelete = async (req, res) => {
-  await deleteClaim({ actor: req.manager, model: "Manager", id: req.params.id });
-  res.status(200).json({ success: true, message: "Reimbursement claim deleted" });
+  await deleteClaim({
+    actor: req.manager,
+    model: "Manager",
+    id: req.params.id,
+  });
+  res
+    .status(200)
+    .json({ success: true, message: "Reimbursement claim deleted" });
 };
 
 const managerGetMy = async (req, res) => {
-  const reimbursements = await listMyClaims({ actor: req.manager, model: "Manager" });
-  res.status(200).json({ success: true, count: reimbursements.length, reimbursements });
+  const reimbursements = await listMyClaims({
+    actor: req.manager,
+    model: "Manager",
+  });
+  res
+    .status(200)
+    .json({ success: true, count: reimbursements.length, reimbursements });
 };
 
 // ---------------------------------------------------------------------------
@@ -382,22 +514,47 @@ const adminApply = async (req, res) => {
     files: req.files,
     asDraft: req.body.status === "draft",
   });
-  res.status(201).json({ success: true, message: "Reimbursement claim submitted", reimbursement: claim });
+  res
+    .status(201)
+    .json({
+      success: true,
+      message: "Reimbursement claim submitted",
+      reimbursement: claim,
+    });
 };
 
 const adminUpdate = async (req, res) => {
-  const claim = await updateClaim({ actor: req.admin, model: "Admin", id: req.params.id, body: req.body, files: req.files });
-  res.status(200).json({ success: true, message: "Reimbursement claim updated", reimbursement: claim });
+  const claim = await updateClaim({
+    actor: req.admin,
+    model: "Admin",
+    id: req.params.id,
+    body: req.body,
+    files: req.files,
+  });
+  res
+    .status(200)
+    .json({
+      success: true,
+      message: "Reimbursement claim updated",
+      reimbursement: claim,
+    });
 };
 
 const adminDelete = async (req, res) => {
   await deleteClaim({ actor: req.admin, model: "Admin", id: req.params.id });
-  res.status(200).json({ success: true, message: "Reimbursement claim deleted" });
+  res
+    .status(200)
+    .json({ success: true, message: "Reimbursement claim deleted" });
 };
 
 const adminGetMy = async (req, res) => {
-  const reimbursements = await listMyClaims({ actor: req.admin, model: "Admin" });
-  res.status(200).json({ success: true, count: reimbursements.length, reimbursements });
+  const reimbursements = await listMyClaims({
+    actor: req.admin,
+    model: "Admin",
+  });
+  res
+    .status(200)
+    .json({ success: true, count: reimbursements.length, reimbursements });
 };
 
 const adminGetPending = async (req, res) => {
@@ -407,7 +564,9 @@ const adminGetPending = async (req, res) => {
     status: "submitted",
     adminId: req.admin._id,
   });
-  res.status(200).json({ success: true, count: reimbursements.length, reimbursements });
+  res
+    .status(200)
+    .json({ success: true, count: reimbursements.length, reimbursements });
 };
 
 // Every Employee/Manager claim regardless of status — admin's full ledger.
@@ -418,7 +577,9 @@ const adminGetAll = async (req, res) => {
     status: req.query.status,
     adminId: req.admin._id,
   });
-  res.status(200).json({ success: true, count: reimbursements.length, reimbursements });
+  res
+    .status(200)
+    .json({ success: true, count: reimbursements.length, reimbursements });
 };
 
 const adminApprove = async (req, res) => {
@@ -431,7 +592,13 @@ const adminApprove = async (req, res) => {
     comments: req.body.comments,
     allowedApproverModels: ["Admin"],
   });
-  res.status(200).json({ success: true, message: "Reimbursement claim approved", reimbursement: claim });
+  res
+    .status(200)
+    .json({
+      success: true,
+      message: "Reimbursement claim approved",
+      reimbursement: claim,
+    });
 };
 
 const adminReject = async (req, res) => {
@@ -444,7 +611,13 @@ const adminReject = async (req, res) => {
     reason: req.body.reason,
     allowedApproverModels: ["Admin"],
   });
-  res.status(200).json({ success: true, message: "Reimbursement claim rejected", reimbursement: claim });
+  res
+    .status(200)
+    .json({
+      success: true,
+      message: "Reimbursement claim rejected",
+      reimbursement: claim,
+    });
 };
 
 const adminMarkPaid = async (req, res) => {
@@ -457,14 +630,76 @@ const adminMarkPaid = async (req, res) => {
     financeNotes: req.body.financeNotes,
     allowedApproverModels: ["Admin"],
   });
-  res.status(200).json({ success: true, message: "Reimbursement claim marked as paid", reimbursement: claim });
+  res
+    .status(200)
+    .json({
+      success: true,
+      message: "Reimbursement claim marked as paid",
+      reimbursement: claim,
+    });
 };
 
 // ---------------------------------------------------------------------------
 // SuperAdmin handlers
+//   - SuperAdmin's own claims (apply/update/delete/getMy)
 //   - Reviews Admin claims (pending/approve/reject/markPaid)
-//   - Can see every claim in the org: Employee, Manager, and Admin
+//   - Can see every claim in the org: Employee, Manager, Admin and SuperAdmin
 // ---------------------------------------------------------------------------
+
+const superadminApply = async (req, res) => {
+  const claim = await createClaim({
+    actor: req.superAdmin,
+    model: "SuperAdmin",
+    body: req.body,
+    files: req.files,
+    asDraft: req.body.status === "draft",
+  });
+  res
+    .status(201)
+    .json({
+      success: true,
+      message: "Reimbursement claim submitted",
+      reimbursement: claim,
+    });
+};
+
+const superadminUpdate = async (req, res) => {
+  const claim = await updateClaim({
+    actor: req.superAdmin,
+    model: "SuperAdmin",
+    id: req.params.id,
+    body: req.body,
+    files: req.files,
+  });
+  res
+    .status(200)
+    .json({
+      success: true,
+      message: "Reimbursement claim updated",
+      reimbursement: claim,
+    });
+};
+
+const superadminDelete = async (req, res) => {
+  await deleteClaim({
+    actor: req.superAdmin,
+    model: "SuperAdmin",
+    id: req.params.id,
+  });
+  res
+    .status(200)
+    .json({ success: true, message: "Reimbursement claim deleted" });
+};
+
+const superadminGetMy = async (req, res) => {
+  const reimbursements = await listMyClaims({
+    actor: req.superAdmin,
+    model: "SuperAdmin",
+  });
+  res
+    .status(200)
+    .json({ success: true, count: reimbursements.length, reimbursements });
+};
 
 const superadminGetPending = async (req, res) => {
   const reimbursements = await listQueueForApprover({
@@ -474,10 +709,12 @@ const superadminGetPending = async (req, res) => {
     approverModel: ["SuperAdmin", "Admin"],
     status: "submitted",
   });
-  res.status(200).json({ success: true, count: reimbursements.length, reimbursements });
+  res
+    .status(200)
+    .json({ success: true, count: reimbursements.length, reimbursements });
 };
 
-// Org-wide visibility across all three submitter roles, any status.
+// Org-wide visibility across all submitter roles, any status.
 const superadminGetAll = async (req, res) => {
   const query = { organisation_id: req.superAdmin._id, isDeleted: false };
   if (req.query.status) query.status = req.query.status;
@@ -487,7 +724,9 @@ const superadminGetAll = async (req, res) => {
     .sort({ createdAt: -1 })
     .populate("reportingManager", "f_name l_name work_email personal_contact")
     .lean();
-  res.status(200).json({ success: true, count: reimbursements.length, reimbursements });
+  res
+    .status(200)
+    .json({ success: true, count: reimbursements.length, reimbursements });
 };
 
 const superadminApprove = async (req, res) => {
@@ -502,10 +741,16 @@ const superadminApprove = async (req, res) => {
     // claims (approverModel "SuperAdmin") as well as Manager/Employee
     // claims that normally go to an Admin (approverModel "Admin"). Admin
     // itself stays restricted to only ["Admin"] — never Admin-submitted
-    // claims — see adminApprove/adminReject/adminMarkPaid below.
+    // claims — see adminApprove/adminReject/adminMarkPaid above.
     allowedApproverModels: ["SuperAdmin", "Admin"],
   });
-  res.status(200).json({ success: true, message: "Reimbursement claim approved", reimbursement: claim });
+  res
+    .status(200)
+    .json({
+      success: true,
+      message: "Reimbursement claim approved",
+      reimbursement: claim,
+    });
 };
 
 const superadminReject = async (req, res) => {
@@ -518,8 +763,94 @@ const superadminReject = async (req, res) => {
     reason: req.body.reason,
     allowedApproverModels: ["SuperAdmin", "Admin"],
   });
-  res.status(200).json({ success: true, message: "Reimbursement claim rejected", reimbursement: claim });
+  res
+    .status(200)
+    .json({
+      success: true,
+      message: "Reimbursement claim rejected",
+      reimbursement: claim,
+    });
 };
+
+const bulkDecide = async ({
+  req,
+  res,
+  decision,
+  actor,
+  allowedApproverModels,
+}) => {
+  const ids = Array.isArray(req.body.ids) ? [...new Set(req.body.ids)] : [];
+  if (!ids.length) throw err("Select at least one reimbursement claim", 400);
+  if (ids.length > 100)
+    throw err("A maximum of 100 claims can be processed at once", 400);
+
+  const results = [];
+  for (const id of ids) {
+    try {
+      const claim = await decideClaim({
+        organisation_id: actor.organisation_id || actor._id,
+        id,
+        decision,
+        actorId: actor._id,
+        actorModel: actor.model,
+        comments: req.body.comments,
+        reason: req.body.reason,
+        allowedApproverModels,
+      });
+      results.push({ id, success: true, claimNumber: claim.claimNumber });
+    } catch (error) {
+      results.push({
+        id,
+        success: false,
+        message: error.message || "Unable to process claim",
+      });
+    }
+  }
+
+  const succeeded = results.filter((result) => result.success).length;
+  const failed = results.length - succeeded;
+  res.status(200).json({
+    success: failed === 0,
+    message: `${succeeded} claim${succeeded === 1 ? "" : "s"} ${decision === "approve" ? "approved" : "rejected"}${failed ? `; ${failed} could not be processed` : ""}`,
+    succeeded,
+    failed,
+    results,
+  });
+};
+
+const adminBulkDecide = async (req, res, decision) =>
+  bulkDecide({
+    req,
+    res,
+    decision,
+    actor: {
+      _id: req.admin._id,
+      organisation_id: req.admin.organisation_id,
+      model: "Admin",
+    },
+    allowedApproverModels: ["Admin"],
+  });
+
+const superadminBulkDecide = async (req, res, decision) =>
+  bulkDecide({
+    req,
+    res,
+    decision,
+    actor: {
+      _id: req.superAdmin._id,
+      organisation_id: req.superAdmin._id,
+      model: "SuperAdmin",
+    },
+    allowedApproverModels: ["SuperAdmin", "Admin"],
+  });
+
+const adminBulkApprove = async (req, res) =>
+  adminBulkDecide(req, res, "approve");
+const adminBulkReject = async (req, res) => adminBulkDecide(req, res, "reject");
+const superadminBulkApprove = async (req, res) =>
+  superadminBulkDecide(req, res, "approve");
+const superadminBulkReject = async (req, res) =>
+  superadminBulkDecide(req, res, "reject");
 
 const superadminMarkPaid = async (req, res) => {
   const claim = await markPaid({
@@ -531,7 +862,13 @@ const superadminMarkPaid = async (req, res) => {
     financeNotes: req.body.financeNotes,
     allowedApproverModels: ["SuperAdmin", "Admin"],
   });
-  res.status(200).json({ success: true, message: "Reimbursement claim marked as paid", reimbursement: claim });
+  res
+    .status(200)
+    .json({
+      success: true,
+      message: "Reimbursement claim marked as paid",
+      reimbursement: claim,
+    });
 };
 
 module.exports = {
@@ -551,10 +888,18 @@ module.exports = {
   adminGetAll,
   adminApprove,
   adminReject,
+  adminBulkApprove,
+  adminBulkReject,
   adminMarkPaid,
+  superadminApply,
+  superadminUpdate,
+  superadminDelete,
+  superadminGetMy,
   superadminGetPending,
   superadminGetAll,
   superadminApprove,
   superadminReject,
+  superadminBulkApprove,
+  superadminBulkReject,
   superadminMarkPaid,
 };

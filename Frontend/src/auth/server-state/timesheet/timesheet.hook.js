@@ -1,16 +1,59 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  createProject, getMyProjects, getProjectById, updateProject,
-  addProjectMembers, removeProjectMember, archiveProject,
-  getAssignableTargets, createJob, getMyAssignedJobs, getJobsCreatedByMe,
-  getJobById, updateJobStatus, updateJob, toggleWorkItem, archiveJob,
-  getJobTimeLogs, logTime, getMyDayLog, getMyWeekLog, getMyDayStatus, updateTimeLog, deleteTimeLog,
-  startTimer, heartbeatTimer, pauseTimer, resumeTimer, stopTimer, getActiveTimer, discardTimer,
-  submitTimesheet, recallTimesheet, getMyTimesheets, getPendingApprovals,
-  approveTimesheet, rejectTimesheet, forwardTimesheet,
-  getTeamWorkloadHeatmap, getOverrunRiskJobs, getIdleJobs, getMyProductivitySummary,
-  getOrgAllTimeLogs, getOrgAllTimesheets, getOrgAllJobs, getJobTimeline,
+  createProject,
+  getMyProjects,
+  getProjectById,
+  updateProject,
+  addProjectMembers,
+  removeProjectMember,
+  archiveProject,
+  getAssignableTargets,
+  createJob,
+  getMyAssignedJobs,
+  getJobsCreatedByMe,
+  getJobById,
+  updateJobStatus,
+  updateJob,
+  toggleWorkItem,
+  archiveJob,
+  getJobTimeLogs,
+  logTime,
+  getMyDayLog,
+  getMyWeekLog,
+  getMyDayStatus,
+  updateTimeLog,
+  deleteTimeLog,
+  startTimer,
+  heartbeatTimer,
+  pauseTimer,
+  resumeTimer,
+  stopTimer,
+  getActiveTimer,
+  discardTimer,
+  submitTimesheet,
+  recallTimesheet,
+  getMyTimesheets,
+  getPendingApprovals,
+  approveTimesheet,
+  rejectTimesheet,
+  forwardTimesheet,
+  getTeamWorkloadHeatmap,
+  getOverrunRiskJobs,
+  getIdleJobs,
+  getMyProductivitySummary,
+  getOrgAllTimeLogs,
+  getOrgAllTimesheets,
+  getOrgAllJobs,
+  getJobTimeline,
   getTimesheetDetailedReport,
+  getTimesheetNotificationSettings,
+  updateTimesheetNotificationSettings,
+  createFixRequest,
+  getMyFixRequests,
+  getPendingFixRequests,
+  approveFixRequest,
+  rejectFixRequest,
+  forwardFixRequest,
 } from "../../api/timesheet/timesheet.api";
 
 // ─── Projects ─────────────────────────────────────────────────────────────────
@@ -484,3 +527,75 @@ export const useTimesheetDetailedReport = (params = {}) =>
     refetchOnMount: true,
     refetchOnWindowFocus: true,
   });
+
+export const useTimesheetNotificationSettings = () =>
+  useQuery({
+    queryKey: ["tsNotificationSettings"],
+    queryFn: getTimesheetNotificationSettings,
+    staleTime: 0,
+    refetchOnMount: true,
+  });
+
+export const useUpdateTimesheetNotificationSettings = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: updateTimesheetNotificationSettings,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["tsNotificationSettings"] });
+    },
+  });
+};
+
+// ─── Timesheet fix requests ───────────────────────────────────────────────────
+
+export const useCreateFixRequest = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: createFixRequest,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["tsMyFixRequests"] });
+    },
+  });
+};
+
+// Requests I raised
+export const useMyFixRequests = () =>
+  useQuery({
+    queryKey: ["tsMyFixRequests"],
+    queryFn: getMyFixRequests,
+    staleTime: 0,
+    refetchOnMount: true,
+    refetchOnWindowFocus: true,
+  });
+
+// Approver inbox
+export const usePendingFixRequests = () =>
+  useQuery({
+    queryKey: ["tsPendingFixRequests"],
+    queryFn: getPendingFixRequests,
+    staleTime: 0,
+    refetchOnMount: true,
+    refetchOnWindowFocus: true,
+  });
+
+// Approve / reject / forward all change what is in the inbox, and approving
+// also changes the employee's time logs + timesheet totals.
+const useFixDecision = (mutationFn) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["tsPendingFixRequests"] });
+      queryClient.invalidateQueries({ queryKey: ["tsMyFixRequests"] });
+      queryClient.invalidateQueries({ queryKey: ["tsWeekLog"] });
+      queryClient.invalidateQueries({ queryKey: ["tsDayLog"] });
+      queryClient.invalidateQueries({ queryKey: ["tsMyTimesheets"] });
+      queryClient.invalidateQueries({ queryKey: ["tsOrgAllTimesheets"] });
+      queryClient.invalidateQueries({ queryKey: ["tsOrgAllTimeLogs"] });
+    },
+  });
+};
+
+export const useApproveFixRequest = () => useFixDecision(approveFixRequest);
+export const useRejectFixRequest = () => useFixDecision(rejectFixRequest);
+export const useForwardFixRequest = () => useFixDecision(forwardFixRequest);

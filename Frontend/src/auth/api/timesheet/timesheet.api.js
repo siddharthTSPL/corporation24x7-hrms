@@ -11,7 +11,7 @@ api.interceptors.response.use(
     const message = error.response?.data?.message || "Something went wrong";
     if (error.response?.status === 401) return Promise.reject(null);
     return Promise.reject(new Error(message));
-  }
+  },
 );
 
 // ─── Projects ─────────────────────────────────────────────────────────────────
@@ -37,7 +37,9 @@ export const updateProject = async ({ id, data }) => {
 };
 
 export const addProjectMembers = async ({ id, member_ids }) => {
-  const res = await api.post(`timesheet/projects/${id}/members`, { member_ids });
+  const res = await api.post(`timesheet/projects/${id}/members`, {
+    member_ids,
+  });
   return res.data;
 };
 
@@ -120,12 +122,16 @@ export const getMyDayLog = async (date) => {
 };
 
 export const getMyWeekLog = async (week_start) => {
-  const res = await api.get("timesheet/time-logs/week", { params: { week_start } });
+  const res = await api.get("timesheet/time-logs/week", {
+    params: { week_start },
+  });
   return res.data;
 };
 
 export const getMyDayStatus = async (date) => {
-  const res = await api.get("timesheet/time-logs/day-status", { params: date ? { date } : {} });
+  const res = await api.get("timesheet/time-logs/day-status", {
+    params: date ? { date } : {},
+  });
   return res.data;
 };
 
@@ -227,7 +233,9 @@ export const forwardTimesheet = async (data) => {
 // ─── Insights ─────────────────────────────────────────────────────────────────
 
 export const getTeamWorkloadHeatmap = async (week_start) => {
-  const res = await api.get("timesheet/insights/workload-heatmap", { params: { week_start } });
+  const res = await api.get("timesheet/insights/workload-heatmap", {
+    params: { week_start },
+  });
   return res.data;
 };
 
@@ -237,12 +245,16 @@ export const getOverrunRiskJobs = async () => {
 };
 
 export const getIdleJobs = async (days) => {
-  const res = await api.get("timesheet/insights/idle-jobs", { params: { days } });
+  const res = await api.get("timesheet/insights/idle-jobs", {
+    params: { days },
+  });
   return res.data;
 };
 
 export const getMyProductivitySummary = async (week_start) => {
-  const res = await api.get("timesheet/insights/my-productivity", { params: { week_start } });
+  const res = await api.get("timesheet/insights/my-productivity", {
+    params: { week_start },
+  });
   return res.data;
 };
 
@@ -279,5 +291,55 @@ export const getJobTimeline = async (id) => {
 //           department?, designation?, project_id?, job_id?, status?, billable? }
 export const getTimesheetDetailedReport = async (params) => {
   const res = await api.get("timesheet/admin/timesheet-report", { params });
+  return res.data;
+};
+
+export const getTimesheetNotificationSettings = async () => {
+  const res = await api.get("timesheet/admin/notification-settings");
+  return res.data;
+};
+
+export const updateTimesheetNotificationSettings = async (data) => {
+  const res = await api.put("timesheet/admin/notification-settings", data);
+  return res.data;
+};
+
+// ─── Timesheet fix requests ───────────────────────────────────────────────────
+// An employee asks their manager to correct a locked (submitted/approved) time
+// log. If the approver does nothing for 5 days the server auto-forwards it.
+
+// body: { timeLogId, requestedMinutes, reason }
+export const createFixRequest = async (data) => {
+  const res = await api.post("timesheet/fix-requests", data);
+  return res.data;
+};
+
+// Requests I raised (each has current_handler_name + auto_forward_at)
+export const getMyFixRequests = async () => {
+  const res = await api.get("timesheet/fix-requests/mine");
+  return res.data;
+};
+
+// Approver inbox — requests currently waiting on me
+export const getPendingFixRequests = async () => {
+  const res = await api.get("timesheet/fix-requests/pending");
+  return res.data;
+};
+
+// body: { requestId, remarks? }
+export const approveFixRequest = async (data) => {
+  const res = await api.post("timesheet/fix-requests/approve", data);
+  return res.data;
+};
+
+// body: { requestId, comment }  (comment required)
+export const rejectFixRequest = async (data) => {
+  const res = await api.post("timesheet/fix-requests/reject", data);
+  return res.data;
+};
+
+// body: { requestId, comment? }  — sends it to my reporting manager
+export const forwardFixRequest = async (data) => {
+  const res = await api.post("timesheet/fix-requests/forward", data);
   return res.data;
 };
