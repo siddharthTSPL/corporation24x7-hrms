@@ -1049,6 +1049,7 @@ export default function ReimbursementBase({
     authData?.role === "employee" ? authData?.data?.employee
     : authData?.role === "manager" ? authData?.data?.manager
     : authData?.role === "admin" ? authData?.data?.user
+    : authData?.role === "superadmin" ? authData?.data?.superAdmin
     : null;
   const bankDetailsAvailable = !!(
     person?.bank_name?.trim() &&

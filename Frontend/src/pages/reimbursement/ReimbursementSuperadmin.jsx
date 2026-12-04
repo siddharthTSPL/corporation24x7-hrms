@@ -1,5 +1,10 @@
 import ReimbursementBase from "./ReimbursementBase";
+
 import {
+  useGetMyReimbursements,
+  useApplyReimbursement,
+  useUpdateReimbursement,
+  useDeleteReimbursement,
   useGetPendingReimbursements,
   useGetAllReimbursements,
   useApproveReimbursement,
@@ -10,8 +15,17 @@ import {
 } from "../../auth/server-state/superadmin/reimbursement/Sureimbursement.hook";
 
 export default function ReimbursementSuperadmin() {
+  // SuperAdmin's own claims
+  const myClaims = useGetMyReimbursements();
+
+  const applyMutation = useApplyReimbursement();
+  const updateMutation = useUpdateReimbursement();
+  const deleteMutation = useDeleteReimbursement();
+
+  // Review functionality
   const pending = useGetPendingReimbursements();
   const all = useGetAllReimbursements();
+
   const approve = useApproveReimbursement();
   const reject = useRejectReimbursement();
   const bulkApprove = useBulkApproveReimbursements();
@@ -20,10 +34,22 @@ export default function ReimbursementSuperadmin() {
 
   return (
     <ReimbursementBase
-      roleLabel="Review claims raised by Admins, and see every claim across your organisation — employees, managers, and admins."
-      canApply={false}
+      roleLabel="Submit your own reimbursement claims and review claims across your organisation."
+      canApply={true}
+      myClaims={myClaims}
+      applyMutation={applyMutation}
+      updateMutation={updateMutation}
+      deleteMutation={deleteMutation}
       enableBulkActions
-      reviewQueue={{ pending, all, approve, reject, markPaid, bulkApprove, bulkReject }}
+      reviewQueue={{
+        pending,
+        all,
+        approve,
+        reject,
+        markPaid,
+        bulkApprove,
+        bulkReject,
+      }}
     />
   );
 }
