@@ -1311,6 +1311,7 @@ function ReportingManagerSelect({
   name = "reporting_manager",
   excludeId = null,
 }) {
+
   const managersList = (managersOnly?.managers ?? []).filter(
     (m) => m._id !== excludeId,
   );
@@ -1360,6 +1361,7 @@ function ReportingManagerSelect({
           </optgroup>
         )}
       </select>
+      
     </Field>
   );
 }

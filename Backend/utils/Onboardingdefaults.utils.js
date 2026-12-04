@@ -1,6 +1,6 @@
+const SuperAdminModel = require("../Models/superadmin.model");
 const Managermodel = require("../Models/manager.model");
 const Adminmodel = require("../Models/Admin.model");
-const SuperAdminModel = require("../Models/superadmin.model");
 const PermissionModel = require("../Models/permission.model");
 
 // ─── Role-based default permissions ───────────────────────────────────────────
@@ -270,27 +270,57 @@ const assignDefaultPermissions = async (
 // A manager's `reporting_manager` can point at either another Manager or
 // an Admin (see manager.model.js's reporting_manager/reporting_manager_model
 // pair) - this resolves an id to whichever collection it actually belongs to.
-const resolveReportingManager = async (reporting_manager_id, organisation_id) => {
-  if (!reporting_manager_id) return { reportingManagerId: null, reportingManagerModel: null };
+const resolveReportingManager = async (
+  reporting_manager_id,
+  organisation_id
+) => {
+  if (!reporting_manager_id) {
+    return {
+      reportingManagerId: null,
+      reportingManagerModel: null,
+    };
+  }
 
-  const manager = await Managermodel.findOne({ _id: reporting_manager_id, organisation_id })
-    .select("_id")
-    .lean();
-  if (manager) return { reportingManagerId: manager._id, reportingManagerModel: "Manager" };
+  const manager = await Managermodel.findOne({
+    _id: reporting_manager_id,
+    organisation_id,
+  }).select("_id").lean();
 
-  const admin = await Adminmodel.findOne({ _id: reporting_manager_id, organisation_id })
-    .select("_id")
-    .lean();
-  if (admin) return { reportingManagerId: admin._id, reportingManagerModel: "Admin" };
+  if (manager) {
+    return {
+      reportingManagerId: manager._id,
+      reportingManagerModel: "Manager",
+    };
+  }
+
+  const admin = await Adminmodel.findOne({
+    _id: reporting_manager_id,
+    organisation_id,
+  }).select("_id").lean();
+
+  if (admin) {
+    return {
+      reportingManagerId: admin._id,
+      reportingManagerModel: "Admin",
+    };
+  }
 
   const superAdmin = await SuperAdminModel.findOne({
     _id: reporting_manager_id,
-  })
-    .select("_id")
-    .lean();
-  if (superAdmin) return { reportingManagerId: superAdmin._id, reportingManagerModel: "SuperAdmin" };
+    organisation_id: String(organisation_id),
+  }).select("_id").lean();
 
-  return { reportingManagerId: null, reportingManagerModel: null };
+  if (superAdmin) {
+    return {
+      reportingManagerId: superAdmin._id,
+      reportingManagerModel: "SuperAdmin",
+    };
+  }
+
+  return {
+    reportingManagerId: null,
+    reportingManagerModel: null,
+  };
 };
 
 module.exports = {
