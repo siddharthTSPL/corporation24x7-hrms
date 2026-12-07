@@ -4865,7 +4865,6 @@ const getOrgInfo = async (req, res, next) => {
         .json({ success: false, message: "Admin not found" });
 
     const organisation_id = currentAdmin.organisation_id;
-<<<<<<< HEAD
     const chartAdmin = currentAdmin.reporting_manager_model === "Admin" && currentAdmin.reporting_manager
       ? await Adminmodel.findOne({
         _id: currentAdmin.reporting_manager,
@@ -4876,20 +4875,6 @@ const getOrgInfo = async (req, res, next) => {
         )
         .lean() || currentAdmin
       : currentAdmin;
-=======
-    const chartAdmin =
-      currentAdmin.reporting_manager_model === "Admin" &&
-      currentAdmin.reporting_manager
-        ? (await Adminmodel.findOne({
-            _id: currentAdmin.reporting_manager,
-            organisation_id,
-          })
-            .select(
-              "empid f_name l_name work_email designation department office_location organisation_id profile_image reporting_manager reporting_manager_model",
-            )
-            .lean()) || currentAdmin
-        : currentAdmin;
->>>>>>> b443c5c9b58c2f3df0c633169c9f0d46b85307cb
 
     const superAdmin = await SuperAdminModel.findById(organisation_id)
       .select("f_name l_name email organisation_name profile_image")
@@ -4900,11 +4885,7 @@ const getOrgInfo = async (req, res, next) => {
 
     const allManagers = await Managermodel.find({ organisation_id })
       .select(
-<<<<<<< HEAD
         "empid f_name l_name work_email role designation department office_location reporting_manager reporting_manager_model profile_image working_status"
-=======
-        "empid f_name l_name work_email designation department office_location reporting_manager reporting_manager_model profile_image working_status",
->>>>>>> b443c5c9b58c2f3df0c633169c9f0d46b85307cb
       )
       .lean();
 
@@ -4979,66 +4960,30 @@ const getOrgInfo = async (req, res, next) => {
       .map((e) => ({ ...e, Under_manager: resolveEmpManager(e.Under_manager) }))
       .filter((e) => e.Under_manager);
 
-<<<<<<< HEAD
     const makeReportingManagers = (reportingManagerId, reportingManagerModel) =>
       managers
         .filter((mgr) =>
           mgr.reporting_manager &&
           mgr.reporting_manager.toString() === reportingManagerId.toString() &&
           mgr.reporting_manager_model === reportingManagerModel
-=======
-    const makeAdminManagers = (adminId) =>
-      managers
-        .filter(
-          (mgr) =>
-            mgr.reporting_manager &&
-            mgr.reporting_manager.toString() === adminId.toString() &&
-            mgr.reporting_manager_model === "Admin",
->>>>>>> b443c5c9b58c2f3df0c633169c9f0d46b85307cb
         )
         .map((mgr) => ({
           id: mgr._id,
           empid: mgr.empid,
           name: `${mgr.f_name} ${mgr.l_name}`,
           email: mgr.work_email,
-<<<<<<< HEAD
           role: mgr.role || "manager",
-=======
->>>>>>> b443c5c9b58c2f3df0c633169c9f0d46b85307cb
           designation: mgr.designation,
           department: mgr.department,
           office_location: mgr.office_location,
           profile_image: mgr.profile_image || null,
           employees: employees
-<<<<<<< HEAD
             .filter((emp) => emp.Under_manager?.toString() === mgr._id.toString())
-            .map((emp) => ({
-              id: emp._id,
-              empid: emp.empid,
-              name: `${emp.f_name} ${emp.l_name}`,
-              email: emp.work_email,
-              designation: emp.designation,
-              department: emp.department,
-              profile_image: emp.profile_image || null,
-            })),
+            .map(mapOrgEmployee),
           subManagers: buildManagerTree(managers, mgr._id, "Manager", employees),
         }));
     const makeAdminManagers = (adminId) =>
       makeReportingManagers(adminId, "Admin");
-=======
-            .filter(
-              (emp) => emp.Under_manager?.toString() === mgr._id.toString(),
-            )
-            .map(mapOrgEmployee),
-          subManagers: buildManagerTree(
-            managers,
-            mgr._id,
-            "Manager",
-            employees,
-          ),
-          
-        }));
->>>>>>> b443c5c9b58c2f3df0c633169c9f0d46b85307cb
 
     const rootManagers = makeAdminManagers(chartAdmin._id);
     const superAdminManagers = makeReportingManagers(

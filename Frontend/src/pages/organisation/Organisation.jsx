@@ -128,53 +128,37 @@ const empNode = (e) => ({
   children: [],
 });
 
-<<<<<<< HEAD
-const mgrNode = (m) => ({
-  key: `m-${m.id}`,
-  kind: "mgr",
-  role: m.role || "manager",
-  name: m.name,
-  lines: [m.department ? getDepartmentName(m.department) : "—", m.designation || "—"],
-  empid: m.empid || "—",
-  image: m.profile_image,
-  hay: [m.department, m.designation],
-  children: [
-    ...(m.subManagers || []).map(mgrNode),
-    ...(m.employees || []).map(empNode),
-  ],
-});
-=======
 const mgrNode = (m) => {
-  const all = m.employees || [];
-  const tlIds = new Set(
-    all.filter((e) => e.isTeamLead).map((e) => String(e.id)),
+  const allEmployees = m.employees || [];
+  const isTeamLead = (employee) =>
+    employee.isTeamLead === true || employee.employeeType === "Team Lead";
+  const teamLeadIds = new Set(
+    allEmployees.filter(isTeamLead).map((employee) => String(employee.id)),
   );
-
-  // Members whose Team Lead is under the same manager nest under that TL;
-  // everyone else stays directly under the manager (nobody disappears).
-  const direct = all.filter(
-    (e) => e.isTeamLead || !tlIds.has(String(e.teamLeadId)),
+  const directEmployees = allEmployees.filter(
+    (employee) =>
+      isTeamLead(employee) || !teamLeadIds.has(String(employee.teamLeadId)),
   );
 
   return {
     key: `m-${m.id}`,
     kind: "mgr",
+    role: m.role || "manager",
     name: m.name,
-    lines: [
-      m.department ? getDepartmentName(m.department) : "—",
-      m.designation || "—",
-    ],
+    lines: [m.department ? getDepartmentName(m.department) : "—", m.designation || "—"],
     empid: m.empid || "—",
     image: m.profile_image,
     hay: [m.department, m.designation],
     children: [
       ...(m.subManagers || []).map(mgrNode),
-      ...direct.map((e) => {
-        const node = empNode(e);
-        if (node.isTeamLead) {
-          node.children = all
+      ...directEmployees.map((employee) => {
+        const node = empNode(employee);
+        if (isTeamLead(employee)) {
+          node.children = allEmployees
             .filter(
-              (x) => !x.isTeamLead && String(x.teamLeadId) === String(e.id),
+              (member) =>
+                !isTeamLead(member) &&
+                String(member.teamLeadId) === String(employee.id),
             )
             .map(empNode);
         }
@@ -183,7 +167,6 @@ const mgrNode = (m) => {
     ],
   };
 };
->>>>>>> b443c5c9b58c2f3df0c633169c9f0d46b85307cb
 
 function buildAdminTree(data) {
   if (!data) return null;

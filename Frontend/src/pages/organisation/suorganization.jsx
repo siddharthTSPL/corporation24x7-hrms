@@ -816,12 +816,8 @@ function ReviewsTab({ uid, role }) {
 }
 
 // ---------------------------------------------------------------------------
-<<<<<<< HEAD
 // Build the tree (same relations as before, nothing in the data is changed):
 // Super Admin -> Admins / directly reporting Managers -> (sub-managers / employees)
-=======
-// Build the tree (Team Leads automatically gather assigned members universally)
->>>>>>> b443c5c9b58c2f3df0c633169c9f0d46b85307cb
 // ---------------------------------------------------------------------------
 
 function buildOrgTree({ superAdmin, admins, managers, employees, open }) {
@@ -944,45 +940,11 @@ function buildOrgTree({ superAdmin, admins, managers, employees, open }) {
 
     seen.add(key);
 
-<<<<<<< HEAD
-=======
-    const coAdmins = admins.filter(
-      (x) =>
-        idStr(x.reporting_manager) === id &&
-        x.reporting_manager_model === "Admin",
-    );
-
-    const coAdminParent =
-      a.reporting_manager_model === "Admin"
-        ? admins.find((x) => idStr(x._id) === idStr(a.reporting_manager))
-        : null;
-
-    const parentCoAdmins = coAdminParent
-      ? admins.filter(
-          (x) =>
-            idStr(x.reporting_manager) === idStr(coAdminParent._id) &&
-            x.reporting_manager_model === "Admin",
-        )
-      : [];
-
-    const isOnlyCoAdminForParent =
-      parentCoAdmins.length === 1 && idStr(parentCoAdmins[0]._id) === id;
-
-    const managerAdminId = isOnlyCoAdminForParent
-      ? idStr(coAdminParent._id)
-      : id;
-
->>>>>>> b443c5c9b58c2f3df0c633169c9f0d46b85307cb
     const admManagers = managers.filter(
       (m) =>
         idStr(m.reporting_manager) === id &&
         m.reporting_manager_model === "Admin",
     );
-<<<<<<< HEAD
-=======
-
-    const showManagersHere = coAdmins.length === 0 || coAdmins.length > 1;
->>>>>>> b443c5c9b58c2f3df0c633169c9f0d46b85307cb
 
     return {
       key,
@@ -998,7 +960,6 @@ function buildOrgTree({ superAdmin, admins, managers, employees, open }) {
     };
   };
 
-<<<<<<< HEAD
   const superAdminId = idStr(superAdmin?._id || superAdmin?.id);
   const superAdminManagers = superAdminId
     ? managers.filter(
@@ -1007,16 +968,6 @@ function buildOrgTree({ superAdmin, admins, managers, employees, open }) {
           manager.reporting_manager_model === "SuperAdmin",
       )
     : [];
-=======
-  // Find root Admins
-  const rootAdmins = admins.filter(
-    (admin) =>
-      admin.reporting_manager_model !== "Admin" ||
-      !admins.some(
-        (parent) => idStr(parent._id) === idStr(admin.reporting_manager),
-      ),
-  );
->>>>>>> b443c5c9b58c2f3df0c633169c9f0d46b85307cb
 
   return {
     key: "sa",
@@ -1668,10 +1619,7 @@ export default function SuperAdminOrgChart() {
             </span>
           </div>
 
-<<<<<<< HEAD
           {/* The chart stays within the page width; the page itself scrolls vertically. */}
-=======
->>>>>>> b443c5c9b58c2f3df0c633169c9f0d46b85307cb
           <div
             ref={treeRef}
             onScroll={() => syncScroll(treeRef.current, barRef.current)}

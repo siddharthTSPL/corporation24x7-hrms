@@ -627,34 +627,6 @@ function OrgCard({ node, emp = false }) {
 const posClass = (i, n) =>
   n === 1 ? "only" : i === 0 ? "first" : i === n - 1 ? "last" : "mid";
 
-<<<<<<< HEAD
-=======
-function EmpList({ emps, chain = false }) {
-  const c = useContext(Ctx);
-
-  return (
-    <div className={`ot-vlist${chain ? " ot-vlist--chain" : ""}`}>
-      {emps.map((e, i) => {
-        const isOpen = c.forceAll || c.open.has(e.key);
-        const kids = e.children || [];
-
-        return (
-          <div
-            className={`ot-vitem ot-vitem--${posClass(i, emps.length)}`}
-            key={e.key}
-          >
-            <OrgCard node={e} emp />
-
-            {/* Render employees assigned to a Team Lead */}
-            {isOpen && kids.length > 0 && <EmpList emps={kids} />}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
->>>>>>> b443c5c9b58c2f3df0c633169c9f0d46b85307cb
 function TreeNode({ node }) {
   const c = useContext(Ctx);
   const kids = node.children || [];
