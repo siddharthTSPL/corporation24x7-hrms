@@ -1,14 +1,44 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  getAllEmployee, getMyTeamOverview, getParticularEmployee, deleteUser, getEmployeeStats, reviewToManager, getAllReviews,
-  editEmployee, editManager, getparticularEmployeeStats, getParticularManager,
-  getTodayCheckins, getAttendanceOverview, getEmployeeAttendanceHistory, getOrgInfo, changeManagerRole, demoteManagerToEmployee,
-  demoteAdminToManager, demoteAdminToEmployee, promoteEmployeeToManager,
-  promoteEmployeeToAdmin, promoteManagerToAdmin, getTodayLeaves,
-  getAllPersonalDocuments, getAllExpenseDocuments, getDocumentDetails,
-  adminActionOnLeave, setEmployeeWorkingStatus, setManagerWorkingStatus,
-  getInactiveUsers, getActiveUserCount, getAllAdmins, getAttendanceHistory,
-  respondToMyReviewAsAdmin, hrAcknowledgeReview
+  getAllEmployee,
+  getMyTeamOverview,
+  getParticularEmployee,
+  deleteUser,
+  getEmployeeStats,
+  reviewToManager,
+  getAllReviews,
+  editEmployee,
+  editManager,
+  getparticularEmployeeStats,
+  getParticularManager,
+  getTodayCheckins,
+  getAttendanceOverview,
+  getEmployeeAttendanceHistory,
+  getOrgInfo,
+  changeManagerRole,
+  demoteManagerToEmployee,
+  demoteAdminToManager,
+  demoteAdminToEmployee,
+  promoteEmployeeToManager,
+  promoteEmployeeToAdmin,
+  promoteManagerToAdmin,
+  getTodayLeaves,
+  getAllPersonalDocuments,
+  getAllExpenseDocuments,
+  getDocumentDetails,
+  adminActionOnLeave,
+  setEmployeeWorkingStatus,
+  setManagerWorkingStatus,
+  getInactiveUsers,
+  getActiveUserCount,
+  getAllAdmins,
+  getAttendanceHistory,
+  respondToMyReviewAsAdmin,
+  hrAcknowledgeReview,
+  promoteEmployeeToTeamLead,
+  assignEmployeeToTeamLead,
+  removeEmployeeFromTeamLead,
+  getTeamLeadMembers,
 } from "../../api/adminapi/other/ad.other.api";
 
 export const useGetAllEmployee = () => {
@@ -389,5 +419,61 @@ export const useGetAttendanceHistory = () => {
     queryKey: ["attendance", "admin-history"],
     queryFn: getAttendanceHistory,
     staleTime: 2 * 60 * 1000,
+  });
+};
+
+
+// ==========================================
+// TEAM LEAD MANAGEMENT HOOKS
+// ==========================================
+
+// 1. Promote Employee to Team Lead
+export const usePromoteEmployeeToTeamLead = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: promoteEmployeeToTeamLead,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["employees"] });
+      queryClient.invalidateQueries({ queryKey: ["employeeStats"] });
+      queryClient.invalidateQueries({ queryKey: ["orgInfo"] });
+    },
+  });
+};
+
+// 2. Assign Employee to Team Lead
+export const useAssignEmployeeToTeamLead = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: assignEmployeeToTeamLead,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["employees"] });
+      queryClient.invalidateQueries({ queryKey: ["orgInfo"] });
+    },
+  });
+};
+
+// 3. Remove Employee from Team Lead
+export const useRemoveEmployeeFromTeamLead = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: removeEmployeeFromTeamLead,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["employees"] });
+      queryClient.invalidateQueries({ queryKey: ["orgInfo"] });
+    },
+  });
+};
+
+// 4. Get Team Lead Members
+export const useGetTeamLeadMembers = (teamLeadId) => {
+  return useQuery({
+    queryKey: ["teamLeadMembers", teamLeadId],
+    queryFn: () => getTeamLeadMembers(teamLeadId),
+    enabled: !!teamLeadId,
+    staleTime: 0,
+    refetchOnMount: true,
   });
 };

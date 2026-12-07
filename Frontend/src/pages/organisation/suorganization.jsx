@@ -8,6 +8,10 @@ import {
   useGetParticularEmployee,
   useGetParticularManager,
   useGetParticularAdmin,
+  usePromoteEmployeeToTeamLead,
+  useRemoveEmployeeFromTeamLead,
+  useDemoteTeamLead,
+  useAssignEmployeeToTeamLead,
 } from "../../auth/server-state/superadmin/other/suother.hook";
 // Shared collapsible tree (put OrgChartTree.jsx in src/components, or fix this path)
 import {
@@ -95,15 +99,16 @@ const fmtDate = (iso) => {
   });
 };
 
-// Date of birth for display. Formatted on the IST calendar (same clock the
-// birthday reminders use) so it shows the intended day whether it was saved as
-// UTC-midnight or IST-midnight. Returns null when there is no (valid) DOB so the
-// caller can leave the row out entirely instead of showing "—".
 const fmtDob = (iso) => {
   if (!iso) return null;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return null;
-  return d.toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
+  return d.toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Asia/Kolkata",
+  });
 };
 
 const getInitials = (f = "", l = "") =>
@@ -389,8 +394,39 @@ function LeaveBalanceTab({ leaveBalance, isLoading, showHeader = true }) {
   );
 }
 
-function EmployeeDetailPanel({ person, type, onClose }) {
+function EmployeeDetailPanel({
+  person,
+  type,
+  onClose,
+  onRemoveFromTeamLead,
+  isRemovingTeamLead,
+  teamLeads = [],
+}) {
   const [tab, setTab] = useState("info");
+
+  const promoteMutation = usePromoteEmployeeToTeamLead();
+  const demoteMutation = useDemoteTeamLead();
+  const assignMutation = useAssignEmployeeToTeamLead();
+
+  const handleDemoteTeamLead = () => {
+    if (!window.confirm(`Remove ${fullName(person)} as Team Lead?`)) return;
+    demoteMutation.mutate(person._id, { onSuccess: () => onClose?.() });
+  };
+
+  const isEmployee = type === "employee";
+  const isAlreadyTeamLead =
+    String(person?.employeeType || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[\s_-]/g, "") === "teamlead" || person?.isTeamLead === true;
+
+  const handlePromoteToTeamLead = () => {
+    if (!window.confirm(`Promote ${fullName(person)} to Team Lead?`)) {
+      return;
+    }
+    promoteMutation.mutate(person._id);
+  };
+
   const isManager = type === "manager";
   const isAdmin = type === "admin";
   const isSA = type === "superadmin";
@@ -447,15 +483,11 @@ function EmployeeDetailPanel({ person, type, onClose }) {
 
       return [
         ["Email", person.email],
-        // ["Phone",        person.phone || "—"],
         ["Organisation", person.organisation_name],
         ["Domain", person.company_domain || "—"],
-        // ["Address",      person.company_address || "—"],
-        // ["Industry",     person.industry || "—"],
         ["Plan", currentPlanLabel],
         ["Plan expires", currentPlanExpiry],
         ["Status", person.status],
-        // ["Last login",   fmtDate(person.last_login)],
         ["Member since", fmtDate(person.createdAt)],
       ];
     }
@@ -510,19 +542,17 @@ function EmployeeDetailPanel({ person, type, onClose }) {
     ];
   }, [person, detailData, isSA, isAdmin, isManager]);
 
-  // Date of birth: shown only if the person has filled it in. Admin/manager
-  // lists already carry it; employees get it from the particular-user call.
   const dobIso = isSA
     ? null
     : isAdmin
-      ? detailData?.admin?.date_of_birth ?? person.date_of_birth
+      ? (detailData?.admin?.date_of_birth ?? person.date_of_birth)
       : isManager
-        ? detailData?.manager?.date_of_birth ?? person.date_of_birth
-        : detailData?.user?.date_of_birth ?? person.date_of_birth;
+        ? (detailData?.manager?.date_of_birth ?? person.date_of_birth)
+        : (detailData?.user?.date_of_birth ?? person.date_of_birth);
   const dobLabel = fmtDob(dobIso);
 
   const fields = useMemo(() => {
-    if (!dobLabel) return baseFields; // no DOB on file -> no DOB row at all
+    if (!dobLabel) return baseFields;
     const row = ["Date of birth", dobLabel];
     const at = baseFields.findIndex(([label]) => label === "Marital");
     if (at === -1) return [...baseFields, row];
@@ -563,7 +593,10 @@ function EmployeeDetailPanel({ person, type, onClose }) {
           >
             <div
               className="w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center text-xl sm:text-2xl font-bold text-white shrink-0"
-              style={{ background: accentColor, boxShadow: `0 4px 16px ${accentColor}35` }}
+              style={{
+                background: accentColor,
+                boxShadow: `0 4px 16px ${accentColor}35`,
+              }}
             >
               {getInitials(person.f_name, person.l_name)}
             </div>
@@ -587,6 +620,39 @@ function EmployeeDetailPanel({ person, type, onClose }) {
                 </Badge>
               )}
             </div>
+
+            {isEmployee && (
+              <div className="mt-3">
+                {isAlreadyTeamLead ? (
+                  <div className="flex flex-col items-center gap-2">
+                    <Badge color="#730042" bg="#73004215">
+                      Team Lead
+                    </Badge>
+                    <button
+                      type="button"
+                      onClick={handleDemoteTeamLead}
+                      disabled={demoteMutation.isPending}
+                      className="px-4 py-2 rounded-lg bg-red-600 text-white text-xs font-semibold hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    >
+                      {demoteMutation.isPending
+                        ? "Removing..."
+                        : "Remove Team Lead role"}
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handlePromoteToTeamLead}
+                    disabled={promoteMutation.isPending}
+                    className="px-4 py-2 rounded-lg bg-[#730042] text-white text-xs font-semibold hover:bg-[#5c0035] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  >
+                    {promoteMutation.isPending
+                      ? "Promoting..."
+                      : "Promote to Team Lead"}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           {!isSA && (
@@ -623,6 +689,32 @@ function EmployeeDetailPanel({ person, type, onClose }) {
                   </span>
                 </div>
               ))}
+
+              {type === "employee" &&
+                person.teamLeadId &&
+                !isAlreadyTeamLead && (
+                  <div className="mt-5 rounded-xl border border-red-100 bg-red-50 p-4">
+                    <h3 className="text-sm font-semibold text-slate-900">
+                      Team Lead Assignment
+                    </h3>
+
+                    <p className="text-xs text-gray-500 mt-1">
+                      Remove this employee from their assigned Team Lead. Their
+                      official Manager reporting will remain unchanged.
+                    </p>
+
+                    <button
+                      type="button"
+                      disabled={isRemovingTeamLead}
+                      onClick={() => onRemoveFromTeamLead(person)}
+                      className="mt-3 w-full rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {isRemovingTeamLead
+                        ? "Removing..."
+                        : "Remove from Team Lead"}
+                    </button>
+                  </div>
+                )}
             </div>
           )}
 
@@ -724,30 +816,82 @@ function ReviewsTab({ uid, role }) {
 }
 
 // ---------------------------------------------------------------------------
+<<<<<<< HEAD
 // Build the tree (same relations as before, nothing in the data is changed):
 // Super Admin -> Admins / directly reporting Managers -> (sub-managers / employees)
+=======
+// Build the tree (Team Leads automatically gather assigned members universally)
+>>>>>>> b443c5c9b58c2f3df0c633169c9f0d46b85307cb
 // ---------------------------------------------------------------------------
+
 function buildOrgTree({ superAdmin, admins, managers, employees, open }) {
-  const seen = new Set(); // guards against a bad reporting loop in the data
+  const seen = new Set();
+  const seenEmployees = new Set();
 
-  const empNode = (e) => ({
-    key: `e-${idStr(e._id)}`,
-    kind: "emp",
-    name: fullName(e),
-    initials: getInitials(e.f_name, e.l_name),
-    lines: [e.department ? getDepartmentName(e.department) : "—", e.designation || "—"],
-    empid: e.empid || "—",
-    image: e.profile_image,
-    hay: [e.department, e.designation],
-    onClick: () => open(e, "employee"),
-    children: [],
-  });
+  const isTeamLead = (employee) => {
+    const type = String(employee?.employeeType || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[\s_-]/g, "");
 
+    return type === "teamlead" || employee?.isTeamLead === true;
+  };
+
+  const teamLeadById = new Map(
+    employees
+      .filter(isTeamLead)
+      .map((employee) => [idStr(employee._id), employee])
+      .filter(([id]) => id),
+  );
+
+  const empNode = (e) => {
+    const id = idStr(e._id);
+
+    if (!id || seenEmployees.has(id)) return null;
+
+    seenEmployees.add(id);
+
+    const isTL = isTeamLead(e);
+    let children = [];
+
+    // If this employee is a Team Lead, automatically attach their assigned team members
+    if (isTL) {
+      children = employees
+        .filter(
+          (member) => idStr(member.teamLeadId) === id && !isTeamLead(member),
+        )
+        .map(empNode)
+        .filter(Boolean);
+    }
+
+    return {
+      key: `e-${id}`,
+      kind: "emp",
+      name: fullName(e),
+      initials: getInitials(e.f_name, e.l_name),
+      lines: [
+        e.department ? getDepartmentName(e.department) : "—",
+        e.designation || "—",
+      ],
+      empid: e.empid || "—",
+      image: e.profile_image,
+      isTeamLead: isTL,
+      teamLeadId: e.teamLeadId ? idStr(e.teamLeadId) : null,
+      hay: [e.department, e.designation, e.employeeType],
+      onClick: () => open(e, "employee"),
+      children,
+    };
+  };
+
+  // Build Manager nodes
   const mgrNode = (m) => {
     const id = idStr(m._id);
     const key = `m-${id}`;
-    if (seen.has(key)) return null;
+
+    if (!id || seen.has(key)) return null;
+
     seen.add(key);
+
     const subs = managers
       .filter(
         (x) =>
@@ -756,16 +900,33 @@ function buildOrgTree({ superAdmin, admins, managers, employees, open }) {
       )
       .map(mgrNode)
       .filter(Boolean);
+
+    // Employees officially reporting to this Manager.
+    // Filter out regular employees who are assigned to a Team Lead so they appear under their Team Lead instead.
     const emps = employees
-      .filter((e) => idStr(e.Under_manager) === id)
-      .map(empNode);
+      .filter((e) => {
+        if (idStr(e.Under_manager) !== id) return false;
+
+        const assignedTL = idStr(e.teamLeadId);
+        const hasValidTL = teamLeadById.has(assignedTL);
+
+        if (hasValidTL && !isTeamLead(e)) return false;
+
+        return true;
+      })
+      .map(empNode)
+      .filter(Boolean);
+
     return {
       key,
       kind: "mgr",
       role: m.role || "manager",
       name: fullName(m),
       initials: getInitials(m.f_name, m.l_name),
-      lines: [m.department ? getDepartmentName(m.department) : "—", m.designation || "—"],
+      lines: [
+        m.department ? getDepartmentName(m.department) : "—",
+        m.designation || "—",
+      ],
       empid: m.empid || "—",
       image: m.profile_image,
       hay: [m.department, m.designation],
@@ -774,17 +935,54 @@ function buildOrgTree({ superAdmin, admins, managers, employees, open }) {
     };
   };
 
+  // Build Admin nodes
   const adminNode = (a) => {
     const id = idStr(a._id);
     const key = `a-${id}`;
-    if (seen.has(key)) return null;
+
+    if (!id || seen.has(key)) return null;
+
     seen.add(key);
 
+<<<<<<< HEAD
+=======
+    const coAdmins = admins.filter(
+      (x) =>
+        idStr(x.reporting_manager) === id &&
+        x.reporting_manager_model === "Admin",
+    );
+
+    const coAdminParent =
+      a.reporting_manager_model === "Admin"
+        ? admins.find((x) => idStr(x._id) === idStr(a.reporting_manager))
+        : null;
+
+    const parentCoAdmins = coAdminParent
+      ? admins.filter(
+          (x) =>
+            idStr(x.reporting_manager) === idStr(coAdminParent._id) &&
+            x.reporting_manager_model === "Admin",
+        )
+      : [];
+
+    const isOnlyCoAdminForParent =
+      parentCoAdmins.length === 1 && idStr(parentCoAdmins[0]._id) === id;
+
+    const managerAdminId = isOnlyCoAdminForParent
+      ? idStr(coAdminParent._id)
+      : id;
+
+>>>>>>> b443c5c9b58c2f3df0c633169c9f0d46b85307cb
     const admManagers = managers.filter(
       (m) =>
         idStr(m.reporting_manager) === id &&
         m.reporting_manager_model === "Admin",
     );
+<<<<<<< HEAD
+=======
+
+    const showManagersHere = coAdmins.length === 0 || coAdmins.length > 1;
+>>>>>>> b443c5c9b58c2f3df0c633169c9f0d46b85307cb
 
     return {
       key,
@@ -800,6 +998,7 @@ function buildOrgTree({ superAdmin, admins, managers, employees, open }) {
     };
   };
 
+<<<<<<< HEAD
   const superAdminId = idStr(superAdmin?._id || superAdmin?.id);
   const superAdminManagers = superAdminId
     ? managers.filter(
@@ -808,6 +1007,16 @@ function buildOrgTree({ superAdmin, admins, managers, employees, open }) {
           manager.reporting_manager_model === "SuperAdmin",
       )
     : [];
+=======
+  // Find root Admins
+  const rootAdmins = admins.filter(
+    (admin) =>
+      admin.reporting_manager_model !== "Admin" ||
+      !admins.some(
+        (parent) => idStr(parent._id) === idStr(admin.reporting_manager),
+      ),
+  );
+>>>>>>> b443c5c9b58c2f3df0c633169c9f0d46b85307cb
 
   return {
     key: "sa",
@@ -849,7 +1058,10 @@ function OrgTree({
       />
 
       {!loading && root && root.children.length === 0 && (
-        <div data-export-ignore className="mt-9 mx-auto w-fit px-6 py-4 rounded-xl border-[1.5px] border-dashed border-gray-200 text-xs sm:text-sm text-gray-300 bg-[#fafbfc] min-w-0">
+        <div
+          data-export-ignore
+          className="mt-9 mx-auto w-fit px-6 py-4 rounded-xl border-[1.5px] border-dashed border-gray-200 text-xs sm:text-sm text-gray-300 bg-[#fafbfc] min-w-0"
+        >
           No admins created yet
         </div>
       )}
@@ -901,7 +1113,10 @@ function OrphanNotice({ superAdmin, admins, managers, employees, onNodeClick }) 
   if (total === 0) return null;
 
   return (
-    <div data-export-ignore className="mt-9 w-full max-w-xl px-4 sm:px-5 py-3 sm:py-4 rounded-xl border-[1.5px] border-dashed border-amber-300 bg-amber-50 min-w-0">
+    <div
+      data-export-ignore
+      className="mt-9 w-full max-w-xl px-4 sm:px-5 py-3 sm:py-4 rounded-xl border-[1.5px] border-dashed border-amber-300 bg-amber-50 min-w-0"
+    >
       <p className="text-xs sm:text-sm font-semibold text-amber-800">
         {total} unassigned {total === 1 ? "record" : "records"} not shown in the
         chart above
@@ -952,6 +1167,7 @@ export default function SuperAdminOrgChart() {
     useGetAllManagers(refetchOpts);
   const { data: empData, isLoading: loadingEmp } =
     useGetAllEmployees(refetchOpts);
+  const removeTLMut = useRemoveEmployeeFromTeamLead();
   const { data: orgData } = useGetOrgInfo();
 
   const [searchOpen, setSearchOpen] = useState(false);
@@ -961,7 +1177,6 @@ export default function SuperAdminOrgChart() {
   const [exportDone, setExportDone] = useState(false);
   const inputRef = useRef(null);
 
-  // treeRef = the horizontally scrolling viewport, exportRef = the full-width chart content inside it
   const treeRef = useRef(null);
   const exportRef = useRef(null);
   const barRef = useRef(null);
@@ -1025,8 +1240,6 @@ export default function SuperAdminOrgChart() {
     if (searchOpen) setTimeout(() => inputRef.current?.focus(), 40);
   }, [searchOpen]);
 
-  // Horizontal bar pinned to the bottom of the SCREEN (fixed), aligned with the chart block.
-  // If the chart's own bottom edge is on screen, the bar sits right at that edge instead.
   useEffect(() => {
     const inner = exportRef.current;
     const sc = treeRef.current;
@@ -1044,7 +1257,6 @@ export default function SuperAdminOrgChart() {
         };
         return prev.sw === next.sw && prev.show === next.show ? prev : next;
       });
-      // Bar is always pinned to the bottom edge of the screen; only shown while the chart block is on screen
       const visible = r.bottom > 0 && r.top < vh - BAR_H;
       setPos((prev) =>
         prev.left === r.left &&
@@ -1065,7 +1277,7 @@ export default function SuperAdminOrgChart() {
     ro?.observe(inner);
     ro?.observe(sc);
     window.addEventListener("resize", schedule);
-    window.addEventListener("scroll", schedule, true); // capture: also catches the layout's own scroll container
+    window.addEventListener("scroll", schedule, true);
     return () => {
       ro?.disconnect();
       window.removeEventListener("resize", schedule);
@@ -1170,21 +1382,10 @@ export default function SuperAdminOrgChart() {
     return rows;
   }
 
-  function exportCsv() {
-    const rows = buildCsvRows();
-    const csv = rows.map((r) => r.map(csvCell).join(",")).join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    downloadBlob(
-      blob,
-      `${normalize(orgName).replace(/\s+/g, "-") || "organisation"}-org-chart-${Date.now()}.csv`,
-    );
-  }
-
   async function exportPng() {
     if (exporting) return;
     setExporting(true);
     try {
-      // exports exactly what is expanded on screen, with full details
       await exportOrgChartPng({
         target: exportRef.current,
         scroller: treeRef.current,
@@ -1467,7 +1668,10 @@ export default function SuperAdminOrgChart() {
             </span>
           </div>
 
+<<<<<<< HEAD
           {/* The chart stays within the page width; the page itself scrolls vertically. */}
+=======
+>>>>>>> b443c5c9b58c2f3df0c633169c9f0d46b85307cb
           <div
             ref={treeRef}
             onScroll={() => syncScroll(treeRef.current, barRef.current)}
@@ -1505,6 +1709,12 @@ export default function SuperAdminOrgChart() {
                 label: "Employee",
                 border: "#b0b8c8",
               },
+              {
+                dot: NODE_COLOR.employee,
+                label: "Team Lead",
+                border: "#730042",
+                glow: true,
+              },
             ].map(({ dot, label, border, glow }) => (
               <div
                 key={label}
@@ -1525,7 +1735,6 @@ export default function SuperAdminOrgChart() {
         )}
       </main>
 
-      {/* Horizontal scrollbar: fixed at the bottom of the screen, never moves while the page scrolls */}
       <div
         ref={barRef}
         className="su-hbar"
@@ -1551,6 +1760,16 @@ export default function SuperAdminOrgChart() {
           person={selected.person}
           type={selected.type}
           onClose={() => setSelected(null)}
+          onRemoveFromTeamLead={(p) =>
+            removeTLMut.mutate(p._id, { onSuccess: () => setSelected(null) })
+          }
+          isRemovingTeamLead={removeTLMut.isPending}
+          teamLeads={employees.filter(
+            (e) =>
+              String(e.employeeType || "")
+                .replace(/[\s_-]/g, "")
+                .toLowerCase() === "teamlead",
+          )}
         />
       )}
 

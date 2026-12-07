@@ -42,7 +42,7 @@ const reimbursementSchema = new mongoose.Schema(
     submitterModel: {
       type: String,
       required: true,
-      enum: ["User", "Manager", "Admin"],
+      enum: ["User", "Manager", "Admin", "SuperAdmin"],
     },
     employeeName: { type: String, required: true },
     empid: { type: String, required: true },
@@ -141,7 +141,8 @@ reimbursementSchema.virtual("isEditable").get(function () {
 });
 
 reimbursementSchema.pre("validate", function () {
-  this.approverModel = this.submitterModel === "Admin" ? "SuperAdmin" : "Admin";
+  this.approverModel = this.submitterModel === "Admin" || this.submitterModel === "SuperAdmin"
+    ? "SuperAdmin" : "Admin";
 });
 
 reimbursementSchema.pre("save", async function () {
