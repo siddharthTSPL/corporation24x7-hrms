@@ -604,7 +604,6 @@ const passwordRegex =
       <Field label="Role">
         <select name="role" value={form.role} onChange={onChange} className={inputCls}>
           <option value="manager">Manager</option>
-          <option value="senior_manager">Senior Manager</option>
           <option value="official">Official</option>
         </select>
       </Field>
@@ -951,7 +950,6 @@ export default function EmployeeTable() {
                   <option value="">All Roles</option>
                   <option value="employee">Employee</option>
                   <option value="manager">Manager</option>
-                  <option value="senior_manager">Senior Manager</option>
                   <option value="official">Official</option>
                 </select>
               </div>
@@ -968,7 +966,6 @@ export default function EmployeeTable() {
                     <option value="">All Roles</option>
                     <option value="employee">Employee</option>
                     <option value="manager">Manager</option>
-                    <option value="senior_manager">Sr. Manager</option>
                     <option value="official">Official</option>
                   </select>
                   <select className={inputCls} value={filters.location} onChange={(e) => setFilters({ ...filters, location: e.target.value })}>
@@ -1141,7 +1138,6 @@ export default function EmployeeTable() {
             <select name="role" value={editForm.role} onChange={handleEditChange} className={inputCls}>
               <option value="employee">Employee</option>
               <option value="manager">Manager</option>
-              <option value="senior_manager">Senior Manager</option>
               <option value="official">Official</option>
             </select>
           </Field>

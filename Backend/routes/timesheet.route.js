@@ -7,7 +7,9 @@ const adminAuth = require("../middleware/auth/admin.middleware");
 const managerAuth = require("../middleware/auth/manager.middleware");
 const employeeAuth = require("../middleware/auth/employee.middleware");
 const anyRoleBase = require("../middleware/auth/Planfeatureanyrole.middleware");
-const { restrictPlanFeature } = require("../middleware/auth/planFeatureGate.middleware");
+const {
+  restrictPlanFeature,
+} = require("../middleware/auth/planFeatureGate.middleware");
 const checkPermission = require("../middleware/auth/Checkpermission.middleware");
 const adminDelegatedAccess = require("../middleware/auth/adminDelegatedAccess.middleware");
 const jwt = require("jsonwebtoken");
@@ -54,7 +56,9 @@ const saOrAdminBase = (req, res, next) => {
   if (decoded.role === "official" && decoded.adminid)
     return adminAuth(req, res, next);
   if (decoded.role === "employee") {
-    return employeeAuth(req, res, (err) => err ? next(err) : adminTimesheetAccess(req, res, next));
+    return employeeAuth(req, res, (err) =>
+      err ? next(err) : adminTimesheetAccess(req, res, next),
+    );
   }
 
   return res
@@ -83,7 +87,9 @@ const saAdminOrManagerBase = (req, res, next) => {
     if (decoded.managerid) return managerAuth(req, res, next);
   }
   if (decoded.role === "employee") {
-    return employeeAuth(req, res, (err) => err ? next(err) : adminTimesheetAccess(req, res, next));
+    return employeeAuth(req, res, (err) =>
+      err ? next(err) : adminTimesheetAccess(req, res, next),
+    );
   }
 
   return res
@@ -175,6 +181,20 @@ const {
 } = require("../controllers/timesheet.controller");
 
 const {
+  createFixRequest,
+  getMyFixRequests,
+  getPendingFixRequests,
+  approveFixRequest,
+  rejectFixRequest,
+  forwardFixRequest,
+} = require("../controllers/Timesheetfix.controller");
+
+const {
+  getNotificationSettings,
+  updateNotificationSettings,
+} = require("../controllers/Timesheetnotification.controller");
+
+const {
   getTeamWorkloadHeatmap,
   getOverrunRiskJobs,
   getIdleJobs,
@@ -243,7 +263,11 @@ timesheetRouter.get(
 timesheetRouter.post("/time-logs", anyRole, asyncHandler(logTime));
 timesheetRouter.get("/time-logs/day", anyRole, asyncHandler(getMyDayLog));
 timesheetRouter.get("/time-logs/week", anyRole, asyncHandler(getMyWeekLog));
-timesheetRouter.get("/time-logs/day-status", anyRole, asyncHandler(getMyDayStatus));
+timesheetRouter.get(
+  "/time-logs/day-status",
+  anyRole,
+  asyncHandler(getMyDayStatus),
+);
 timesheetRouter.put("/time-logs/:id", anyRole, asyncHandler(updateTimeLog));
 timesheetRouter.delete("/time-logs/:id", anyRole, asyncHandler(deleteTimeLog));
 
@@ -289,6 +313,34 @@ timesheetRouter.post(
   asyncHandler(forwardTimesheet),
 );
 
+// ─── Timesheet fix requests ───────────────────────────────────────────────────
+timesheetRouter.post("/fix-requests", anyRole, asyncHandler(createFixRequest));
+timesheetRouter.get(
+  "/fix-requests/mine",
+  anyRole,
+  asyncHandler(getMyFixRequests),
+);
+timesheetRouter.get(
+  "/fix-requests/pending",
+  anyRole,
+  asyncHandler(getPendingFixRequests),
+);
+timesheetRouter.post(
+  "/fix-requests/approve",
+  anyRole,
+  asyncHandler(approveFixRequest),
+);
+timesheetRouter.post(
+  "/fix-requests/reject",
+  anyRole,
+  asyncHandler(rejectFixRequest),
+);
+timesheetRouter.post(
+  "/fix-requests/forward",
+  anyRole,
+  asyncHandler(forwardFixRequest),
+);
+
 // ─── Insights ─────────────────────────────────────────────────────────────────
 timesheetRouter.get(
   "/insights/workload-heatmap",
@@ -311,7 +363,11 @@ timesheetRouter.get(
 // getAllJobsAdmin itself scopes Managers down to their own team (see
 // controller) so this is safe to open up beyond saOrAdmin — Managers use it
 // to populate the Job filter on their timesheet report tab.
-timesheetRouter.get("/admin/jobs", saAdminOrManager, asyncHandler(getAllJobsAdmin));
+timesheetRouter.get(
+  "/admin/jobs",
+  saAdminOrManager,
+  asyncHandler(getAllJobsAdmin),
+);
 timesheetRouter.get(
   "/admin/jobs/:id/timeline",
   saOrAdmin,
@@ -334,6 +390,17 @@ timesheetRouter.get(
   "/admin/timesheet-report",
   saAdminOrManager,
   asyncHandler(getTimesheetDetailedReport),
+);
+
+timesheetRouter.get(
+  "/admin/notification-settings",
+  saOrAdmin,
+  asyncHandler(getNotificationSettings),
+);
+timesheetRouter.put(
+  "/admin/notification-settings",
+  saOrAdmin,
+  asyncHandler(updateNotificationSettings),
 );
 
 module.exports = timesheetRouter;

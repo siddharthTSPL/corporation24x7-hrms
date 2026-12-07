@@ -626,6 +626,7 @@ module.exports = {
   getJobTimeLogs,
   getAllTimeLogs,
   recomputeJobHours,
+  recomputeDayOvertimeSplit,
   // shared overtime/weekend-policy helpers, reused by activetimmer.controller.js
   // (stopTimer) so timer-logged entries get the same regular/overtime split
   // and day_type classification as manually-logged entries.

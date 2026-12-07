@@ -50,6 +50,11 @@ import {
   getParticularAdmin,
   setAdminHRRole,
   superAdminAcknowledgeReview,
+  promoteEmployeeToTeamLead,
+  assignEmployeeToTeamLead,
+  getTeamLeadMembers,
+  removeEmployeeFromTeamLead,
+  demoteTeamLeadToEmployee, 
 } from "../../../api/superadmin/other/su.other";
 
 export const useReviewToAdmin = () => {
@@ -350,6 +355,118 @@ export const useGetAllEmployees = (options = {}) => {
     ...options,
   });
 };
+
+
+// ==========================================
+// TEAM LEAD MANAGEMENT HOOKS
+// ==========================================
+
+// Get employees assigned to a particular Team Lead
+export const useGetTeamLeadMembers = (teamLeadId, options = {}) => {
+  return useQuery({
+    queryKey: ["team-lead-members", teamLeadId],
+    queryFn: () => getTeamLeadMembers(teamLeadId),
+    enabled: !!teamLeadId,
+    staleTime: 1000 * 60 * 2,
+    ...options,
+  });
+};
+
+// Common cache refresh after Team Lead changes
+const invalidateTeamLeadQueries = (queryClient) => {
+  queryClient.invalidateQueries({ queryKey: ["employees"] });
+  queryClient.invalidateQueries({ queryKey: ["managers"] });
+  queryClient.invalidateQueries({ queryKey: ["team-lead-members"] });
+  queryClient.invalidateQueries({ queryKey: ["org-info"] });
+};
+
+// Promote Employee to Team Lead
+export const usePromoteEmployeeToTeamLead = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: promoteEmployeeToTeamLead,
+
+    onSuccess: (response) => {
+      invalidateTeamLeadQueries(queryClient);
+      toast.success(
+        response?.message || "Employee promoted to Team Lead successfully"
+      );
+    },
+
+    onError: (error) => {
+      toast.error(
+        error?.response?.data?.message ||
+        "Failed to promote employee to Team Lead"
+      );
+    },
+  });
+};
+
+// Assign Employee to Team Lead
+export const useAssignEmployeeToTeamLead = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: assignEmployeeToTeamLead,
+
+    onSuccess: (response) => {
+      invalidateTeamLeadQueries(queryClient);
+      toast.success(
+        response?.message || "Employee assigned to Team Lead successfully"
+      );
+    },
+
+    onError: (error) => {
+      toast.error(
+        error?.response?.data?.message ||
+        "Failed to assign employee to Team Lead"
+      );
+    },
+  });
+};
+
+// Remove Employee from Team Lead
+export const useRemoveEmployeeFromTeamLead = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: removeEmployeeFromTeamLead,
+
+    onSuccess: (response) => {
+      invalidateTeamLeadQueries(queryClient);
+      toast.success(
+        response?.message || "Employee removed from Team Lead successfully"
+      );
+    },
+
+    onError: (error) => {
+      toast.error(
+        error?.response?.data?.message ||
+        "Failed to remove employee from Team Lead"
+      );
+    },
+  });
+};
+
+// Demote Team Lead to Regular Employee
+export const useDemoteTeamLead = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: demoteTeamLeadToEmployee,
+    onSuccess: (response) => {
+      invalidateTeamLeadQueries(queryClient);
+      toast.success(response?.message || "Team Lead role removed successfully");
+    },
+    onError: (error) => {
+      toast.error(
+        error?.response?.data?.message || "Failed to remove Team Lead role"
+      );
+    },
+  });
+};
+
 
 export const useEditEmployee = () => {
   const queryClient = useQueryClient();

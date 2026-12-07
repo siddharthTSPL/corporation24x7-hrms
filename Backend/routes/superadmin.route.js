@@ -1,9 +1,13 @@
+// console.log("demote handler:", typeof demoteTeamLeadToEmployee);
 const express = require("express");
 const superAdminRouter = express.Router();
 const asyncHandler = require("../middleware/errorhandling/asynchandler");
 const superAdminAuth = require("../middleware/auth/superadmin.middleware");
+const { requireDpdpPin } = require("../middleware/security/dpdp.middleware");
 const { restrictPlanFeature } = require("../middleware/auth/planFeatureGate.middleware");
 const { cacheRoute } = require("../middleware/cache/cache.middleware");
+const profilePhotoUpload = require("../middleware/upload/ProfilePhoto.middleware");
+const { uploadProfilePhoto } = require("../controllers/profilePhoto.controller");
 
 // Performance Management (Review), Asset Management, and TorchX Voice are
 // plan-gated features: fully locked on the Basic plan, fully open on
@@ -60,6 +64,8 @@ const {
   getAttendanceOverview,
   getAttendanceHistory,
   getOrgInfo,
+  getGamificationToggle,
+  setGamificationToggle,
   getAllPersonalDocumentsSuperAdmin,
   getAllExpenseDocumentsSuperAdmin,
   getDocumentDetailsSuperAdmin,
@@ -73,7 +79,11 @@ const {
   getperticularadmin,
   getStorageUsage,
   getStorageFiles,
-
+  getTeamLeadMembers,
+  promoteEmployeeToTeamLead,
+  assignEmployeeToTeamLead,
+  removeEmployeeFromTeamLead,
+  demoteTeamLeadToEmployee,
 } = require("../controllers/superadmin.controller");
 
 
@@ -90,6 +100,8 @@ const {
   getEmployeeAssetHistory,
 } = require("../controllers/asset.controller");
 
+console.log("demote handler:", typeof demoteTeamLeadToEmployee);
+
 superAdminRouter.post("/register", asyncHandler(registerSuperAdmin));
 superAdminRouter.get("/verify/:token", asyncHandler(verifySuperAdmin));
 superAdminRouter.post("/login", asyncHandler(loginSuperAdmin));
@@ -104,6 +116,7 @@ superAdminRouter.get(
   asyncHandler(getMe)
 );
 superAdminRouter.put("/update-profile", superAdminAuth, asyncHandler(updateSuperAdmin));
+superAdminRouter.post("/profile-photo", superAdminAuth, profilePhotoUpload, asyncHandler(uploadProfilePhoto));
 superAdminRouter.put(
   "/changepassword",
   superAdminAuth,
@@ -125,6 +138,9 @@ superAdminRouter.get(
   asyncHandler(getKioskPasswordStatus),
 );
 superAdminRouter.get("/getorginfo", superAdminAuth, asyncHandler(getOrgInfo));
+// Rewards & Gamification on/off (SuperAdmin only, default OFF)
+superAdminRouter.get("/gamification-toggle", superAdminAuth, asyncHandler(getGamificationToggle));
+superAdminRouter.put("/gamification-toggle", superAdminAuth, asyncHandler(setGamificationToggle));
 superAdminRouter.get("/storage-usage", superAdminAuth, asyncHandler(getStorageUsage));
 superAdminRouter.get("/storage-usage/files", superAdminAuth, asyncHandler(getStorageFiles));
 
@@ -293,16 +309,19 @@ superAdminRouter.get(
 superAdminRouter.get(
   "/getallpersonaldocuments",
   superAdminAuth,
+  requireDpdpPin,
   asyncHandler(getAllPersonalDocumentsSuperAdmin),
 );
 superAdminRouter.get(
   "/getallexpensedocuments",
   superAdminAuth,
+  requireDpdpPin,
   asyncHandler(getAllExpenseDocumentsSuperAdmin),
 );
 superAdminRouter.get(
   "/getdocumentdetails/:id",
   superAdminAuth,
+  requireDpdpPin,
   asyncHandler(getDocumentDetailsSuperAdmin),
 );
 
@@ -347,7 +366,47 @@ superAdminRouter.post(
 
 superAdminRouter.get("/getperticularadmin/:uid", superAdminAuth, asyncHandler(getperticularadmin));
 
+// Get all employees assigned to a Team Lead
+superAdminRouter.get(
+  "/team-lead/:teamLeadId/members",
+  superAdminAuth,
+  asyncHandler(getTeamLeadMembers)
+);
 
+// Promote Employee to Team Lead
+superAdminRouter.patch(
+  "/employee/:employeeId/promote-team-lead",
+  superAdminAuth,
+  asyncHandler(promoteEmployeeToTeamLead),
+);
+
+// Assign or change Team Lead
+superAdminRouter.patch(
+  "/employee/assign-team-lead",
+  superAdminAuth,
+  asyncHandler(assignEmployeeToTeamLead),
+);
+
+// Remove Employee from Team Lead
+superAdminRouter.patch(
+  "/employee/:employeeId/remove-team-lead",
+  superAdminAuth,
+  asyncHandler(removeEmployeeFromTeamLead),
+);
+
+// Remove Employee from Team Lead
+superAdminRouter.patch(
+  "/employee/:employeeId/remove-team-lead",
+  superAdminAuth,
+  asyncHandler(removeEmployeeFromTeamLead),
+);
+
+// Demote Team Lead back to Regular Employee   <- add from here
+superAdminRouter.patch(
+  "/employee/:employeeId/demote-team-lead",
+  superAdminAuth,
+  asyncHandler(demoteTeamLeadToEmployee),
+);
 
 // asset route — plan-gated: locked on Basic
 superAdminRouter.post("/assets", superAdminAuth, asyncHandler(createAssetSuperAdmin));

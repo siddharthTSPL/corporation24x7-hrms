@@ -6,7 +6,7 @@ const editHistorySchema = new mongoose.Schema(
     edited_by: { type: mongoose.Schema.Types.ObjectId, required: true },
     edited_by_model: {
       type: String,
-      enum: ["Admin", "Manager", "User"],
+      enum: ["Admin", "Manager", "User", "SuperAdmin"],
       required: true,
     },
     previous_duration_minutes: { type: Number, required: true },
