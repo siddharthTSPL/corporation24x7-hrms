@@ -99,15 +99,16 @@ const fmtDate = (iso) => {
   });
 };
 
-// Date of birth for display. Formatted on the IST calendar (same clock the
-// birthday reminders use) so it shows the intended day whether it was saved as
-// UTC-midnight or IST-midnight. Returns null when there is no (valid) DOB so the
-// caller can leave the row out entirely instead of showing "—".
 const fmtDob = (iso) => {
   if (!iso) return null;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return null;
-  return d.toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
+  return d.toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Asia/Kolkata",
+  });
 };
 
 const getInitials = (f = "", l = "") =>
@@ -404,9 +405,7 @@ function EmployeeDetailPanel({
   const [tab, setTab] = useState("info");
 
   const promoteMutation = usePromoteEmployeeToTeamLead();
-
   const demoteMutation = useDemoteTeamLead();
-
   const assignMutation = useAssignEmployeeToTeamLead();
 
   const handleDemoteTeamLead = () => {
@@ -484,15 +483,11 @@ function EmployeeDetailPanel({
 
       return [
         ["Email", person.email],
-        // ["Phone",        person.phone || "—"],
         ["Organisation", person.organisation_name],
         ["Domain", person.company_domain || "—"],
-        // ["Address",      person.company_address || "—"],
-        // ["Industry",     person.industry || "—"],
         ["Plan", currentPlanLabel],
         ["Plan expires", currentPlanExpiry],
         ["Status", person.status],
-        // ["Last login",   fmtDate(person.last_login)],
         ["Member since", fmtDate(person.createdAt)],
       ];
     }
@@ -547,8 +542,6 @@ function EmployeeDetailPanel({
     ];
   }, [person, detailData, isSA, isAdmin, isManager]);
 
-  // Date of birth: shown only if the person has filled it in. Admin/manager
-  // lists already carry it; employees get it from the particular-user call.
   const dobIso = isSA
     ? null
     : isAdmin
@@ -559,7 +552,7 @@ function EmployeeDetailPanel({
   const dobLabel = fmtDob(dobIso);
 
   const fields = useMemo(() => {
-    if (!dobLabel) return baseFields; // no DOB on file -> no DOB row at all
+    if (!dobLabel) return baseFields;
     const row = ["Date of birth", dobLabel];
     const at = baseFields.findIndex(([label]) => label === "Marital");
     if (at === -1) return [...baseFields, row];
@@ -824,17 +817,13 @@ function ReviewsTab({ uid, role }) {
 
 // ---------------------------------------------------------------------------
 // Build the tree (same relations as before, nothing in the data is changed):
-// Super Admin -> Admins -> Managers -> (sub-managers / employees)
+// Super Admin -> Admins / directly reporting Managers -> (sub-managers / employees)
 // ---------------------------------------------------------------------------
-
-
-
 
 function buildOrgTree({ superAdmin, admins, managers, employees, open }) {
   const seen = new Set();
   const seenEmployees = new Set();
 
-  // Consistent Team Lead detection
   const isTeamLead = (employee) => {
     const type = String(employee?.employeeType || "")
       .trim()
@@ -844,20 +833,32 @@ function buildOrgTree({ superAdmin, admins, managers, employees, open }) {
     return type === "teamlead" || employee?.isTeamLead === true;
   };
 
-  // Find valid Team Leads
   const teamLeadById = new Map(
     employees
       .filter(isTeamLead)
-      .map((employee) => [idStr(employee._id), employee]),
+      .map((employee) => [idStr(employee._id), employee])
+      .filter(([id]) => id),
   );
 
-  // Employee node with duplicate protection
   const empNode = (e) => {
     const id = idStr(e._id);
 
     if (!id || seenEmployees.has(id)) return null;
 
     seenEmployees.add(id);
+
+    const isTL = isTeamLead(e);
+    let children = [];
+
+    // If this employee is a Team Lead, automatically attach their assigned team members
+    if (isTL) {
+      children = employees
+        .filter(
+          (member) => idStr(member.teamLeadId) === id && !isTeamLead(member),
+        )
+        .map(empNode)
+        .filter(Boolean);
+    }
 
     return {
       key: `e-${id}`,
@@ -870,11 +871,11 @@ function buildOrgTree({ superAdmin, admins, managers, employees, open }) {
       ],
       empid: e.empid || "—",
       image: e.profile_image,
-      isTeamLead: isTeamLead(e),
+      isTeamLead: isTL,
       teamLeadId: e.teamLeadId ? idStr(e.teamLeadId) : null,
       hay: [e.department, e.designation, e.employeeType],
       onClick: () => open(e, "employee"),
-      children: [],
+      children,
     };
   };
 
@@ -887,7 +888,6 @@ function buildOrgTree({ superAdmin, admins, managers, employees, open }) {
 
     seen.add(key);
 
-    // Managers reporting to this Manager
     const subs = managers
       .filter(
         (x) =>
@@ -897,44 +897,26 @@ function buildOrgTree({ superAdmin, admins, managers, employees, open }) {
       .map(mgrNode)
       .filter(Boolean);
 
-    // Employees officially reporting to this Manager
+    // Employees officially reporting to this Manager.
+    // Filter out regular employees who are assigned to a Team Lead so they appear under their Team Lead instead.
     const emps = employees
       .filter((e) => {
         if (idStr(e.Under_manager) !== id) return false;
 
-        const assignedTeamLeadId = idStr(e.teamLeadId);
+        const assignedTL = idStr(e.teamLeadId);
+        const hasValidTL = teamLeadById.has(assignedTL);
 
-        const hasValidTeamLead =
-          assignedTeamLeadId && teamLeadById.has(assignedTeamLeadId);
+        if (hasValidTL && !isTeamLead(e)) return false;
 
-        // Team Lead members will appear under their Team Lead,
-        // not directly under the Manager.
-        return !hasValidTeamLead || isTeamLead(e);
+        return true;
       })
-      .map((e) => {
-        const node = empNode(e);
-
-        if (!node) return null;
-
-        // Attach assigned employees under their Team Lead
-        if (node.isTeamLead) {
-          node.children = employees
-            .filter(
-              (member) =>
-                idStr(member.teamLeadId) === idStr(e._id) &&
-                !isTeamLead(member),
-            )
-            .map(empNode)
-            .filter(Boolean);
-        }
-
-        return node;
-      })
+      .map(empNode)
       .filter(Boolean);
 
     return {
       key,
       kind: "mgr",
+      role: m.role || "manager",
       name: fullName(m),
       initials: getInitials(m.f_name, m.l_name),
       lines: [
@@ -988,19 +970,19 @@ function buildOrgTree({ superAdmin, admins, managers, employees, open }) {
     image: superAdmin?.profile_image,
     hay: [],
     onClick: () => open(superAdmin, "superadmin"),
-    children: admins.map(adminNode).filter(Boolean),
+    children: [
+      ...admins.map(adminNode).filter(Boolean),
+      ...superAdminManagers.map(mgrNode).filter(Boolean),
+    ],
   };
 }
-
-
-
-
 
 function OrgTree({
   root,
   loading,
   q,
   matches,
+  superAdmin,
   admins,
   managers,
   employees,
@@ -1014,15 +996,20 @@ function OrgTree({
         q={q}
         matches={matches}
         theme={TREE_THEME}
+        expandRootChildrenOnLoad
       />
 
       {!loading && root && root.children.length === 0 && (
-        <div data-export-ignore className="mt-9 mx-auto w-fit px-6 py-4 rounded-xl border-[1.5px] border-dashed border-gray-200 text-xs sm:text-sm text-gray-300 bg-[#fafbfc] min-w-0">
+        <div
+          data-export-ignore
+          className="mt-9 mx-auto w-fit px-6 py-4 rounded-xl border-[1.5px] border-dashed border-gray-200 text-xs sm:text-sm text-gray-300 bg-[#fafbfc] min-w-0"
+        >
           No admins created yet
         </div>
       )}
 
       <OrphanNotice
+        superAdmin={superAdmin}
         admins={admins}
         managers={managers}
         employees={employees}
@@ -1032,27 +1019,46 @@ function OrgTree({
   );
 }
 
-function OrphanNotice({ admins, managers, employees, onNodeClick }) {
-  const adminIdSet = new Set(admins.map((a) => idStr(a._id)));
-  const managerIdSet = new Set(managers.map((m) => idStr(m._id)));
-
-  const orphanManagers = managers.filter((m) => {
-    if (m.reporting_manager_model === "Admin")
-      return !adminIdSet.has(idStr(m.reporting_manager));
-    if (m.reporting_manager_model === "Manager")
-      return !managerIdSet.has(idStr(m.reporting_manager));
-    return true;
+function OrphanNotice({ superAdmin, admins, managers, employees, onNodeClick }) {
+  const managersByParent = new Map();
+  managers.forEach((manager) => {
+    const parentKey = `${manager.reporting_manager_model}:${idStr(manager.reporting_manager)}`;
+    if (!managersByParent.has(parentKey)) managersByParent.set(parentKey, []);
+    managersByParent.get(parentKey).push(manager);
   });
 
+  const visibleManagerIds = new Set();
+  const visitManager = (manager) => {
+    const id = idStr(manager._id);
+    if (!id || visibleManagerIds.has(id)) return;
+    visibleManagerIds.add(id);
+    (managersByParent.get(`Manager:${id}`) || []).forEach(visitManager);
+  };
+  admins.forEach((admin) => {
+    (managersByParent.get(`Admin:${idStr(admin._id)}`) || []).forEach(visitManager);
+  });
+  const superAdminId = idStr(superAdmin?._id || superAdmin?.id);
+  if (superAdminId) {
+    (managersByParent.get(`SuperAdmin:${superAdminId}`) || []).forEach(
+      visitManager,
+    );
+  }
+
+  const orphanManagers = managers.filter(
+    (manager) => !visibleManagerIds.has(idStr(manager._id)),
+  );
   const orphanEmployees = employees.filter(
-    (e) => !managerIdSet.has(idStr(e.Under_manager)),
+    (employee) => !visibleManagerIds.has(idStr(employee.Under_manager)),
   );
 
   const total = orphanManagers.length + orphanEmployees.length;
   if (total === 0) return null;
 
   return (
-    <div data-export-ignore className="mt-9 w-full max-w-xl px-4 sm:px-5 py-3 sm:py-4 rounded-xl border-[1.5px] border-dashed border-amber-300 bg-amber-50 min-w-0">
+    <div
+      data-export-ignore
+      className="mt-9 w-full max-w-xl px-4 sm:px-5 py-3 sm:py-4 rounded-xl border-[1.5px] border-dashed border-amber-300 bg-amber-50 min-w-0"
+    >
       <p className="text-xs sm:text-sm font-semibold text-amber-800">
         {total} unassigned {total === 1 ? "record" : "records"} not shown in the
         chart above
@@ -1063,8 +1069,8 @@ function OrphanNotice({ admins, managers, employees, onNodeClick }) {
         {orphanManagers.length > 0 && orphanEmployees.length > 0 && " and "}
         {orphanEmployees.length > 0 &&
           `${orphanEmployees.length} employee${orphanEmployees.length !== 1 ? "s" : ""}`}{" "}
-        reference a manager/admin that no longer exists or was never set. Click
-        a name to open and reassign.
+        do not have a manager in the visible reporting hierarchy. Click a name
+        to open and reassign.
       </p>
       <div className="flex flex-wrap gap-1.5 mt-2.5">
         {orphanManagers.map((m) => (
@@ -1073,7 +1079,7 @@ function OrphanNotice({ admins, managers, employees, onNodeClick }) {
             onClick={() => onNodeClick(m, "manager")}
             className="text-[11px] px-2.5 py-1 rounded-full bg-white border border-amber-300 text-amber-800 font-medium hover:bg-amber-100 transition-colors"
           >
-            {fullName(m)} · Manager
+            {fullName(m)} · {m.role === "senior_manager" ? "Senior Manager" : "Manager"}
           </button>
         ))}
         {orphanEmployees.map((e) => (
@@ -1113,7 +1119,6 @@ export default function SuperAdminOrgChart() {
   const [exportDone, setExportDone] = useState(false);
   const inputRef = useRef(null);
 
-  // treeRef = the horizontally scrolling viewport, exportRef = the full-width chart content inside it
   const treeRef = useRef(null);
   const exportRef = useRef(null);
   const barRef = useRef(null);
@@ -1177,8 +1182,6 @@ export default function SuperAdminOrgChart() {
     if (searchOpen) setTimeout(() => inputRef.current?.focus(), 40);
   }, [searchOpen]);
 
-  // Horizontal bar pinned to the bottom of the SCREEN (fixed), aligned with the chart block.
-  // If the chart's own bottom edge is on screen, the bar sits right at that edge instead.
   useEffect(() => {
     const inner = exportRef.current;
     const sc = treeRef.current;
@@ -1196,7 +1199,6 @@ export default function SuperAdminOrgChart() {
         };
         return prev.sw === next.sw && prev.show === next.show ? prev : next;
       });
-      // Bar is always pinned to the bottom edge of the screen; only shown while the chart block is on screen
       const visible = r.bottom > 0 && r.top < vh - BAR_H;
       setPos((prev) =>
         prev.left === r.left &&
@@ -1217,7 +1219,7 @@ export default function SuperAdminOrgChart() {
     ro?.observe(inner);
     ro?.observe(sc);
     window.addEventListener("resize", schedule);
-    window.addEventListener("scroll", schedule, true); // capture: also catches the layout's own scroll container
+    window.addEventListener("scroll", schedule, true);
     return () => {
       ro?.disconnect();
       window.removeEventListener("resize", schedule);
@@ -1286,7 +1288,11 @@ export default function SuperAdminOrgChart() {
               )
               ? `Manager: ${fullName(managers.find((mm) => idStr(mm._id) === idStr(m.reporting_manager)))}`
               : "Unassigned"
-            : "Unassigned";
+            : m.reporting_manager_model === "SuperAdmin" &&
+                idStr(m.reporting_manager) ===
+                  idStr(superAdmin?._id || superAdmin?.id)
+              ? `Super Admin: ${fullName(superAdmin)}`
+              : "Unassigned";
       rows.push([
         "Manager",
         m.empid || "",
@@ -1318,21 +1324,10 @@ export default function SuperAdminOrgChart() {
     return rows;
   }
 
-  function exportCsv() {
-    const rows = buildCsvRows();
-    const csv = rows.map((r) => r.map(csvCell).join(",")).join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    downloadBlob(
-      blob,
-      `${normalize(orgName).replace(/\s+/g, "-") || "organisation"}-org-chart-${Date.now()}.csv`,
-    );
-  }
-
   async function exportPng() {
     if (exporting) return;
     setExporting(true);
     try {
-      // exports exactly what is expanded on screen, with full details
       await exportOrgChartPng({
         target: exportRef.current,
         scroller: treeRef.current,
@@ -1615,7 +1610,7 @@ export default function SuperAdminOrgChart() {
             </span>
           </div>
 
-          {/* Scroll viewport: width is capped to the page, extra width scrolls INSIDE this block (horizontal only) */}
+          {/* The chart stays within the page width; the page itself scrolls vertically. */}
           <div
             ref={treeRef}
             onScroll={() => syncScroll(treeRef.current, barRef.current)}
@@ -1632,6 +1627,7 @@ export default function SuperAdminOrgChart() {
                 loading={loading}
                 q={q}
                 matches={matches}
+                superAdmin={superAdmin}
                 admins={admins}
                 managers={managers}
                 employees={employees}
@@ -1678,7 +1674,6 @@ export default function SuperAdminOrgChart() {
         )}
       </main>
 
-      {/* Horizontal scrollbar: fixed at the bottom of the screen, never moves while the page scrolls */}
       <div
         ref={barRef}
         className="su-hbar"

@@ -1,7 +1,7 @@
 const { loadPeople } = require("../engine/people");
 const { istRange, startOfISTDay, fmtDate, parseDateStrict } = require("../engine/dates");
 const { dayRowsByPerson } = require("./_attendanceSource");
-const { F, periodText } = require("./_shared");
+const { F, NAME_ASC_SORT, sortPeopleByName, periodText } = require("./_shared");
 
 const STATUS = [
   { value: "present", label: "Present" },
@@ -29,6 +29,7 @@ module.exports = {
   key: "daily-attendance-register",
   name: "Daily Attendance Register",
   category: "attendance",
+  defaultSort: NAME_ASC_SORT,
   sensitive: false,
   description: "Employee, date, check-in, check-out and attendance status for a date range.",
   filters: [
@@ -63,7 +64,9 @@ module.exports = {
   },
   async *rows(ctx, f) {
     const { from, to, days } = istRange(f.from, f.to, { maxDays: MAX_DAYS });
-    const people = await loadPeople(ctx, { department: f.department, employeeIds: f.employees, includeSuperAdmin: false });
+    const people = sortPeopleByName(
+      await loadPeople(ctx, { department: f.department, employeeIds: f.employees, includeSuperAdmin: false }),
+    );
     if (people.length * days > MAX_PERSON_DAYS) {
       const err = new Error(`Too many employee-days (${(people.length * days).toLocaleString("en-IN")}). Narrow the date range, department or employees.`);
       err.statusCode = 422;

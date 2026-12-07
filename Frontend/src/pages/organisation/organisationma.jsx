@@ -84,7 +84,7 @@ const STYLES = `
 
 // ---------------------------------------------------------------------------
 // Build the tree from the same API data (nothing in the data is changed):
-// Super Admin -> Admins -> Managers -> (sub-managers / employees)
+// Super Admin -> Admins / directly reporting Managers -> (sub-managers / employees)
 // ---------------------------------------------------------------------------
 const idStr = (v) => (v ? String(v._id || v) : "");
 const fullName = (p) => `${p?.f_name || ""} ${p?.l_name || ""}`.trim();
@@ -104,7 +104,8 @@ function buildOrgTree({ data, lines, mark }) {
     lines: lines(e),
     empid: e.empid || "—",
     image: e.profile_image,
-    hay: [e.department, e.designation],
+    isTeamLead: e.employeeType === "Team Lead",
+    hay: [e.department, e.designation, e.employeeType],
     children: [],
   });
 
@@ -114,13 +115,33 @@ function buildOrgTree({ data, lines, mark }) {
     if (seen.has(key)) return null;
     seen.add(key);
     const subs = managers
-      .filter((x) => idStr(x.reporting_manager) === id && x.reporting_manager_model === "Manager")
+      .filter(
+        (x) =>
+          idStr(x.reporting_manager) === id &&
+          x.reporting_manager_model === "Manager",
+      )
       .map(mgrNode)
       .filter(Boolean);
-    const emps = employees.filter((e) => idStr(e.Under_manager) === id).map(empNode);
+    const mine = employees.filter((e) => idStr(e.Under_manager) === id);
+    const isTL = (e) => e.employeeType === "Team Lead";
+    const tlIds = new Set(mine.filter(isTL).map((e) => idStr(e._id)));
+    // Members whose Team Lead is under the same manager nest under that TL;
+    // everyone else stays directly under the manager (nobody disappears).
+    const emps = mine
+      .filter((e) => isTL(e) || !tlIds.has(idStr(e.teamLeadId)))
+      .map((e) => {
+        const node = empNode(e);
+        if (isTL(e)) {
+          node.children = mine
+            .filter((x) => !isTL(x) && idStr(x.teamLeadId) === idStr(e._id))
+            .map(empNode);
+        }
+        return node;
+      });
     return {
       key,
       kind: "mgr",
+      role: m.role || "manager",
       isYou: mark.mgr(m),
       name: fullName(m),
       lines: lines(m),
@@ -153,6 +174,15 @@ function buildOrgTree({ data, lines, mark }) {
     };
   };
 
+  const superAdminId = idStr(data.super_admin?.id || data.super_admin?._id);
+  const superAdminManagers = superAdminId
+    ? managers.filter(
+        (manager) =>
+          idStr(manager.reporting_manager) === superAdminId &&
+          manager.reporting_manager_model === "SuperAdmin",
+      )
+    : [];
+
   return {
     key: "org",
     kind: "sa",
@@ -160,7 +190,10 @@ function buildOrgTree({ data, lines, mark }) {
     lines: [data.organisation_name || "Organisation"],
     image: data.super_admin?.profile_image || data.organisation_logo,
     hay: [data.super_admin?.name, data.organisation_name],
-    children: admins.map(adminNode).filter(Boolean),
+    children: [
+      ...admins.map(adminNode).filter(Boolean),
+      ...superAdminManagers.map(mgrNode).filter(Boolean),
+    ],
   };
 }
 
@@ -223,7 +256,10 @@ export default function OrganizationPageManager() {
       data
         ? buildOrgTree({
             data,
-            lines: (p) => [p.department ? getDepartmentName(p.department) : "—", p.designation || "—"],
+            lines: (p) => [
+              p.department ? getDepartmentName(p.department) : "—",
+              p.designation || "—",
+            ],
             mark: {
               emp: () => false,
               mgr: (m) => idStr(m._id) === idStr(data.currentManagerId),
@@ -510,7 +546,11 @@ export default function OrganizationPageManager() {
             </div>
             <div className="flex flex-wrap gap-x-3 gap-y-1.5">
               {[
-                { dot: "bg-[#730042]", label: "You & your reporting line", ring: true },
+                {
+                  dot: "bg-[#730042]",
+                  label: "You & your reporting line",
+                  ring: true,
+                },
                 { dot: "bg-gray-300", label: "Others (hover to highlight)" },
               ].map(({ dot, label, ring }) => (
                 <div

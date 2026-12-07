@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import {
+import { 
   FiArrowRight, FiCheck, FiShield, FiLock, FiHardDrive,
   FiFileText, FiZap, FiEye, FiClock,
 } from 'react-icons/fi'

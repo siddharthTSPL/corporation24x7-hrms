@@ -14,7 +14,7 @@ import {
 
   Node shape (built by each page from its own data, nothing is changed in the data):
   {
-    key, kind ("emp" => shown vertically), name, initials?, lines: [string],
+    key, kind, role?, name, initials?, lines: [string],
     empid?, image?, isYou?, onClick?, hay: [strings used for search],
     children: [node]
   }
@@ -355,6 +355,7 @@ export const TREE_STYLES = `
     --w-emp: 152px;
     --gap: 24px;
     width: max-content;
+    min-width: 100%;
     margin: 0 auto;
     display: flex;
     flex-direction: column;
@@ -362,53 +363,35 @@ export const TREE_STYLES = `
   }
 
   /* ---------- layout + connectors ---------- */
-  .ot-node { display:flex; flex-direction:column; align-items:center; position:relative; }
-  .ot-node--v { align-items:flex-start; }
+  .ot-node { display:flex; flex-direction:column; align-items:center; position:relative; width:max-content; }
 
   /* vertical stem from a card down to its children */
   .ot-stem { width:0; height:var(--gap); border-left:1.5px solid var(--ot-line); flex-shrink:0; }
-
   .ot-row { display:flex; justify-content:center; align-items:flex-start; position:relative; animation:otIn .22s ease; }
-
   .ot-col { position:relative; display:flex; flex-direction:column; align-items:center; padding:var(--gap) 9px 0; }
-  /* left half / right half of the horizontal bar + the drop line to the card */
   .ot-col::before, .ot-col::after { content:""; position:absolute; top:0; height:var(--gap); }
   .ot-col::before { right:50%; width:50%; border-top:1.5px solid var(--ot-line); }
-  .ot-col::after  { left:50%;  width:50%; border-top:1.5px solid var(--ot-line); border-left:1.5px solid var(--ot-line); }
+  .ot-col::after { left:50%; width:50%; border-top:1.5px solid var(--ot-line); border-left:1.5px solid var(--ot-line); }
   .ot-col--first::before { border-top:0; }
-  .ot-col--last::after   { border-top:0; }
+  .ot-col--last::after { border-top:0; }
   .ot-col--only { padding-top:0; }
   .ot-col--only::before, .ot-col--only::after { display:none; }
 
-  /* employees: stacked vertically with a bracket line on the left */
-  .ot-vlist { display:flex; flex-direction:column; gap:12px; position:relative; padding:18px 0 0 calc(var(--w-card) - var(--w-emp)); animation:otIn .22s ease; }
-  .ot-vitem { position:relative; }
-  .ot-vitem::before { content:""; position:absolute; top:50%; left:-13px; width:13px; border-top:1.5px solid var(--ot-line); }
-  .ot-vitem::after { content:""; position:absolute; left:-13px; top:-12px; height:calc(100% + 12px); border-left:1.5px solid var(--ot-line); }
-  .ot-vitem--first::after { top:-18px; height:calc(100% + 18px); }
-  .ot-vitem--last::after  { height:calc(50% + 12px); }
-  .ot-vitem--only::after  { top:-18px; height:calc(50% + 18px); }
-
-  /* employees next to sub-managers: plain vertical chain under the shared connector */
-  .ot-vlist--chain { align-items:center; padding:0; gap:14px; }
-  .ot-vlist--chain .ot-vitem::before { top:-14px; left:50%; width:0; height:14px; border-top:0; border-left:1.5px solid var(--ot-line); }
-  .ot-vlist--chain .ot-vitem::after { display:none; }
-  .ot-vlist--chain .ot-vitem--first::before { display:none; }
-
   /* ---------- card ---------- */
-  .ot-cardwrap { position:relative; flex-shrink:0; }
+  .ot-cardwrap { position:relative; z-index:1; flex-shrink:0; max-width:100%; min-width:0; }
   /* Only the Super Admin / organisation node is highlighted in black; everyone else uses the theme colour */
   .ot-cardwrap--root { --ot-acc:#0f172a; --ot-ring:rgba(15,23,42,.12); }
   .ot-card {
     width:var(--w-card); background:#fff; border:1.5px solid #e5e7eb; border-radius:12px;
+    max-width:100%;
     padding:16px 10px 14px; display:flex; flex-direction:column; align-items:center;
-    position:relative; overflow:visible; box-shadow:0 1px 4px rgba(15,23,42,.05);
+    position:relative; z-index:1; overflow:visible; box-shadow:0 1px 4px rgba(15,23,42,.05);
     transition:opacity .18s, border-color .15s, box-shadow .15s;
   }
   .ot-card--emp { width:var(--w-emp); padding:14px 8px 10px; }
 
   /* Super Admin / organisation node: a bit bigger, full name shown (wraps, never cut) */
-  .ot-card--root { width:240px; padding:22px 16px 16px; border-radius:14px; }
+  .ot-card--root { width:min(240px, 100%); padding:22px 16px 16px; border-radius:14px; }
   .ot-card--root .ot-av { width:50px; height:50px; font-size:16px; }
   .ot-card--root .ot-name { margin-top:10px; font-size:14px; line-height:1.35; white-space:normal; overflow:visible; text-overflow:clip; text-align:center; overflow-wrap:anywhere; }
   .ot-card--root .ot-sub { margin-top:3px; font-size:11.5px; font-weight:600; line-height:1.35; white-space:normal; overflow:visible; text-overflow:clip; text-align:center; overflow-wrap:anywhere; }
@@ -429,6 +412,8 @@ export const TREE_STYLES = `
   }
   img.ot-av { display:block; }
   .ot-card--emp .ot-av { width:32px; height:32px; font-size:11px; }
+  .ot-role { display:block; max-width:100%; color:#64748b; font-size:9px; font-weight:700; letter-spacing:.06em; line-height:1.25; text-align:center; text-transform:uppercase; overflow-wrap:anywhere; }
+  .ot-role-desc { display:block; max-width:100%; margin-top:3px; color:#94a3b8; font-size:9px; font-weight:500; line-height:1.25; text-align:center; overflow-wrap:anywhere; }
   .ot-name { display:block; max-width:100%; margin-top:8px; font-size:12px; font-weight:600; line-height:1.3; color:#94a3b8; font-family:var(--ot-head); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; transition:color .15s; }
   .ot-sub  { display:block; max-width:100%; margin-top:2px; font-size:10px; color:#a8b0bd; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; transition:color .15s; }
 
@@ -471,6 +456,7 @@ export const TREE_STYLES = `
   .ot-card.is-muted:hover img.ot-av { filter:none; }
   .ot-card.is-active .ot-name, .ot-card.is-muted:hover .ot-name { color:#0f172a; }
   .ot-card.is-active .ot-sub,  .ot-card.is-muted:hover .ot-sub  { color:#64748b; }
+  .ot-card.is-active .ot-role-desc, .ot-card.is-muted:hover .ot-role-desc { color:#64748b; }
   .ot-card.is-active .ot-id,   .ot-card.is-muted:hover .ot-id   { color:#475569; }
   .ot-card.is-active .ot-rep,  .ot-card.is-muted:hover .ot-rep  { color:var(--ot-acc); }
 
@@ -566,6 +552,16 @@ function OrgCard({ node, emp = false }) {
   const dim = c.hasQ && c.anyMatch && !hl;
   const active = c.chain.has(node.key) || hl;
   const isRoot = node.kind === "sa" || node.kind === "org";
+  const isSeniorManager = String(node.role || "").toLowerCase() === "senior_manager";
+  const role = isRoot
+    ? ["Super Admin", "Organization Head"]
+    : node.kind === "admin"
+      ? ["Admin", "Administration"]
+      : node.kind === "mgr"
+        ? isSeniorManager
+          ? ["Senior Manager", "Senior Management"]
+          : ["Manager", "Team Management"]
+        : ["Employees", "Team Members"];
   const cls = [
     "ot-card",
     emp ? "ot-card--emp" : "",
@@ -583,8 +579,10 @@ function OrgCard({ node, emp = false }) {
       {node.isYou && <span className="ot-you">You</span>}
       <div className={cls} onClick={node.onClick}>
         <span className="ot-bar" />
+        <span className="ot-role">{role[0]}</span>
         <Av node={node} />
         <Hi text={node.name} q={c.q} className="ot-name" />
+        <span className="ot-role-desc">{role[1]}</span>
         {(node.lines || []).map((l, i) => (
           <Hi key={i} text={l} q={c.q} className="ot-sub" />
         ))}
@@ -626,75 +624,30 @@ function OrgCard({ node, emp = false }) {
   );
 }
 
-// position class used instead of :first-child / :last-child / :only-child
 const posClass = (i, n) =>
   n === 1 ? "only" : i === 0 ? "first" : i === n - 1 ? "last" : "mid";
-
-function EmpList({ emps, chain = false }) {
-  const c = useContext(Ctx);
-
-  return (
-    <div className={`ot-vlist${chain ? " ot-vlist--chain" : ""}`}>
-      {emps.map((e, i) => {
-        const isOpen = c.forceAll || c.open.has(e.key);
-        const kids = e.children || [];
-
-        return (
-          <div
-            className={`ot-vitem ot-vitem--${posClass(i, emps.length)}`}
-            key={e.key}
-          >
-            <OrgCard node={e} emp />
-
-            {/* Render employees assigned to a Team Lead */}
-            {isOpen && kids.length > 0 && <EmpList emps={kids} />}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
 
 function TreeNode({ node }) {
   const c = useContext(Ctx);
   const kids = node.children || [];
   const isOpen = c.forceAll || c.open.has(node.key);
-  const hKids = kids.filter((k) => k.kind !== "emp");
-  const eKids = kids.filter((k) => k.kind === "emp");
   const showKids = isOpen && kids.length > 0;
-  const bracket = showKids && hKids.length === 0;
-
-  // columns under this node: every sub-manager/admin + (optionally) one column holding the employees
-  const colCount = hKids.length + (eKids.length > 0 ? 1 : 0);
 
   return (
-    <div className={`ot-node${bracket ? " ot-node--v" : ""}`}>
-      <OrgCard node={node} />
-      {showKids &&
-        (hKids.length === 0 ? (
-          <EmpList emps={eKids} />
-        ) : (
-          <>
-            <div className="ot-stem" />
-            <div className="ot-row">
-              {hKids.map((k, i) => (
-                <div
-                  className={`ot-col ot-col--${posClass(i, colCount)}`}
-                  key={k.key}
-                >
-                  <TreeNode node={k} />
-                </div>
-              ))}
-              {eKids.length > 0 && (
-                <div
-                  className={`ot-col ot-col--${posClass(hKids.length, colCount)}`}
-                >
-                  <EmpList emps={eKids} chain />
-                </div>
-              )}
-            </div>
-          </>
-        ))}
+    <div className="ot-node">
+      <OrgCard node={node} emp={node.kind === "emp"} />
+      {showKids && (
+        <>
+          <div className="ot-stem" />
+          <div className="ot-row">
+            {kids.map((child, i) => (
+              <div className={`ot-col ot-col--${posClass(i, kids.length)}`} key={child.key}>
+                <TreeNode node={child} />
+              </div>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -742,6 +695,7 @@ export const OrgTreeView = memo(function OrgTreeView({
   q = "",
   matches,
   theme,
+  expandRootChildrenOnLoad = false,
 }) {
   const t = { ...DEFAULT_THEME, ...(theme || {}) };
   const [open, setOpen] = useState(() => new Set());
@@ -751,13 +705,17 @@ export const OrgTreeView = memo(function OrgTreeView({
   const chain = useMemo(() => new Set(path || []), [path]);
   const matchSet = useMemo(() => matches || new Set(), [matches]);
 
-  // First time the data is ready: expand only the path that leads to the logged-in person
-  // (the Super Admin starts with just their own node). After that the user is in control.
+  // First time the data is ready: expand the logged-in person's path. The Super Admin
+  // can also expose the first-level Admin branches immediately.
   useLayoutEffect(() => {
     if (loading || !root || seeded.current) return;
     seeded.current = true;
-    setOpen(new Set(path ? path.slice(0, -1) : [root.key]));
-  }, [loading, root, path]);
+    const expanded = path ? path.slice(0, -1) : [root.key];
+    if (expandRootChildrenOnLoad && path?.length === 1) {
+      expanded.push(root.key, ...(root.children || []).map((child) => child.key));
+    }
+    setOpen(new Set(expanded));
+  }, [loading, root, path, expandRootChildrenOnLoad]);
 
   const toggle = useCallback(
     (k) =>

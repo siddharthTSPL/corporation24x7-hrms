@@ -203,6 +203,8 @@ const EMPTY_EMP = {
   isFieldEmployee: false,
   fieldTeamId: "",
   fieldTerritory: "",
+  role: "employee",
+  employeeType: "Regular Employee",
 };
 
 const EMPTY_MGR = {
@@ -291,7 +293,17 @@ const EMP_DEFAULT_PERMISSIONS = {
     can_manage_asset_management: false,
   },
   payroll: { can_view_own_payslips: true, can_manage_payroll: false },
-  reports: { can_view_reports: false, can_export_reports: false, can_view_all_employees: false, can_view_hr_reports: false, can_view_attendance_reports: false, can_view_leave_reports: false, can_view_timesheet_reports: false, can_view_expense_reports: false, can_view_performance_reports: false },
+  reports: {
+    can_view_reports: false,
+    can_export_reports: false,
+    can_view_all_employees: false,
+    can_view_hr_reports: false,
+    can_view_attendance_reports: false,
+    can_view_leave_reports: false,
+    can_view_timesheet_reports: false,
+    can_view_expense_reports: false,
+    can_view_performance_reports: false,
+  },
 };
 
 const MGR_DEFAULT_PERMISSIONS = {
@@ -335,7 +347,17 @@ const MGR_DEFAULT_PERMISSIONS = {
     can_manage_asset_management: false,
   },
   payroll: { can_view_own_payslips: true, can_manage_payroll: false },
-  reports: { can_view_reports: false, can_export_reports: false, can_view_all_employees: false, can_view_hr_reports: false, can_view_attendance_reports: false, can_view_leave_reports: false, can_view_timesheet_reports: false, can_view_expense_reports: false, can_view_performance_reports: false },
+  reports: {
+    can_view_reports: false,
+    can_export_reports: false,
+    can_view_all_employees: false,
+    can_view_hr_reports: false,
+    can_view_attendance_reports: false,
+    can_view_leave_reports: false,
+    can_view_timesheet_reports: false,
+    can_view_expense_reports: false,
+    can_view_performance_reports: false,
+  },
 };
 
 const ADMIN_PERMISSIONS = {
@@ -379,7 +401,17 @@ const ADMIN_PERMISSIONS = {
     can_manage_asset_management: false,
   },
   payroll: { can_view_own_payslips: true, can_manage_payroll: false },
-  reports: { can_view_reports: false, can_export_reports: false, can_view_all_employees: false, can_view_hr_reports: false, can_view_attendance_reports: false, can_view_leave_reports: false, can_view_timesheet_reports: false, can_view_expense_reports: false, can_view_performance_reports: false },
+  reports: {
+    can_view_reports: false,
+    can_export_reports: false,
+    can_view_all_employees: false,
+    can_view_hr_reports: false,
+    can_view_attendance_reports: false,
+    can_view_leave_reports: false,
+    can_view_timesheet_reports: false,
+    can_view_expense_reports: false,
+    can_view_performance_reports: false,
+  },
 };
 
 const EMP_STEPS = [
@@ -1047,7 +1079,14 @@ function Avatar({ name, size = "md", image }) {
       style={{ background: color }}
     >
       {initials}
-      {image && <img src={image} alt="" className="absolute inset-0 h-full w-full rounded-full object-cover" onError={(event) => event.currentTarget.remove()} />}
+      {image && (
+        <img
+          src={image}
+          alt=""
+          className="absolute inset-0 h-full w-full rounded-full object-cover"
+          onError={(event) => event.currentTarget.remove()}
+        />
+      )}
     </div>
   );
 }
@@ -1059,6 +1098,7 @@ function Badge({ label, type = "dept" }) {
     manager: "bg-[#EEEDFE] text-[#3C3489]",
     smgr: "bg-[#E1F5EE] text-[#085041]",
     admin: "bg-[#FEF3C7] text-[#92400E]",
+    teamlead: "bg-[#730042] text-white",
     active: "bg-[#D1FAE5] text-[#065F46]",
     inactive: "bg-[#F3F4F6] text-[#6B7280]",
     suspended: "bg-[#FEE2E2] text-[#991B1B]",
@@ -1160,7 +1200,12 @@ function getDisabledKeys(roleType) {
   return {};
 }
 
-function PermissionsPanel({ perms, onChange, roleType = "employee", showAdminAccess = true }) {
+function PermissionsPanel({
+  perms,
+  onChange,
+  roleType = "employee",
+  showAdminAccess = true,
+}) {
   const disabledKeys = getDisabledKeys(roleType);
   const sections = [
     {
@@ -1220,13 +1265,19 @@ function PermissionsPanel({ perms, onChange, roleType = "employee", showAdminAcc
       fields: [
         { k: "can_view_reports", label: "Open Reports & Analytics" },
         { k: "can_export_reports", label: "Export reports to Excel" },
-        { k: "can_view_all_employees", label: "See whole organisation (otherwise own team only)" },
+        {
+          k: "can_view_all_employees",
+          label: "See whole organisation (otherwise own team only)",
+        },
         { k: "can_view_hr_reports", label: "Employee & HR reports" },
         { k: "can_view_attendance_reports", label: "Attendance reports" },
         { k: "can_view_leave_reports", label: "Leave reports" },
         { k: "can_view_timesheet_reports", label: "Timesheet reports" },
         { k: "can_view_expense_reports", label: "Expense reports" },
-        { k: "can_view_performance_reports", label: "Performance review reports" },
+        {
+          k: "can_view_performance_reports",
+          label: "Performance review reports",
+        },
       ],
     },
     {
@@ -1263,7 +1314,10 @@ function PermissionsPanel({ perms, onChange, roleType = "employee", showAdminAcc
       fields: [
         { k: "can_manage_policy_management", label: "Policy Management" },
         { k: "can_manage_torchx_management", label: "TorchX Management" },
-        { k: "can_manage_onboarding", label: "Onboarding and Employee Management" },
+        {
+          k: "can_manage_onboarding",
+          label: "Onboarding and Employee Management",
+        },
         { k: "can_manage_timesheet_admin", label: "Admin Timesheet" },
         { k: "can_manage_asset_management", label: "Asset Management" },
       ],
@@ -1271,33 +1325,35 @@ function PermissionsPanel({ perms, onChange, roleType = "employee", showAdminAcc
   ];
   return (
     <div className="col-span-1 sm:col-span-2 space-y-3">
-      {sections.filter((sec) => showAdminAccess || sec.key !== "adminAccess").map((sec) => (
-        <div
-          key={sec.key}
-          className="rounded-xl border border-[#F4C0D1] overflow-hidden"
-        >
+      {sections
+        .filter((sec) => showAdminAccess || sec.key !== "adminAccess")
+        .map((sec) => (
           <div
-            className="px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-[#993556]"
-            style={{ background: "#FBEAF0" }}
+            key={sec.key}
+            className="rounded-xl border border-[#F4C0D1] overflow-hidden"
           >
-            {sec.label}
+            <div
+              className="px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-[#993556]"
+              style={{ background: "#FBEAF0" }}
+            >
+              {sec.label}
+            </div>
+            <div className="px-3 divide-y divide-[#F4C0D1]/50">
+              {sec.fields.map((f) => {
+                const isDisabled = (disabledKeys[sec.key] || []).includes(f.k);
+                return (
+                  <PermissionToggle
+                    key={f.k}
+                    label={f.label}
+                    value={perms?.[sec.key]?.[f.k] ?? false}
+                    onChange={(v) => onChange(sec.key, f.k, v)}
+                    disabled={isDisabled}
+                  />
+                );
+              })}
+            </div>
           </div>
-          <div className="px-3 divide-y divide-[#F4C0D1]/50">
-            {sec.fields.map((f) => {
-              const isDisabled = (disabledKeys[sec.key] || []).includes(f.k);
-              return (
-                <PermissionToggle
-                  key={f.k}
-                  label={f.label}
-                  value={perms?.[sec.key]?.[f.k] ?? false}
-                  onChange={(v) => onChange(sec.key, f.k, v)}
-                  disabled={isDisabled}
-                />
-              );
-            })}
-          </div>
-        </div>
-      ))}
+        ))}
     </div>
   );
 }
@@ -1503,7 +1559,10 @@ function PermissionsDrawer({ userId, userModel, userRole, onClose }) {
           ...saved,
           leave: { ...defaultPerms.leave, ...saved.leave },
           payroll: { ...defaultPerms.payroll, ...saved.payroll },
-          reimbursement: { ...defaultPerms.reimbursement, ...saved.reimbursement },
+          reimbursement: {
+            ...defaultPerms.reimbursement,
+            ...saved.reimbursement,
+          },
           timesheet: { ...defaultPerms.timesheet, ...saved.timesheet },
           review: { ...defaultPerms.review, ...saved.review },
           navigation: { ...defaultPerms.navigation, ...saved.navigation },
@@ -2213,6 +2272,9 @@ function AccountSummaryDrawer({
                     </p>
                     <div className="flex flex-wrap gap-1.5 mt-2">
                       {roleBadgeEl(person.role)}
+                      {person.employeeType === "Team Lead" && (
+                        <Badge label="Team Lead" type="teamlead" />
+                      )}
                       {person.department && (
                         <Badge
                           label={
@@ -2466,7 +2528,10 @@ function AccountSummaryDrawer({
                           <Avatar
                             name={`${(person.Under_manager || person.reporting_manager)?.f_name ?? ""} ${(person.Under_manager || person.reporting_manager)?.l_name ?? ""}`}
                             size="sm"
-                            image={(person.Under_manager || person.reporting_manager)?.profile_image}
+                            image={
+                              (person.Under_manager || person.reporting_manager)
+                                ?.profile_image
+                            }
                           />
                           <div className="min-w-0">
                             <p className="text-xs font-semibold text-[#730042] truncate">
@@ -3202,6 +3267,8 @@ function roleBadge(u) {
       : "employee");
   if (effectiveType === "employee") {
     if (u.role === "official") return <Badge label="Official" type="role" />;
+    if (u.employeeType === "Team Lead")
+      return <Badge label="Team Lead" type="teamlead" />;
     return <Badge label="Employee" type="role" />;
   }
   if (u.role === "manager") return <Badge label="Manager" type="manager" />;
@@ -3356,7 +3423,10 @@ function MobileCard({
       onClick={() => onView(u._id, u.role)}
     >
       <div className="relative flex-shrink-0">
-        <Avatar name={`${u.f_name ?? ""} ${u.l_name ?? ""}`} image={u.profile_image} />
+        <Avatar
+          name={`${u.f_name ?? ""} ${u.l_name ?? ""}`}
+          image={u.profile_image}
+        />
         {isInactive && (
           <div className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-[#6B7280] border border-white flex items-center justify-center">
             <FaBan size={6} className="text-white" />
@@ -3485,7 +3555,7 @@ function EmpStepFields({
   onChange,
   errors,
   managersOnly,
-  managersWithAdmin,   // ← add this
+  managersWithAdmin, // ← add this
   perms,
   onPermChange,
   showAdminAccess,
@@ -3645,6 +3715,19 @@ function EmpStepFields({
             className={inputCls}
           >
             <option value="employee">Employee</option>
+          </select>
+        </Field>
+
+        <Field label="Employee Type" required>
+          <select
+            name="employeeType"
+            value={form.employeeType || "Regular Employee"}
+            onChange={onChange}
+            className={inputCls}
+          >
+            <option value="Regular Employee">Regular Employee</option>
+
+            <option value="Team Lead">Team Lead</option>
           </select>
         </Field>
         <OfficeLocationFields form={form} onChange={onChange} errors={errors} />
@@ -4435,7 +4518,9 @@ function getErrorSummary(err) {
 
 export default function EmployeeTable() {
   const { data: actorAuth } = useAuth();
-  const canGrantAdminModules = ["admin", "senior_admin", "official"].includes(actorAuth?.role);
+  const canGrantAdminModules = ["admin", "senior_admin", "official"].includes(
+    actorAuth?.role,
+  );
   const { options: deptOptions } = useDepartmentOptions();
   const [open, setOpen] = useState(false);
   const [openBulkOnboard, setOpenBulkOnboard] = useState(false);
@@ -4859,7 +4944,8 @@ export default function EmployeeTable() {
         marital_status: empForm.marital_status,
         personal_contact: empForm.personal_contact,
         e_contact: empForm.e_contact,
-        role: empForm.role,
+        role: "employee",
+        employeeType: empForm.employeeType || "Regular Employee",
         office_location: empForm.office_location,
         designation: empForm.designation,
         department: empForm.department,
@@ -5031,41 +5117,43 @@ export default function EmployeeTable() {
     );
   };
 
-  const filtered = allUsers.filter((u) => {
-    const name = `${u.f_name ?? ""} ${u.l_name ?? ""}`.toLowerCase();
-    const q = filters.search.toLowerCase();
-    const effectiveType =
-      u.type ||
-      (u.role === "manager" || u.role === "senior_manager"
-        ? "manager"
-        : "employee");
-    const matchType = filters.type
-      ? filters.type === "employee"
-        ? effectiveType === "employee"
-        : filters.type === "manager"
-          ? effectiveType === "manager"
-          : u.role === filters.type
-      : true;
-    return (
-      (name.includes(q) ||
-        (u.work_email ?? "").toLowerCase().includes(q) ||
-        (u.empid ?? "").toLowerCase().includes(q) ||
-        (u.designation ?? "").toLowerCase().includes(q)) &&
-      (filters.department ? u.department === filters.department : true) &&
-      (filters.role ? u.role === filters.role : true) &&
-      (filters.location ? u.office_location === filters.location : true) &&
-      (filters.gender ? u.gender === filters.gender : true) &&
-      (filters.status ? u.status === filters.status : true) &&
-      (filters.working_status
-        ? u.working_status === filters.working_status
-        : true) &&
-      matchType
-    );
-  }).sort((a, b) => {
-    const nameA = `${a.f_name ?? ""} ${a.l_name ?? ""}`.trim();
-    const nameB = `${b.f_name ?? ""} ${b.l_name ?? ""}`.trim();
-    return nameA.localeCompare(nameB, undefined, { sensitivity: "base" });
-  });
+  const filtered = allUsers
+    .filter((u) => {
+      const name = `${u.f_name ?? ""} ${u.l_name ?? ""}`.toLowerCase();
+      const q = filters.search.toLowerCase();
+      const effectiveType =
+        u.type ||
+        (u.role === "manager" || u.role === "senior_manager"
+          ? "manager"
+          : "employee");
+      const matchType = filters.type
+        ? filters.type === "employee"
+          ? effectiveType === "employee"
+          : filters.type === "manager"
+            ? effectiveType === "manager"
+            : u.role === filters.type
+        : true;
+      return (
+        (name.includes(q) ||
+          (u.work_email ?? "").toLowerCase().includes(q) ||
+          (u.empid ?? "").toLowerCase().includes(q) ||
+          (u.designation ?? "").toLowerCase().includes(q)) &&
+        (filters.department ? u.department === filters.department : true) &&
+        (filters.role ? u.role === filters.role : true) &&
+        (filters.location ? u.office_location === filters.location : true) &&
+        (filters.gender ? u.gender === filters.gender : true) &&
+        (filters.status ? u.status === filters.status : true) &&
+        (filters.working_status
+          ? u.working_status === filters.working_status
+          : true) &&
+        matchType
+      );
+    })
+    .sort((a, b) => {
+      const nameA = `${a.f_name ?? ""} ${a.l_name ?? ""}`.trim();
+      const nameB = `${b.f_name ?? ""} ${b.l_name ?? ""}`.trim();
+      return nameA.localeCompare(nameB, undefined, { sensitivity: "base" });
+    });
 
   const clearFilters = () =>
     setFilters({
@@ -5224,7 +5312,9 @@ export default function EmployeeTable() {
                   }
                 >
                   <FaBan size={13} />
-                  <span>{showInactive ? "Hide Inactive" : "Show Inactive"}</span>
+                  <span>
+                    {showInactive ? "Hide Inactive" : "Show Inactive"}
+                  </span>
                   <span
                     className="px-1.5 py-0.5 rounded-full text-[11px] font-bold"
                     style={

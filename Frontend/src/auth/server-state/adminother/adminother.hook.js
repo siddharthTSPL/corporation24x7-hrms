@@ -122,6 +122,9 @@ export const useEditManager = (id) => {
       queryClient.invalidateQueries({ queryKey: ["employees"] });
       queryClient.invalidateQueries({ queryKey: ["managers"] });
       queryClient.invalidateQueries({ queryKey: ["manager", id] });
+      queryClient.invalidateQueries({ queryKey: ["orgInfo"] });
+      queryClient.invalidateQueries({ queryKey: ["orgInfo-manager"] });
+      queryClient.invalidateQueries({ queryKey: ["org-info"] });
     },
   });
 };
@@ -134,6 +137,9 @@ export const usePromoteEmployeeToManager = () => {
       queryClient.invalidateQueries({ queryKey: ["employees"] });
       queryClient.invalidateQueries({ queryKey: ["managers"] });
       queryClient.invalidateQueries({ queryKey: ["employeeStats"] });
+      queryClient.invalidateQueries({ queryKey: ["orgInfo"] });
+      queryClient.invalidateQueries({ queryKey: ["orgInfo-manager"] });
+      queryClient.invalidateQueries({ queryKey: ["org-info"] });
     },
   });
 };
@@ -182,6 +188,9 @@ export const useDemoteAdminToManager = () => {
       queryClient.invalidateQueries({ queryKey: ["employees"] });
       queryClient.invalidateQueries({ queryKey: ["managers"] });
       queryClient.invalidateQueries({ queryKey: ["employeeStats"] });
+      queryClient.invalidateQueries({ queryKey: ["orgInfo"] });
+      queryClient.invalidateQueries({ queryKey: ["orgInfo-manager"] });
+      queryClient.invalidateQueries({ queryKey: ["org-info"] });
     },
   });
 };

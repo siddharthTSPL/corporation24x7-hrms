@@ -2429,6 +2429,17 @@ export default function AdminTimesheet() {
 
   const { data: tsData, refetch: refetchTS } = useMyTimesheets();
   const timesheets = tsData?.timesheets || [];
+  const currentWeekSheet = timesheets.find((ts) => {
+    const ws = new Date(ts.week_start);
+    const wss = new Date(weekStart);
+    return (
+      ws.getFullYear() === wss.getFullYear() &&
+      ws.getMonth() === wss.getMonth() &&
+      ws.getDate() === wss.getDate()
+    );
+  });
+  const isWeekSubmitted =
+    currentWeekSheet && !["draft", "rejected"].includes(currentWeekSheet.status);
 
 
   const { data: approvalsData, refetch: refetchApprovals } =

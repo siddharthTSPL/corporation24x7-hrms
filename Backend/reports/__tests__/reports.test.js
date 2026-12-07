@@ -18,6 +18,7 @@ const leaveBal = require("../definitions/leaveBalance");
 const ts = require("../definitions/timesheetSummary");
 const reg = require("../definitions/payrollRegister");
 const comp = require("../definitions/payrollComponents");
+const { sortPeopleByName } = require("../definitions/_shared");
 
 const DEF = (category) => ({ category });
 const perms = (r = {}, payroll = false) => ({ reports: r, payroll: { can_manage_payroll: payroll } });
@@ -95,6 +96,15 @@ test("headcount statusAsOf: joining, exit day boundary, unknown exit", () => {
 });
 
 // ---------------- monthly attendance ----------------
+test("attendance people sort A-Z without depending on input order or name casing", () => {
+  const people = sortPeopleByName([
+    { name: "zulu", uid: "3" },
+    { name: "Alpha", uid: "2" },
+    { name: "alpha", uid: "1" },
+    { name: "Bravo", uid: "4" },
+  ]);
+  assert.deepEqual(people.map((person) => person.name), ["alpha", "Alpha", "Bravo", "zulu"]);
+});
 test("monthly summary: working days, paid leave vs LWP, attendance %", () => {
   const days = [
     ...Array(10).fill({ status: "present" }),

@@ -117,36 +117,70 @@ const empNode = (e) => ({
   key: `e-${e.id}`,
   kind: "emp",
   name: e.name,
-  lines: [e.department ? getDepartmentName(e.department) : "—", e.designation || "—"],
+  lines: [
+    e.department ? getDepartmentName(e.department) : "—",
+    e.designation || "—",
+  ],
   empid: e.empid || "—",
   image: e.profile_image,
-  hay: [e.department, e.designation],
+  isTeamLead: e.isTeamLead === true || e.employeeType === "Team Lead",
+  hay: [e.department, e.designation, e.employeeType],
   children: [],
 });
 
-const mgrNode = (m) => ({
-  key: `m-${m.id}`,
-  kind: "mgr",
-  name: m.name,
-  lines: [m.department ? getDepartmentName(m.department) : "—", m.designation || "—"],
-  empid: m.empid || "—",
-  image: m.profile_image,
-  hay: [m.department, m.designation],
-  children: [
-    ...(m.subManagers || []).map(mgrNode),
-    ...(m.employees || []).map(empNode),
-  ],
-});
+const mgrNode = (m) => {
+  const allEmployees = m.employees || [];
+  const isTeamLead = (employee) =>
+    employee.isTeamLead === true || employee.employeeType === "Team Lead";
+  const teamLeadIds = new Set(
+    allEmployees.filter(isTeamLead).map((employee) => String(employee.id)),
+  );
+  const directEmployees = allEmployees.filter(
+    (employee) =>
+      isTeamLead(employee) || !teamLeadIds.has(String(employee.teamLeadId)),
+  );
+
+  return {
+    key: `m-${m.id}`,
+    kind: "mgr",
+    role: m.role || "manager",
+    name: m.name,
+    lines: [m.department ? getDepartmentName(m.department) : "—", m.designation || "—"],
+    empid: m.empid || "—",
+    image: m.profile_image,
+    hay: [m.department, m.designation],
+    children: [
+      ...(m.subManagers || []).map(mgrNode),
+      ...directEmployees.map((employee) => {
+        const node = empNode(employee);
+        if (isTeamLead(employee)) {
+          node.children = allEmployees
+            .filter(
+              (member) =>
+                !isTeamLead(member) &&
+                String(member.teamLeadId) === String(employee.id),
+            )
+            .map(empNode);
+        }
+        return node;
+      }),
+    ],
+  };
+};
 
 function buildAdminTree(data) {
   if (!data) return null;
   const managers = (data.managers || []).map(mgrNode);
+  const superAdminManagers = (data.superAdminManagers || []).map(mgrNode);
   const coAdmins = (data.coAdmins || []).map((co) => ({
     key: `ca-${co.id}`,
     kind: "admin",
     isYou: !!co.isCurrentUser,
     name: co.name,
-    lines: [co.department ? getDepartmentName(co.department) : "—", co.designation || "—"],
+    lines: [
+      co.department ? getDepartmentName(co.department) : "—",
+      co.designation || "—",
+    ],
     empid: co.empid || "—",
     image: co.profile_image,
     hay: [co.department, co.designation],
@@ -160,7 +194,9 @@ function buildAdminTree(data) {
         isYou: !!data.admin.isCurrentUser,
         name: data.admin.name,
         lines: [
-          data.admin.department ? getDepartmentName(data.admin.department) : "—",
+          data.admin.department
+            ? getDepartmentName(data.admin.department)
+            : "—",
           data.admin.designation || "—",
         ],
         empid: data.admin.empid || "—",
@@ -177,7 +213,7 @@ function buildAdminTree(data) {
     lines: [data.organisation_name || "Organisation"],
     image: data.super_admin?.profile_image || data.organisation_logo,
     hay: [data.super_admin?.name, data.organisation_name],
-    children: [...(admin ? [admin] : []), ...coAdmins],
+    children: [...(admin ? [admin] : []), ...coAdmins, ...superAdminManagers],
   };
 }
 
@@ -345,6 +381,7 @@ export default function OrganizationPageAdmin() {
     if (data.admin) n++;
     n += (data.coAdmins || []).length;
     n += countNodes(data.managers || []);
+    n += countNodes(data.superAdminManagers || []);
     (data.coAdmins || []).forEach((coAdmin) => {
       n += countNodes(coAdmin.managers || []);
     });

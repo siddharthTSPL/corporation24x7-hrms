@@ -39,6 +39,37 @@ test("run: pagination, search, sort; summary covers ALL rows, not the page", asy
   assert.equal(r.meta.organisationName, "Acme");
   assert.equal(r.empty, false);
 });
+test("run: a report default sort is applied before pagination and can be overridden", async () => {
+  const alphabetical = {
+    ...def,
+    key: "alphabetical",
+    defaultSort: { key: "name", dir: "asc" },
+    async *rows() {
+      yield [
+        { name: "Zulu", amount: 1, when: new Date("2026-10-01") },
+        { name: "bravo", amount: 2, when: new Date("2026-10-02") },
+        { name: "Alpha", amount: 3, when: new Date("2026-10-03") },
+      ];
+    },
+  };
+
+  const firstPage = await runner.run({
+    def: alphabetical,
+    ctx,
+    rawFilters: {},
+    pageSize: 2,
+    refresh: true,
+  });
+  assert.deepEqual(firstPage.rows.map((row) => row.name), ["Alpha", "bravo"]);
+
+  const descending = await runner.run({
+    def: alphabetical,
+    ctx,
+    rawFilters: {},
+    sort: { key: "name", dir: "desc" },
+  });
+  assert.equal(descending.rows[0].name, "Zulu");
+});
 test("run: sensitive report audited once per generation, not per page flip", async () => {
   audits.length = 0;
   runner.cache.clear();
