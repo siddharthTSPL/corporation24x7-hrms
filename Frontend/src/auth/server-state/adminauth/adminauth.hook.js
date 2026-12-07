@@ -87,6 +87,9 @@ export const useAddManager = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["managers"] });
       queryClient.invalidateQueries({ queryKey: ["employees"] });
+      queryClient.invalidateQueries({ queryKey: ["orgInfo"] });
+      queryClient.invalidateQueries({ queryKey: ["orgInfo-manager"] });
+      queryClient.invalidateQueries({ queryKey: ["org-info"] });
     },
   });
 };

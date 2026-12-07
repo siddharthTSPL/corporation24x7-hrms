@@ -267,9 +267,7 @@ const assignDefaultPermissions = async (
   );
 };
 
-// A manager's `reporting_manager` can point at either another Manager or
-// an Admin (see manager.model.js's reporting_manager/reporting_manager_model
-// pair) - this resolves an id to whichever collection it actually belongs to.
+// Resolve a manager's reporting_manager id across the supported role collections.
 const resolveReportingManager = async (
   reporting_manager_id,
   organisation_id

@@ -142,6 +142,7 @@ const mgrNode = (m) => ({
 function buildAdminTree(data) {
   if (!data) return null;
   const managers = (data.managers || []).map(mgrNode);
+  const superAdminManagers = (data.superAdminManagers || []).map(mgrNode);
   const coAdmins = (data.coAdmins || []).map((co) => ({
     key: `ca-${co.id}`,
     kind: "admin",
@@ -178,7 +179,7 @@ function buildAdminTree(data) {
     lines: [data.organisation_name || "Organisation"],
     image: data.super_admin?.profile_image || data.organisation_logo,
     hay: [data.super_admin?.name, data.organisation_name],
-    children: [...(admin ? [admin] : []), ...coAdmins],
+    children: [...(admin ? [admin] : []), ...coAdmins, ...superAdminManagers],
   };
 }
 
@@ -346,6 +347,7 @@ export default function OrganizationPageAdmin() {
     if (data.admin) n++;
     n += (data.coAdmins || []).length;
     n += countNodes(data.managers || []);
+    n += countNodes(data.superAdminManagers || []);
     (data.coAdmins || []).forEach((coAdmin) => {
       n += countNodes(coAdmin.managers || []);
     });

@@ -4942,37 +4942,44 @@ const getOrgInfo = async (req, res, next) => {
       .map((e) => ({ ...e, Under_manager: resolveEmpManager(e.Under_manager) }))
       .filter((e) => e.Under_manager);
 
-    const makeAdminManagers = (adminId) => managers
-      .filter((mgr) =>
-        mgr.reporting_manager &&
-        mgr.reporting_manager.toString() === adminId.toString() &&
-        mgr.reporting_manager_model === "Admin"
-      )
-      .map((mgr) => ({
-        id: mgr._id,
-        empid: mgr.empid,
-        name: `${mgr.f_name} ${mgr.l_name}`,
-        email: mgr.work_email,
-        role: mgr.role || "manager",
-        designation: mgr.designation,
-        department: mgr.department,
-        office_location: mgr.office_location,
-        profile_image: mgr.profile_image || null,
-        employees: employees
-          .filter((emp) => emp.Under_manager?.toString() === mgr._id.toString())
-          .map((emp) => ({
-            id: emp._id,
-            empid: emp.empid,
-            name: `${emp.f_name} ${emp.l_name}`,
-            email: emp.work_email,
-            designation: emp.designation,
-            department: emp.department,
-            profile_image: emp.profile_image || null,
-          })),
-        subManagers: buildManagerTree(managers, mgr._id, "Manager", employees),
-      }));
+    const makeReportingManagers = (reportingManagerId, reportingManagerModel) =>
+      managers
+        .filter((mgr) =>
+          mgr.reporting_manager &&
+          mgr.reporting_manager.toString() === reportingManagerId.toString() &&
+          mgr.reporting_manager_model === reportingManagerModel
+        )
+        .map((mgr) => ({
+          id: mgr._id,
+          empid: mgr.empid,
+          name: `${mgr.f_name} ${mgr.l_name}`,
+          email: mgr.work_email,
+          role: mgr.role || "manager",
+          designation: mgr.designation,
+          department: mgr.department,
+          office_location: mgr.office_location,
+          profile_image: mgr.profile_image || null,
+          employees: employees
+            .filter((emp) => emp.Under_manager?.toString() === mgr._id.toString())
+            .map((emp) => ({
+              id: emp._id,
+              empid: emp.empid,
+              name: `${emp.f_name} ${emp.l_name}`,
+              email: emp.work_email,
+              designation: emp.designation,
+              department: emp.department,
+              profile_image: emp.profile_image || null,
+            })),
+          subManagers: buildManagerTree(managers, mgr._id, "Manager", employees),
+        }));
+    const makeAdminManagers = (adminId) =>
+      makeReportingManagers(adminId, "Admin");
 
     const rootManagers = makeAdminManagers(chartAdmin._id);
+    const superAdminManagers = makeReportingManagers(
+      superAdmin?._id || organisation_id,
+      "SuperAdmin"
+    );
     const chartCoAdmins = coAdmins.map((coAdmin) => ({
       id: coAdmin._id,
       empid: coAdmin.empid,
@@ -5041,6 +5048,7 @@ const getOrgInfo = async (req, res, next) => {
       },
       coAdmins: chartCoAdmins,
       managers: topLevelManagers,
+      superAdminManagers,
     });
   } catch (error) {
     next(error);

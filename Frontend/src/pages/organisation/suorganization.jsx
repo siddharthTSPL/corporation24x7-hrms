@@ -725,7 +725,7 @@ function ReviewsTab({ uid, role }) {
 
 // ---------------------------------------------------------------------------
 // Build the tree (same relations as before, nothing in the data is changed):
-// Super Admin -> Admins -> Managers -> (sub-managers / employees)
+// Super Admin -> Admins / directly reporting Managers -> (sub-managers / employees)
 // ---------------------------------------------------------------------------
 function buildOrgTree({ superAdmin, admins, managers, employees, open }) {
   const seen = new Set(); // guards against a bad reporting loop in the data
@@ -800,6 +800,15 @@ function buildOrgTree({ superAdmin, admins, managers, employees, open }) {
     };
   };
 
+  const superAdminId = idStr(superAdmin?._id || superAdmin?.id);
+  const superAdminManagers = superAdminId
+    ? managers.filter(
+        (manager) =>
+          idStr(manager.reporting_manager) === superAdminId &&
+          manager.reporting_manager_model === "SuperAdmin",
+      )
+    : [];
+
   return {
     key: "sa",
     kind: "sa",
@@ -810,7 +819,10 @@ function buildOrgTree({ superAdmin, admins, managers, employees, open }) {
     image: superAdmin?.profile_image,
     hay: [],
     onClick: () => open(superAdmin, "superadmin"),
-    children: admins.map(adminNode).filter(Boolean),
+    children: [
+      ...admins.map(adminNode).filter(Boolean),
+      ...superAdminManagers.map(mgrNode).filter(Boolean),
+    ],
   };
 }
 
@@ -819,6 +831,7 @@ function OrgTree({
   loading,
   q,
   matches,
+  superAdmin,
   admins,
   managers,
   employees,
@@ -842,6 +855,7 @@ function OrgTree({
       )}
 
       <OrphanNotice
+        superAdmin={superAdmin}
         admins={admins}
         managers={managers}
         employees={employees}
@@ -851,7 +865,7 @@ function OrgTree({
   );
 }
 
-function OrphanNotice({ admins, managers, employees, onNodeClick }) {
+function OrphanNotice({ superAdmin, admins, managers, employees, onNodeClick }) {
   const managersByParent = new Map();
   managers.forEach((manager) => {
     const parentKey = `${manager.reporting_manager_model}:${idStr(manager.reporting_manager)}`;
@@ -869,6 +883,12 @@ function OrphanNotice({ admins, managers, employees, onNodeClick }) {
   admins.forEach((admin) => {
     (managersByParent.get(`Admin:${idStr(admin._id)}`) || []).forEach(visitManager);
   });
+  const superAdminId = idStr(superAdmin?._id || superAdmin?.id);
+  if (superAdminId) {
+    (managersByParent.get(`SuperAdmin:${superAdminId}`) || []).forEach(
+      visitManager,
+    );
+  }
 
   const orphanManagers = managers.filter(
     (manager) => !visibleManagerIds.has(idStr(manager._id)),
@@ -1114,7 +1134,11 @@ export default function SuperAdminOrgChart() {
               )
               ? `Manager: ${fullName(managers.find((mm) => idStr(mm._id) === idStr(m.reporting_manager)))}`
               : "Unassigned"
-            : "Unassigned";
+            : m.reporting_manager_model === "SuperAdmin" &&
+                idStr(m.reporting_manager) ===
+                  idStr(superAdmin?._id || superAdmin?.id)
+              ? `Super Admin: ${fullName(superAdmin)}`
+              : "Unassigned";
       rows.push([
         "Manager",
         m.empid || "",
@@ -1460,6 +1484,7 @@ export default function SuperAdminOrgChart() {
                 loading={loading}
                 q={q}
                 matches={matches}
+                superAdmin={superAdmin}
                 admins={admins}
                 managers={managers}
                 employees={employees}

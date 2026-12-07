@@ -1494,10 +1494,16 @@ const getme = async (req, res, next) => {
   // to rendering the logged-in manager's own details).
   let reportingManager = null;
   if (manager.reporting_manager && manager.reporting_manager_model) {
-    const ReportingModel = manager.reporting_manager_model === "Admin" ? AdminModel : managermodel;
-    const rm = await ReportingModel.findById(manager.reporting_manager)
-      .select("f_name l_name empid work_email designation department role profile_image")
-      .lean();
+    const ReportingModel = {
+      Manager: managermodel,
+      Admin: AdminModel,
+      SuperAdmin: SuperAdminModel,
+    }[manager.reporting_manager_model];
+    const rm = ReportingModel
+      ? await ReportingModel.findById(manager.reporting_manager)
+          .select("f_name l_name empid work_email email designation department role profile_image")
+          .lean()
+      : null;
 
     if (rm) {
       reportingManager = {
@@ -1505,10 +1511,15 @@ const getme = async (req, res, next) => {
         f_name: rm.f_name,
         l_name: rm.l_name,
         empid: rm.empid,
-        work_email: rm.work_email,
+        work_email: rm.work_email || rm.email,
         designation: rm.designation,
         department: rm.department,
-        role: manager.reporting_manager_model === "Admin" ? "admin" : (rm.role || "manager"),
+        role:
+          manager.reporting_manager_model === "Admin"
+            ? "admin"
+            : manager.reporting_manager_model === "SuperAdmin"
+              ? "superadmin"
+              : rm.role || "manager",
         profile_image: rm.profile_image,
         model: manager.reporting_manager_model,
       };

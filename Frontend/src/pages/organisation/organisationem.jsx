@@ -121,7 +121,7 @@ const STYLES = `
 
 // ---------------------------------------------------------------------------
 // Build the tree from the same API data (nothing in the data is changed):
-// Super Admin -> Admins -> Managers -> (sub-managers / employees)
+// Super Admin -> Admins / directly reporting Managers -> (sub-managers / employees)
 // ---------------------------------------------------------------------------
 const subOf = (p) =>
   p.designation || (p.department ? getDepartmentName(p.department) : undefined);
@@ -194,6 +194,15 @@ function buildOrgTree({ data, lines, mark }) {
     };
   };
 
+  const superAdminId = idStr(data.super_admin?.id || data.super_admin?._id);
+  const superAdminManagers = superAdminId
+    ? managers.filter(
+        (manager) =>
+          idStr(manager.reporting_manager) === superAdminId &&
+          manager.reporting_manager_model === "SuperAdmin",
+      )
+    : [];
+
   return {
     key: "org",
     kind: "sa",
@@ -201,7 +210,10 @@ function buildOrgTree({ data, lines, mark }) {
     lines: [data.organisation_name || "Organisation"],
     image: data.super_admin?.profile_image || data.organisation_logo,
     hay: [data.super_admin?.name, data.organisation_name],
-    children: admins.map(adminNode).filter(Boolean),
+    children: [
+      ...admins.map(adminNode).filter(Boolean),
+      ...superAdminManagers.map(mgrNode).filter(Boolean),
+    ],
   };
 }
 
