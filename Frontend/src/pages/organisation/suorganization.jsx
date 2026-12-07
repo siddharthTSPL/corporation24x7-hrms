@@ -832,6 +832,7 @@ function OrgTree({
         q={q}
         matches={matches}
         theme={TREE_THEME}
+        expandRootChildrenOnLoad
       />
 
       {!loading && root && root.children.length === 0 && (
@@ -851,19 +852,29 @@ function OrgTree({
 }
 
 function OrphanNotice({ admins, managers, employees, onNodeClick }) {
-  const adminIdSet = new Set(admins.map((a) => idStr(a._id)));
-  const managerIdSet = new Set(managers.map((m) => idStr(m._id)));
-
-  const orphanManagers = managers.filter((m) => {
-    if (m.reporting_manager_model === "Admin")
-      return !adminIdSet.has(idStr(m.reporting_manager));
-    if (m.reporting_manager_model === "Manager")
-      return !managerIdSet.has(idStr(m.reporting_manager));
-    return true;
+  const managersByParent = new Map();
+  managers.forEach((manager) => {
+    const parentKey = `${manager.reporting_manager_model}:${idStr(manager.reporting_manager)}`;
+    if (!managersByParent.has(parentKey)) managersByParent.set(parentKey, []);
+    managersByParent.get(parentKey).push(manager);
   });
 
+  const visibleManagerIds = new Set();
+  const visitManager = (manager) => {
+    const id = idStr(manager._id);
+    if (!id || visibleManagerIds.has(id)) return;
+    visibleManagerIds.add(id);
+    (managersByParent.get(`Manager:${id}`) || []).forEach(visitManager);
+  };
+  admins.forEach((admin) => {
+    (managersByParent.get(`Admin:${idStr(admin._id)}`) || []).forEach(visitManager);
+  });
+
+  const orphanManagers = managers.filter(
+    (manager) => !visibleManagerIds.has(idStr(manager._id)),
+  );
   const orphanEmployees = employees.filter(
-    (e) => !managerIdSet.has(idStr(e.Under_manager)),
+    (employee) => !visibleManagerIds.has(idStr(employee.Under_manager)),
   );
 
   const total = orphanManagers.length + orphanEmployees.length;
@@ -881,8 +892,8 @@ function OrphanNotice({ admins, managers, employees, onNodeClick }) {
         {orphanManagers.length > 0 && orphanEmployees.length > 0 && " and "}
         {orphanEmployees.length > 0 &&
           `${orphanEmployees.length} employee${orphanEmployees.length !== 1 ? "s" : ""}`}{" "}
-        reference a manager/admin that no longer exists or was never set. Click
-        a name to open and reassign.
+        do not have a manager in the visible reporting hierarchy. Click a name
+        to open and reassign.
       </p>
       <div className="flex flex-wrap gap-1.5 mt-2.5">
         {orphanManagers.map((m) => (
@@ -891,7 +902,7 @@ function OrphanNotice({ admins, managers, employees, onNodeClick }) {
             onClick={() => onNodeClick(m, "manager")}
             className="text-[11px] px-2.5 py-1 rounded-full bg-white border border-amber-300 text-amber-800 font-medium hover:bg-amber-100 transition-colors"
           >
-            {fullName(m)} · Manager
+            {fullName(m)} · {m.role === "senior_manager" ? "Senior Manager" : "Manager"}
           </button>
         ))}
         {orphanEmployees.map((e) => (
@@ -1437,12 +1448,12 @@ export default function SuperAdminOrgChart() {
             ref={treeRef}
             onScroll={() => syncScroll(treeRef.current, barRef.current)}
             className="su-scroll w-full max-w-full min-w-0 bg-white"
-            style={{ overflowX: "hidden", overflowY: "visible" }}
+            style={{ overflowX: "auto", overflowY: "hidden" }}
           >
             <div
               ref={exportRef}
               className="bg-white p-3 sm:p-6 lg:p-8"
-              style={{ width: "100%", minWidth: 0 }}
+              style={{ width: "max-content", minWidth: "100%" }}
             >
               <OrgTree
                 root={root}

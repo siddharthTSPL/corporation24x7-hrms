@@ -599,12 +599,12 @@ export default function OrganizationPageEmployee() {
             ref={chartRef}
             onScroll={() => syncScroll(chartRef.current, barRef.current)}
             className="sc bg-white w-full max-w-full min-w-0"
-            style={{ overflowX: "hidden", overflowY: "visible" }}
+            style={{ overflowX: "auto", overflowY: "hidden" }}
           >
             <div
               ref={exportRef}
               className="bg-white px-4 sm:px-10 py-7 sm:py-9"
-              style={{ width: "100%", minWidth: 0 }}
+              style={{ width: "max-content", minWidth: "100%" }}
             >
               <OrgTreeView
                 root={tree}

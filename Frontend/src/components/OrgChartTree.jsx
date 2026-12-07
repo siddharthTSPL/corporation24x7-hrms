@@ -338,9 +338,8 @@ export const TREE_STYLES = `
     --w-card: 176px;
     --w-emp: 152px;
     --gap: 24px;
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
+    width: max-content;
+    min-width: 100%;
     margin: 0 auto;
     display: flex;
     flex-direction: column;
@@ -348,13 +347,19 @@ export const TREE_STYLES = `
   }
 
   /* ---------- layout + connectors ---------- */
-  .ot-node { display:flex; flex-direction:column; align-items:center; position:relative; width:100%; min-width:0; }
+  .ot-node { display:flex; flex-direction:column; align-items:center; position:relative; width:max-content; }
 
   /* vertical stem from a card down to its children */
   .ot-stem { width:0; height:var(--gap); border-left:1.5px solid var(--ot-line); flex-shrink:0; }
-
-  .ot-children { display:flex; flex-direction:column; align-items:center; gap:var(--gap); position:relative; width:100%; min-width:0; animation:otIn .22s ease; }
-  .ot-children::before { content:""; position:absolute; z-index:0; top:0; bottom:0; left:50%; border-left:1.5px solid var(--ot-line); }
+  .ot-row { display:flex; justify-content:center; align-items:flex-start; position:relative; animation:otIn .22s ease; }
+  .ot-col { position:relative; display:flex; flex-direction:column; align-items:center; padding:var(--gap) 9px 0; }
+  .ot-col::before, .ot-col::after { content:""; position:absolute; top:0; height:var(--gap); }
+  .ot-col::before { right:50%; width:50%; border-top:1.5px solid var(--ot-line); }
+  .ot-col::after { left:50%; width:50%; border-top:1.5px solid var(--ot-line); border-left:1.5px solid var(--ot-line); }
+  .ot-col--first::before { border-top:0; }
+  .ot-col--last::after { border-top:0; }
+  .ot-col--only { padding-top:0; }
+  .ot-col--only::before, .ot-col--only::after { display:none; }
 
   /* ---------- card ---------- */
   .ot-cardwrap { position:relative; z-index:1; flex-shrink:0; max-width:100%; min-width:0; }
@@ -364,7 +369,7 @@ export const TREE_STYLES = `
     width:var(--w-card); background:#fff; border:1.5px solid #e5e7eb; border-radius:12px;
     max-width:100%;
     padding:16px 10px 14px; display:flex; flex-direction:column; align-items:center;
-    position:relative; overflow:visible; box-shadow:0 1px 4px rgba(15,23,42,.05);
+    position:relative; z-index:1; overflow:visible; box-shadow:0 1px 4px rgba(15,23,42,.05);
     transition:opacity .18s, border-color .15s, box-shadow .15s;
   }
   .ot-card--emp { width:var(--w-emp); padding:14px 8px 10px; }
@@ -552,7 +557,7 @@ function OrgCard({ node, emp = false }) {
         ))}
         {node.empid && <span className="ot-id">{node.empid}</span>}
         <span className="ot-rep">
-          {kids.length} Reportee{kids.length !== 1 ? "s" : ""}
+          {kids.length} Direct Report{kids.length !== 1 ? "s" : ""}
         </span>
       </div>
 
@@ -578,6 +583,9 @@ function OrgCard({ node, emp = false }) {
   );
 }
 
+const posClass = (i, n) =>
+  n === 1 ? "only" : i === 0 ? "first" : i === n - 1 ? "last" : "mid";
+
 function TreeNode({ node }) {
   const c = useContext(Ctx);
   const kids = node.children || [];
@@ -587,15 +595,18 @@ function TreeNode({ node }) {
   return (
     <div className="ot-node">
       <OrgCard node={node} emp={node.kind === "emp"} />
-      {showKids &&
+      {showKids && (
         <>
           <div className="ot-stem" />
-          <div className="ot-children">
-            {kids.map((child) => (
-              <TreeNode node={child} key={child.key} />
+          <div className="ot-row">
+            {kids.map((child, i) => (
+              <div className={`ot-col ot-col--${posClass(i, kids.length)}`} key={child.key}>
+                <TreeNode node={child} />
+              </div>
             ))}
           </div>
-        </>}
+        </>
+      )}
     </div>
   );
 }
@@ -612,7 +623,7 @@ function SkeletonTree() {
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 24 }}>
       <div style={box(176, 104)} />
-      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 20 }}>
+      <div style={{ display: "flex", gap: 20 }}>
         {[1, 2, 3].map((i) => (
           <div key={i} style={box(176, 96)} />
         ))}
@@ -636,6 +647,7 @@ export const OrgTreeView = memo(function OrgTreeView({
   q = "",
   matches,
   theme,
+  expandRootChildrenOnLoad = false,
 }) {
   const t = { ...DEFAULT_THEME, ...(theme || {}) };
   const [open, setOpen] = useState(() => new Set());
@@ -645,13 +657,17 @@ export const OrgTreeView = memo(function OrgTreeView({
   const chain = useMemo(() => new Set(path || []), [path]);
   const matchSet = useMemo(() => matches || new Set(), [matches]);
 
-  // First time the data is ready: expand only the path that leads to the logged-in person
-  // (the Super Admin starts with just their own node). After that the user is in control.
+  // First time the data is ready: expand the logged-in person's path. The Super Admin
+  // can also expose the first-level Admin branches immediately.
   useLayoutEffect(() => {
     if (loading || !root || seeded.current) return;
     seeded.current = true;
-    setOpen(new Set(path ? path.slice(0, -1) : [root.key]));
-  }, [loading, root, path]);
+    const expanded = path ? path.slice(0, -1) : [root.key];
+    if (expandRootChildrenOnLoad && path?.length === 1) {
+      expanded.push(root.key, ...(root.children || []).map((child) => child.key));
+    }
+    setOpen(new Set(expanded));
+  }, [loading, root, path, expandRootChildrenOnLoad]);
 
   const toggle = useCallback(
     (k) =>

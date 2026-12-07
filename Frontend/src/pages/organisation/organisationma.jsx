@@ -533,12 +533,12 @@ export default function OrganizationPageManager() {
             ref={chartRef}
             onScroll={() => syncScroll(chartRef.current, barRef.current)}
             className="mgr-scroll w-full max-w-full min-w-0 bg-white"
-            style={{ overflowX: "hidden", overflowY: "visible" }}
+            style={{ overflowX: "auto", overflowY: "hidden" }}
           >
             <div
               ref={exportRef}
               className="bg-white py-6 px-3 sm:p-9"
-              style={{ width: "100%", minWidth: 0 }}
+              style={{ width: "max-content", minWidth: "100%" }}
             >
               <OrgTreeView
                 root={root}

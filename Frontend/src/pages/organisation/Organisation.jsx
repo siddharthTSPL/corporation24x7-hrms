@@ -577,14 +577,14 @@ export default function OrganizationPageAdmin() {
             style={{
               width: "100%",
               maxWidth: "100%",
-              overflowX: "hidden",
-              overflowY: "visible",
+              overflowX: "auto",
+              overflowY: "hidden",
             }}
           >
             <div
               ref={exportRef}
               className="bg-white px-4 sm:px-10 py-7 sm:py-9"
-              style={{ width: "100%", minWidth: 0 }}
+              style={{ width: "max-content", minWidth: "100%" }}
             >
               <OrgTreeView
                 root={root}
