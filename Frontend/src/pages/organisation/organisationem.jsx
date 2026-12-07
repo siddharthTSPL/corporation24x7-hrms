@@ -146,7 +146,8 @@ function buildOrgTree({ data, lines, mark }) {
     lines: lines(e),
     empid: e.empid || "—",
     image: e.profile_image,
-    hay: [e.department, e.designation],
+    isTeamLead: e.employeeType === "Team Lead",
+    hay: [e.department, e.designation, e.employeeType],
     children: [],
   });
 
@@ -156,10 +157,29 @@ function buildOrgTree({ data, lines, mark }) {
     if (seen.has(key)) return null;
     seen.add(key);
     const subs = managers
-      .filter((x) => idStr(x.reporting_manager) === id && x.reporting_manager_model === "Manager")
+      .filter(
+        (x) =>
+          idStr(x.reporting_manager) === id &&
+          x.reporting_manager_model === "Manager",
+      )
       .map(mgrNode)
       .filter(Boolean);
-    const emps = employees.filter((e) => idStr(e.Under_manager) === id).map(empNode);
+    const mine = employees.filter((e) => idStr(e.Under_manager) === id);
+    const isTL = (e) => e.employeeType === "Team Lead";
+    const tlIds = new Set(mine.filter(isTL).map((e) => idStr(e._id)));
+    // Members whose Team Lead is under the same manager nest under that TL;
+    // everyone else stays directly under the manager (nobody disappears).
+    const emps = mine
+      .filter((e) => isTL(e) || !tlIds.has(idStr(e.teamLeadId)))
+      .map((e) => {
+        const node = empNode(e);
+        if (isTL(e)) {
+          node.children = mine
+            .filter((x) => !isTL(x) && idStr(x.teamLeadId) === idStr(e._id))
+            .map(empNode);
+        }
+        return node;
+      });
     return {
       key,
       kind: "mgr",
@@ -180,7 +200,9 @@ function buildOrgTree({ data, lines, mark }) {
     seen.add(key);
 
     const coAdmins = admins.filter(
-      (x) => idStr(x.reporting_manager) === id && x.reporting_manager_model === "Admin",
+      (x) =>
+        idStr(x.reporting_manager) === id &&
+        x.reporting_manager_model === "Admin",
     );
     const coAdminParent =
       a.reporting_manager_model === "Admin"
@@ -195,9 +217,13 @@ function buildOrgTree({ data, lines, mark }) {
       : [];
     const isOnlyCoAdminForParent =
       parentCoAdmins.length === 1 && idStr(parentCoAdmins[0]._id) === id;
-    const managerAdminId = isOnlyCoAdminForParent ? idStr(coAdminParent._id) : id;
+    const managerAdminId = isOnlyCoAdminForParent
+      ? idStr(coAdminParent._id)
+      : id;
     const admManagers = managers.filter(
-      (m) => idStr(m.reporting_manager) === managerAdminId && m.reporting_manager_model === "Admin",
+      (m) =>
+        idStr(m.reporting_manager) === managerAdminId &&
+        m.reporting_manager_model === "Admin",
     );
     const showManagersHere = coAdmins.length === 0 || coAdmins.length > 1;
 
@@ -219,7 +245,9 @@ function buildOrgTree({ data, lines, mark }) {
   const rootAdmins = admins.filter(
     (admin) =>
       admin.reporting_manager_model !== "Admin" ||
-      !admins.some((parent) => idStr(parent._id) === idStr(admin.reporting_manager)),
+      !admins.some(
+        (parent) => idStr(parent._id) === idStr(admin.reporting_manager),
+      ),
   );
 
   // managers whose parent is missing (same as SuperAdmin "unassigned") still show at top level
@@ -242,7 +270,9 @@ function buildOrgTree({ data, lines, mark }) {
     key: "org",
     kind: "org",
     name: data.organisation_name || "Organisation",
-    lines: data.super_admin ? [fullName(data.super_admin) || data.super_admin.name] : [],
+    lines: data.super_admin
+      ? [fullName(data.super_admin) || data.super_admin.name]
+      : [],
     image: data.organisation_logo,
     hay: [data.super_admin?.name],
     children,
@@ -304,8 +334,14 @@ export default function OrganizationPageEmployee() {
       (x) => idStr(x._id) === idStr(data?.currentUserId),
     );
     if (!e) return null;
-    const mgr = (data.managers || []).find((m) => idStr(m._id) === idStr(e.Under_manager));
-    return { ...e, name: fullName(e), managerName: mgr ? fullName(mgr) : undefined };
+    const mgr = (data.managers || []).find(
+      (m) => idStr(m._id) === idStr(e.Under_manager),
+    );
+    return {
+      ...e,
+      name: fullName(e),
+      managerName: mgr ? fullName(mgr) : undefined,
+    };
   }, [data]);
 
   const tree = useMemo(
@@ -617,7 +653,11 @@ export default function OrganizationPageEmployee() {
             </div>
             <div className="flex flex-wrap gap-x-3 gap-y-1.5 mt-2 sm:mt-0">
               {[
-                { dot: "#730042", label: "You & your reporting line", ring: true },
+                {
+                  dot: "#730042",
+                  label: "You & your reporting line",
+                  ring: true,
+                },
                 { dot: "#d4d4d8", label: "Others (hover to highlight)" },
               ].map(({ dot, label, ring }) => (
                 <div

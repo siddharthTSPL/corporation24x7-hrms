@@ -1,5 +1,9 @@
 const managermodel = require("../Models/manager.model");
-const { assertOrgAccess, findActiveTalentLicense, peekStorageStatus } = require("../utils/planAccess");
+const {
+  assertOrgAccess,
+  findActiveTalentLicense,
+  peekStorageStatus,
+} = require("../utils/planAccess");
 const { invalidateUserCache } = require("../middleware/cache/cache.middleware");
 const usermodel = require("../Models/user.model");
 const Document = require("../Models/document.model");
@@ -12,11 +16,18 @@ const announcementmodel = require("../Models/announcement.model");
 const { processLeaveDeduction } = require("../automatic/calculateleave");
 const Review = require("../Models/review.model");
 const AttendanceSummary = require("../Models/attendancesummary.model");
-const { buildReviewFields, createReviewOrThrow, respondToReviewAsReviewee } = require("../utils/reviewWorkflow.utils");
+const {
+  buildReviewFields,
+  createReviewOrThrow,
+  respondToReviewAsReviewee,
+} = require("../utils/reviewWorkflow.utils");
 const imagekit = require("../utils/imagekit.utils");
 const jwt = require("jsonwebtoken");
 const managerLeaveModel = require("../Models/maleave.model");
-const { resolveCustomRouting, resolveDefaultAdminRoute } = require("../utils/approvalFlow.utils");
+const {
+  resolveCustomRouting,
+  resolveDefaultAdminRoute,
+} = require("../utils/approvalFlow.utils");
 const { parseISTDateOnly } = require("../utils/Istdate.utils");
 const { revokeSession } = require("../utils/singleSignIn.utils");
 const Attendance = require("../Models/attendance.model");
@@ -36,62 +47,96 @@ const verifyManagerEmail = async (req, res, next) => {
   try {
     decoded = jwt.verify(token, process.env.JWT_SECRET);
   } catch (err) {
-    return res.status(400).send(
-      `<!DOCTYPE html><html><body style="margin:0;font-family:Segoe UI;background:#F9F8F2;display:flex;align-items:center;justify-content:center;height:100vh;"><div style="background:white;padding:40px;border-radius:14px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,0.1);max-width:420px;"><h1 style="color:#CD166E;">❌ Invalid Link</h1><p style="color:#555;">This verification link is expired or invalid.</p><a href="https://torchxsuite.com/talent/login" style="display:inline-block;margin-top:20px;padding:12px 25px;background:#730042;color:white;text-decoration:none;border-radius:8px;">Go to Login</a></div></body></html>`,
-    );
+    return res
+      .status(400)
+      .send(
+        `<!DOCTYPE html><html><body style="margin:0;font-family:Segoe UI;background:#F9F8F2;display:flex;align-items:center;justify-content:center;height:100vh;"><div style="background:white;padding:40px;border-radius:14px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,0.1);max-width:420px;"><h1 style="color:#CD166E;">❌ Invalid Link</h1><p style="color:#555;">This verification link is expired or invalid.</p><a href="https://torchxsuite.com/talent/login" style="display:inline-block;margin-top:20px;padding:12px 25px;background:#730042;color:white;text-decoration:none;border-radius:8px;">Go to Login</a></div></body></html>`,
+      );
   }
 
-  const manager = await managermodel.findByIdAndUpdate(decoded.managerid, { isVerified: true }, { new: true }).lean();
+  const manager = await managermodel
+    .findByIdAndUpdate(decoded.managerid, { isVerified: true }, { new: true })
+    .lean();
 
   if (!manager)
-    return res.status(404).send(
-      `<!DOCTYPE html><html><body style="margin:0;font-family:Segoe UI;background:#F9F8F2;display:flex;align-items:center;justify-content:center;height:100vh;"><div style="background:white;padding:40px;border-radius:14px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,0.1);max-width:420px;"><h1 style="color:#CD166E;">⚠️ Manager Not Found</h1><p style="color:#555;">We couldn't find your account.</p></div></body></html>`,
-    );
+    return res
+      .status(404)
+      .send(
+        `<!DOCTYPE html><html><body style="margin:0;font-family:Segoe UI;background:#F9F8F2;display:flex;align-items:center;justify-content:center;height:100vh;"><div style="background:white;padding:40px;border-radius:14px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,0.1);max-width:420px;"><h1 style="color:#CD166E;">⚠️ Manager Not Found</h1><p style="color:#555;">We couldn't find your account.</p></div></body></html>`,
+      );
 
-  res.status(200).send(
-    `<!DOCTYPE html><html><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/></head><body style="margin:0;font-family:Segoe UI,sans-serif;background:linear-gradient(135deg,#730042,#CD166E);height:100vh;display:flex;align-items:center;justify-content:center;"><div style="background:white;padding:50px 40px;border-radius:16px;text-align:center;box-shadow:0 15px 40px rgba(0,0,0,0.2);max-width:420px;width:90%;"><div style="width:70px;height:70px;margin:0 auto 20px;background:#F9F8F2;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:30px;">🎉</div><h1 style="color:#730042;margin-bottom:10px;">Manager Verified!</h1><p style="color:#555;font-size:15px;line-height:1.6;">Your manager account has been successfully verified.</p><a href="https://torchxsuite.com/talent/login" style="margin-top:25px;display:inline-block;padding:14px 30px;background:#CD166E;color:white;text-decoration:none;border-radius:10px;font-weight:600;">Go to Dashboard →</a><p style="margin-top:20px;font-size:12px;color:#999;">Secure • Scalable • Modern SaaS</p></div></body></html>`,
-  );
+  res
+    .status(200)
+    .send(
+      `<!DOCTYPE html><html><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/></head><body style="margin:0;font-family:Segoe UI,sans-serif;background:linear-gradient(135deg,#730042,#CD166E);height:100vh;display:flex;align-items:center;justify-content:center;"><div style="background:white;padding:50px 40px;border-radius:16px;text-align:center;box-shadow:0 15px 40px rgba(0,0,0,0.2);max-width:420px;width:90%;"><div style="width:70px;height:70px;margin:0 auto 20px;background:#F9F8F2;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:30px;">🎉</div><h1 style="color:#730042;margin-bottom:10px;">Manager Verified!</h1><p style="color:#555;font-size:15px;line-height:1.6;">Your manager account has been successfully verified.</p><a href="https://torchxsuite.com/talent/login" style="margin-top:25px;display:inline-block;padding:14px 30px;background:#CD166E;color:white;text-decoration:none;border-radius:10px;font-weight:600;">Go to Dashboard →</a><p style="margin-top:20px;font-size:12px;color:#999;">Secure • Scalable • Modern SaaS</p></div></body></html>`,
+    );
 };
 
 const managerlogin = async (req, res, next) => {
   const { work_email, password } = req.body;
 
   if (!work_email || !password) {
-    return next(Object.assign(new Error("Email and password are required"), { statusCode: 400 }));
+    return next(
+      Object.assign(new Error("Email and password are required"), {
+        statusCode: 400,
+      }),
+    );
   }
 
   const manager = await managermodel.findOne({ work_email });
   if (!manager) {
-    return next(Object.assign(new Error("Invalid credentials"), { statusCode: 401 }));
+    return next(
+      Object.assign(new Error("Invalid credentials"), { statusCode: 401 }),
+    );
   }
 
   const isValidPassword = await manager.isValidPassword(password);
   if (!isValidPassword) {
-    return next(Object.assign(new Error("Invalid credentials"), { statusCode: 401 }));
+    return next(
+      Object.assign(new Error("Invalid credentials"), { statusCode: 401 }),
+    );
   }
 
   if (!manager.isVerified) {
-    return next(Object.assign(new Error("Please verify your email before login"), { statusCode: 400 }));
+    return next(
+      Object.assign(new Error("Please verify your email before login"), {
+        statusCode: 400,
+      }),
+    );
   }
 
   if (manager.working_status !== "working") {
-    return next(Object.assign(new Error("Your account is not active. Please contact administrator."), { statusCode: 403 }));
+    return next(
+      Object.assign(
+        new Error("Your account is not active. Please contact administrator."),
+        { statusCode: 403 },
+      ),
+    );
   }
 
   let organisationId = manager.organisation_id;
   let superAdmin = await SuperAdminModel.findById(organisationId);
 
   if (!superAdmin) {
-    const admin = await AdminModel.findById(organisationId).select("organisation_id").lean();
+    const admin = await AdminModel.findById(organisationId)
+      .select("organisation_id")
+      .lean();
     if (admin?.organisation_id) {
       organisationId = admin.organisation_id;
-      await managermodel.findByIdAndUpdate(manager._id, { organisation_id: organisationId });
+      await managermodel.findByIdAndUpdate(manager._id, {
+        organisation_id: organisationId,
+      });
       superAdmin = await SuperAdminModel.findById(organisationId);
     }
   }
 
   if (!superAdmin) {
-    return next(Object.assign(new Error("Organisation not found. Please contact administrator."), { statusCode: 404 }));
+    return next(
+      Object.assign(
+        new Error("Organisation not found. Please contact administrator."),
+        { statusCode: 404 },
+      ),
+    );
   }
 
   await assertOrgAccess(superAdmin, "manager");
@@ -105,7 +150,10 @@ const managerlogin = async (req, res, next) => {
     maxAge: 15 * 24 * 60 * 60 * 1000,
   });
 
-  await managermodel.findByIdAndUpdate(manager._id, { status: "active", organisation_id: organisationId });
+  await managermodel.findByIdAndUpdate(manager._id, {
+    status: "active",
+    organisation_id: organisationId,
+  });
 
   return res.status(200).json({
     success: true,
@@ -119,7 +167,9 @@ const managerlogin = async (req, res, next) => {
 const managerlogout = async (req, res, next) => {
   try {
     if (!req.manager)
-      return next(Object.assign(new Error("Unauthorized"), { statusCode: 401 }));
+      return next(
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
+      );
     // `status` = account state, checked on every request by the auth
     // middleware. Do not set it to "inactive" here — see adminlogout note.
 
@@ -128,7 +178,12 @@ const managerlogout = async (req, res, next) => {
     await revokeSession(req.tokenPayload?.sid);
 
     const isProduction = process.env.NODE_ENV === "production";
-    res.clearCookie("token", { httpOnly: true, secure: isProduction, sameSite: isProduction ? "none" : "lax", path: "/" });
+    res.clearCookie("token", {
+      httpOnly: true,
+      secure: isProduction,
+      sameSite: isProduction ? "none" : "lax",
+      path: "/",
+    });
     res.status(200).json({ message: "Manager logout successful" });
   } catch (error) {
     next(error);
@@ -147,13 +202,19 @@ const managerFirstLoginPasswordChange = async (req, res, next) => {
   if (!token)
     return next(Object.assign(new Error("Token missing"), { statusCode: 401 }));
   if (!newpassword)
-    return next(Object.assign(new Error("New password is required"), { statusCode: 400 }));
+    return next(
+      Object.assign(new Error("New password is required"), { statusCode: 400 }),
+    );
   const decode = jwt.verify(token, process.env.JWT_SECRET);
   const manager = await managermodel.findOne({ work_email: decode.work_email });
   if (!manager)
-    return next(Object.assign(new Error("Manager not found"), { statusCode: 404 }));
+    return next(
+      Object.assign(new Error("Manager not found"), { statusCode: 404 }),
+    );
   if (!manager.isFirstLogin)
-    return next(Object.assign(new Error("Password already updated"), { statusCode: 400 }));
+    return next(
+      Object.assign(new Error("Password already updated"), { statusCode: 400 }),
+    );
   manager.password = newpassword;
   manager.isFirstLogin = false;
   manager.updatedAt = Date.now();
@@ -166,13 +227,26 @@ const managerUpdatePassword = async (req, res, next) => {
     return next(Object.assign(new Error("Unauthorized"), { statusCode: 401 }));
   const { oldpassword, newpassword } = req.body;
   if (!oldpassword || !newpassword)
-    return next(Object.assign(new Error("Old password and new password are required"), { statusCode: 400 }));
+    return next(
+      Object.assign(new Error("Old password and new password are required"), {
+        statusCode: 400,
+      }),
+    );
   const manager = req.manager;
   const isvalid = await manager.isValidPassword(oldpassword);
   if (!isvalid)
-    return next(Object.assign(new Error("Old password is incorrect"), { statusCode: 400 }));
+    return next(
+      Object.assign(new Error("Old password is incorrect"), {
+        statusCode: 400,
+      }),
+    );
   if (oldpassword === newpassword)
-    return next(Object.assign(new Error("New password must be different from old password"), { statusCode: 400 }));
+    return next(
+      Object.assign(
+        new Error("New password must be different from old password"),
+        { statusCode: 400 },
+      ),
+    );
   manager.password = newpassword;
   manager.passwordUpdatedAt = Date.now();
   await manager.save();
@@ -182,12 +256,20 @@ const managerUpdatePassword = async (req, res, next) => {
 const userunderme = async (req, res, next) => {
   try {
     if (!req.manager) {
-      return next(Object.assign(new Error("Unauthorized"), { statusCode: 401 }));
+      return next(
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
+      );
     }
 
     const users = await usermodel
-      .find({ Under_manager: req.manager._id, organisation_id: req.manager.organisation_id, working_status: "working" })
-      .select("-password -__v -isverified -status -createdAt -updatedAt -isFirstLogin -passwordupdatedAt")
+      .find({
+        Under_manager: req.manager._id,
+        organisation_id: req.manager.organisation_id,
+        working_status: "working",
+      })
+      .select(
+        "-password -__v -isverified -status -createdAt -updatedAt -isFirstLogin -passwordupdatedAt",
+      )
       .lean();
 
     return res.status(200).json(users);
@@ -208,7 +290,9 @@ const getSubManagers = async (req, res, next) => {
       reporting_manager: req.manager._id,
       reporting_manager_model: "Manager",
     })
-    .select("-password -__v -isverified -status -createdAt -updatedAt -isFirstLogin -passwordupdatedAt")
+    .select(
+      "-password -__v -isverified -status -createdAt -updatedAt -isFirstLogin -passwordupdatedAt",
+    )
     .lean();
 
   res.status(200).json({ success: true, managers: subManagers });
@@ -219,7 +303,10 @@ const viewallleaves = async (req, res, next) => {
     return next(Object.assign(new Error("Unauthorized"), { statusCode: 401 }));
 
   const leaves = await leavemodel
-    .find({ manager: req.manager._id, organisation_id: req.manager.organisation_id })
+    .find({
+      manager: req.manager._id,
+      organisation_id: req.manager.organisation_id,
+    })
     .populate("employee", "f_name l_name work_email role")
     .sort({ createdAt: -1 })
     .lean();
@@ -227,25 +314,44 @@ const viewallleaves = async (req, res, next) => {
   res.status(200).json(leaves);
 };
 
-
 const acceptleaverequest = async (req, res, next) => {
   const { leaveId } = req.body;
   if (!req.manager)
     return next(Object.assign(new Error("Unauthorized"), { statusCode: 401 }));
   if (!leaveId)
-    return next(Object.assign(new Error("Leave ID is required"), { statusCode: 400 }));
+    return next(
+      Object.assign(new Error("Leave ID is required"), { statusCode: 400 }),
+    );
 
-  const leave = await leavemodel.findOne({ _id: leaveId, organisation_id: req.manager.organisation_id });
+  const leave = await leavemodel.findOne({
+    _id: leaveId,
+    organisation_id: req.manager.organisation_id,
+  });
   if (!leave)
-    return next(Object.assign(new Error("Leave not found"), { statusCode: 404 }));
+    return next(
+      Object.assign(new Error("Leave not found"), { statusCode: 404 }),
+    );
   if (leave.status !== "pending_manager")
-    return next(Object.assign(new Error("Leave already processed or forwarded"), { statusCode: 400 }));
+    return next(
+      Object.assign(new Error("Leave already processed or forwarded"), {
+        statusCode: 400,
+      }),
+    );
   if (leave.manager.toString() !== req.manager._id.toString())
-    return next(Object.assign(new Error("This leave does not belong to your team"), { statusCode: 403 }));
+    return next(
+      Object.assign(new Error("This leave does not belong to your team"), {
+        statusCode: 403,
+      }),
+    );
 
-  const leaveBalance = await LeaveBalance.findOne({ employee: leave.employee, organisation_id: req.manager.organisation_id });
+  const leaveBalance = await LeaveBalance.findOne({
+    employee: leave.employee,
+    organisation_id: req.manager.organisation_id,
+  });
   if (!leaveBalance)
-    return next(Object.assign(new Error("Leave balance not found"), { statusCode: 404 }));
+    return next(
+      Object.assign(new Error("Leave balance not found"), { statusCode: 404 }),
+    );
 
   if (leave.leaveType === "ml") {
     const start = new Date(leave.startDate);
@@ -256,16 +362,19 @@ const acceptleaverequest = async (req, res, next) => {
     await leaveBalance.save();
   }
 
- leave.status = "approved_manager";
-leave.approvedBy = req.manager._id;
-leave.approvedByModel = "Manager";
-leave.remarks = `Approved by Manager (${req.manager.f_name})`;
-await leave.save();
+  leave.status = "approved_manager";
+  leave.approvedBy = req.manager._id;
+  leave.approvedByModel = "Manager";
+  leave.remarks = `Approved by Manager (${req.manager.f_name})`;
+  await leave.save();
 
   try {
     await processLeaveDeduction(leave);
   } catch (deductionError) {
-    console.error("Leave approved but balance deduction failed:", deductionError.message);
+    console.error(
+      "Leave approved but balance deduction failed:",
+      deductionError.message,
+    );
   }
 
   notifyLeaveDecision({
@@ -288,23 +397,38 @@ const rejectleaverequest = async (req, res, next) => {
   if (!req.manager)
     return next(Object.assign(new Error("Unauthorized"), { statusCode: 401 }));
   if (!leaveId)
-    return next(Object.assign(new Error("Leave ID is required"), { statusCode: 400 }));
+    return next(
+      Object.assign(new Error("Leave ID is required"), { statusCode: 400 }),
+    );
 
-  const leave = await leavemodel.findOne({ _id: leaveId, organisation_id: req.manager.organisation_id });
+  const leave = await leavemodel.findOne({
+    _id: leaveId,
+    organisation_id: req.manager.organisation_id,
+  });
   if (!leave)
-    return next(Object.assign(new Error("Leave not found"), { statusCode: 404 }));
+    return next(
+      Object.assign(new Error("Leave not found"), { statusCode: 404 }),
+    );
   if (leave.status !== "pending_manager")
-    return next(Object.assign(new Error("Leave already processed or forwarded"), { statusCode: 400 }));
+    return next(
+      Object.assign(new Error("Leave already processed or forwarded"), {
+        statusCode: 400,
+      }),
+    );
   if (leave.manager.toString() !== req.manager._id.toString())
-    return next(Object.assign(new Error("This leave does not belong to your team"), { statusCode: 403 }));
+    return next(
+      Object.assign(new Error("This leave does not belong to your team"), {
+        statusCode: 403,
+      }),
+    );
 
- leave.status = "rejected_manager";
-leave.rejectedBy = req.manager._id;
-leave.rejectedByModel = "Manager";
-leave.remarks = `Rejected by Manager (${req.manager.f_name})`;
-leave.deleteAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  leave.status = "rejected_manager";
+  leave.rejectedBy = req.manager._id;
+  leave.rejectedByModel = "Manager";
+  leave.remarks = `Rejected by Manager (${req.manager.f_name})`;
+  leave.deleteAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
-await leave.save();
+  await leave.save();
 
   notifyLeaveDecision({
     recipientModel: "User",
@@ -326,29 +450,59 @@ const forwardedtoreportingmanager = async (req, res, next) => {
     const { leaveId } = req.body;
 
     if (!req.manager)
-      return next(Object.assign(new Error("Unauthorized"), { statusCode: 401 }));
+      return next(
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
+      );
     if (!leaveId)
-      return next(Object.assign(new Error("Leave ID is required"), { statusCode: 400 }));
+      return next(
+        Object.assign(new Error("Leave ID is required"), { statusCode: 400 }),
+      );
 
-    const leave = await leavemodel.findOne({ _id: leaveId, organisation_id: req.manager.organisation_id });
+    const leave = await leavemodel.findOne({
+      _id: leaveId,
+      organisation_id: req.manager.organisation_id,
+    });
     if (!leave)
-      return next(Object.assign(new Error("Leave not found"), { statusCode: 404 }));
+      return next(
+        Object.assign(new Error("Leave not found"), { statusCode: 404 }),
+      );
     if (leave.status !== "pending_manager")
-      return next(Object.assign(new Error("Leave already processed or forwarded"), { statusCode: 400 }));
+      return next(
+        Object.assign(new Error("Leave already processed or forwarded"), {
+          statusCode: 400,
+        }),
+      );
     if (leave.manager.toString() !== req.manager._id.toString())
-      return next(Object.assign(new Error("This leave does not belong to your team"), { statusCode: 403 }));
+      return next(
+        Object.assign(new Error("This leave does not belong to your team"), {
+          statusCode: 403,
+        }),
+      );
 
-    const currentManager = await managermodel.findById(req.manager._id)
+    const currentManager = await managermodel
+      .findById(req.manager._id)
       .select("reporting_manager reporting_manager_model")
       .lean();
 
     if (!currentManager.reporting_manager)
-      return next(Object.assign(new Error("You have no reporting manager assigned. Cannot forward leave."), { statusCode: 400 }));
+      return next(
+        Object.assign(
+          new Error(
+            "You have no reporting manager assigned. Cannot forward leave.",
+          ),
+          { statusCode: 400 },
+        ),
+      );
 
-    const adminRoute = currentManager.reporting_manager_model === "Admin"
-      ? await resolveDefaultAdminRoute(currentManager.reporting_manager, req.manager.organisation_id)
-      : null;
-    const nextHandlerId = adminRoute?.handler || currentManager.reporting_manager;
+    const adminRoute =
+      currentManager.reporting_manager_model === "Admin"
+        ? await resolveDefaultAdminRoute(
+            currentManager.reporting_manager,
+            req.manager.organisation_id,
+          )
+        : null;
+    const nextHandlerId =
+      adminRoute?.handler || currentManager.reporting_manager;
 
     leave.directed_to = nextHandlerId;
     leave.directed_to_model = currentManager.reporting_manager_model;
@@ -356,10 +510,16 @@ const forwardedtoreportingmanager = async (req, res, next) => {
 
     await leave.save();
 
-    const employeeDoc = await usermodel.findById(leave.employee).select("f_name l_name").lean();
+    const employeeDoc = await usermodel
+      .findById(leave.employee)
+      .select("f_name l_name")
+      .lean();
     notifyLeaveForwarded({
-      requesterName: employeeDoc ? `${employeeDoc.f_name} ${employeeDoc.l_name}` : "An employee",
-      forwardedByName: `${req.manager.f_name} ${req.manager.l_name || ""}`.trim(),
+      requesterName: employeeDoc
+        ? `${employeeDoc.f_name} ${employeeDoc.l_name}`
+        : "An employee",
+      forwardedByName:
+        `${req.manager.f_name} ${req.manager.l_name || ""}`.trim(),
       handlerModel: currentManager.reporting_manager_model,
       handlerId: nextHandlerId,
       leaveType: leave.leaveType,
@@ -369,12 +529,16 @@ const forwardedtoreportingmanager = async (req, res, next) => {
       reason: leave.reason,
     });
 
-    res.status(200).json({ message: "Leave forwarded to reporting manager successfully", leave });
+    res
+      .status(200)
+      .json({
+        message: "Leave forwarded to reporting manager successfully",
+        leave,
+      });
   } catch (error) {
     next(error);
   }
 };
-
 
 const forwardEmployeeLeaveUpChain = async (req, res, next) => {
   if (!req.manager)
@@ -382,22 +546,34 @@ const forwardEmployeeLeaveUpChain = async (req, res, next) => {
 
   const { leaveId } = req.body;
   if (!leaveId)
-    return next(Object.assign(new Error("Leave ID is required"), { statusCode: 400 }));
+    return next(
+      Object.assign(new Error("Leave ID is required"), { statusCode: 400 }),
+    );
 
   const organisation_id = req.manager.organisation_id;
 
   const leave = await leavemodel.findOne({ _id: leaveId, organisation_id });
   if (!leave)
-    return next(Object.assign(new Error("Leave not found"), { statusCode: 404 }));
+    return next(
+      Object.assign(new Error("Leave not found"), { statusCode: 404 }),
+    );
 
   if (leave.status !== "forwarded_reporting_manager")
-    return next(Object.assign(new Error("Leave is not pending for your action"), { statusCode: 400 }));
+    return next(
+      Object.assign(new Error("Leave is not pending for your action"), {
+        statusCode: 400,
+      }),
+    );
 
   if (
     leave.directed_to?.toString() !== req.manager._id.toString() ||
     leave.directed_to_model !== "Manager"
   )
-    return next(Object.assign(new Error("This leave is not directed to you"), { statusCode: 403 }));
+    return next(
+      Object.assign(new Error("This leave is not directed to you"), {
+        statusCode: 403,
+      }),
+    );
 
   const currentManager = await managermodel
     .findById(req.manager._id)
@@ -405,11 +581,22 @@ const forwardEmployeeLeaveUpChain = async (req, res, next) => {
     .lean();
 
   if (!currentManager.reporting_manager)
-    return next(Object.assign(new Error("You have no reporting manager assigned. Cannot forward leave."), { statusCode: 400 }));
+    return next(
+      Object.assign(
+        new Error(
+          "You have no reporting manager assigned. Cannot forward leave.",
+        ),
+        { statusCode: 400 },
+      ),
+    );
 
-  const adminRoute = currentManager.reporting_manager_model === "Admin"
-    ? await resolveDefaultAdminRoute(currentManager.reporting_manager, organisation_id)
-    : null;
+  const adminRoute =
+    currentManager.reporting_manager_model === "Admin"
+      ? await resolveDefaultAdminRoute(
+          currentManager.reporting_manager,
+          organisation_id,
+        )
+      : null;
   const nextHandlerId = adminRoute?.handler || currentManager.reporting_manager;
 
   leave.directed_to = nextHandlerId;
@@ -418,9 +605,14 @@ const forwardEmployeeLeaveUpChain = async (req, res, next) => {
 
   await leave.save();
 
-  const employeeDocUpChain = await usermodel.findById(leave.employee).select("f_name l_name").lean();
+  const employeeDocUpChain = await usermodel
+    .findById(leave.employee)
+    .select("f_name l_name")
+    .lean();
   notifyLeaveForwarded({
-    requesterName: employeeDocUpChain ? `${employeeDocUpChain.f_name} ${employeeDocUpChain.l_name}` : "An employee",
+    requesterName: employeeDocUpChain
+      ? `${employeeDocUpChain.f_name} ${employeeDocUpChain.l_name}`
+      : "An employee",
     forwardedByName: `${req.manager.f_name} ${req.manager.l_name || ""}`.trim(),
     handlerModel: currentManager.reporting_manager_model,
     handlerId: nextHandlerId,
@@ -431,9 +623,10 @@ const forwardEmployeeLeaveUpChain = async (req, res, next) => {
     reason: leave.reason,
   });
 
-  return res.status(200).json({ success: true, message: "Leave forwarded successfully", leave });
+  return res
+    .status(200)
+    .json({ success: true, message: "Leave forwarded successfully", leave });
 };
-
 
 const applyleavem = async (req, res, next) => {
   const { leaveType, startDate, endDate, reason } = req.body;
@@ -443,10 +636,7 @@ const applyleavem = async (req, res, next) => {
 
   if (!startDate || !endDate || !leaveType || !reason)
     return next(
-      Object.assign(
-        new Error("Required fields missing"),
-        { statusCode: 400 }
-      )
+      Object.assign(new Error("Required fields missing"), { statusCode: 400 }),
     );
 
   const managerId = req.manager._id;
@@ -457,26 +647,23 @@ const applyleavem = async (req, res, next) => {
 
   if (end < start)
     return next(
-      Object.assign(
-        new Error("End date cannot be before start date"),
-        { statusCode: 400 }
-      )
+      Object.assign(new Error("End date cannot be before start date"), {
+        statusCode: 400,
+      }),
     );
 
-  const days =
-    Math.round((end - start) / (1000 * 60 * 60 * 24)) + 1;
+  const days = Math.round((end - start) / (1000 * 60 * 60 * 24)) + 1;
 
-  const requiresSupportingDocument =
-    leaveType === "sl" && days > 3;
+  const requiresSupportingDocument = leaveType === "sl" && days > 3;
 
   if (requiresSupportingDocument && !req.file)
     return next(
       Object.assign(
         new Error(
-          "Supporting document is mandatory for Sick Leave of more than 3 days"
+          "Supporting document is mandatory for Sick Leave of more than 3 days",
         ),
-        { statusCode: 400 }
-      )
+        { statusCode: 400 },
+      ),
     );
 
   const managerData = await managermodel
@@ -494,20 +681,23 @@ const applyleavem = async (req, res, next) => {
     return next(
       Object.assign(
         new Error(
-          "You have no reporting manager assigned. Cannot apply leave."
+          "You have no reporting manager assigned. Cannot apply leave.",
         ),
-        { statusCode: 400 }
-      )
+        { statusCode: 400 },
+      ),
     );
 
-  if (!customRouting && !["Manager", "Admin"].includes(managerData.reporting_manager_model))
+  if (
+    !customRouting &&
+    !["Manager", "Admin"].includes(managerData.reporting_manager_model)
+  )
     return next(
       Object.assign(
         new Error(
-          "Invalid reporting manager configuration. Contact administrator."
+          "Invalid reporting manager configuration. Contact administrator.",
         ),
-        { statusCode: 400 }
-      )
+        { statusCode: 400 },
+      ),
     );
 
   const overlapping = await managerLeaveModel
@@ -515,10 +705,7 @@ const applyleavem = async (req, res, next) => {
       manager: managerId,
       organisation_id,
       status: {
-        $nin: [
-          "rejected_reporting_manager",
-          "rejected_admin",
-        ],
+        $nin: ["rejected_reporting_manager", "rejected_admin"],
       },
       startDate: { $lte: end },
       endDate: { $gte: start },
@@ -528,10 +715,9 @@ const applyleavem = async (req, res, next) => {
 
   if (overlapping)
     return next(
-      Object.assign(
-        new Error("Leave already applied for these dates"),
-        { statusCode: 400 }
-      )
+      Object.assign(new Error("Leave already applied for these dates"), {
+        statusCode: 400,
+      }),
     );
 
   let supportingDocument = null;
@@ -556,17 +742,21 @@ const applyleavem = async (req, res, next) => {
       return next(
         Object.assign(
           new Error(
-            `Supporting document upload failed: ${uploadError.message}`
+            `Supporting document upload failed: ${uploadError.message}`,
           ),
-          { statusCode: 500 }
-        )
+          { statusCode: 500 },
+        ),
       );
     }
   }
 
-  const adminRoute = !customRouting && managerData.reporting_manager_model === "Admin"
-    ? await resolveDefaultAdminRoute(managerData.reporting_manager, organisation_id)
-    : null;
+  const adminRoute =
+    !customRouting && managerData.reporting_manager_model === "Admin"
+      ? await resolveDefaultAdminRoute(
+          managerData.reporting_manager,
+          organisation_id,
+        )
+      : null;
   const initialStatus = customRouting
     ? customRouting.status
     : adminRoute?.status || "pending_reporting_manager";
@@ -588,7 +778,9 @@ const applyleavem = async (req, res, next) => {
     supportingDocument,
     status: initialStatus,
     directed_to: initialHandlerId,
-    directed_to_model: customRouting ? "Admin" : managerData.reporting_manager_model,
+    directed_to_model: customRouting
+      ? "Admin"
+      : managerData.reporting_manager_model,
     ...(customRouting && { approverPool: customRouting.pool }),
   });
 
@@ -628,21 +820,19 @@ const editleavem = async (req, res, next) => {
 
   if (!leave)
     return next(
-      Object.assign(new Error("Leave not found"), { statusCode: 404 })
+      Object.assign(new Error("Leave not found"), { statusCode: 404 }),
     );
 
   if (
     !["pending_reporting_manager", "pending_admin", "pending_coadmin"].includes(
-      leave.status
+      leave.status,
     )
   )
     return next(
       Object.assign(
-        new Error(
-          "Cannot edit leave that is already processed or forwarded"
-        ),
-        { statusCode: 400 }
-      )
+        new Error("Cannot edit leave that is already processed or forwarded"),
+        { statusCode: 400 },
+      ),
     );
 
   const { leaveType, startDate, endDate, reason } = req.body;
@@ -657,37 +847,30 @@ const editleavem = async (req, res, next) => {
 
     if (end < start)
       return next(
-        Object.assign(
-          new Error("End date cannot be before start date"),
-          { statusCode: 400 }
-        )
+        Object.assign(new Error("End date cannot be before start date"), {
+          statusCode: 400,
+        }),
       );
 
     nextStart = start;
     nextEnd = end;
   }
 
-  if (leaveType)
-    nextLeaveType = leaveType;
+  if (leaveType) nextLeaveType = leaveType;
 
   const nextDays =
     Math.round((nextEnd - nextStart) / (1000 * 60 * 60 * 24)) + 1;
 
-  const requiresSupportingDocument =
-    nextLeaveType === "sl" && nextDays > 3;
+  const requiresSupportingDocument = nextLeaveType === "sl" && nextDays > 3;
 
-  if (
-    requiresSupportingDocument &&
-    !req.file &&
-    !leave.supportingDocument?.url
-  )
+  if (requiresSupportingDocument && !req.file && !leave.supportingDocument?.url)
     return next(
       Object.assign(
         new Error(
-          "Supporting document is mandatory for Sick Leave of more than 3 days"
+          "Supporting document is mandatory for Sick Leave of more than 3 days",
         ),
-        { statusCode: 400 }
-      )
+        { statusCode: 400 },
+      ),
     );
 
   if (startDate && endDate) {
@@ -696,11 +879,9 @@ const editleavem = async (req, res, next) => {
     leave.days = nextDays;
   }
 
-  if (leaveType)
-    leave.leaveType = leaveType;
+  if (leaveType) leave.leaveType = leaveType;
 
-  if (reason)
-    leave.reason = reason;
+  if (reason) leave.reason = reason;
 
   if (req.file) {
     try {
@@ -722,10 +903,10 @@ const editleavem = async (req, res, next) => {
       return next(
         Object.assign(
           new Error(
-            `Supporting document upload failed: ${uploadError.message}`
+            `Supporting document upload failed: ${uploadError.message}`,
           ),
-          { statusCode: 500 }
-        )
+          { statusCode: 500 },
+        ),
       );
     }
   }
@@ -751,8 +932,14 @@ const deleteleavem = async (req, res, next) => {
     manager: req.manager._id,
   });
   if (!leave)
-    return next(Object.assign(new Error("Leave not found"), { statusCode: 404 }));
- if (!["pending_reporting_manager", "pending_admin", "pending_coadmin"].includes(leave.status))
+    return next(
+      Object.assign(new Error("Leave not found"), { statusCode: 404 }),
+    );
+  if (
+    !["pending_reporting_manager", "pending_admin", "pending_coadmin"].includes(
+      leave.status,
+    )
+  )
     return next(
       Object.assign(
         new Error("Cannot delete leave that is already processed or forwarded"),
@@ -761,9 +948,10 @@ const deleteleavem = async (req, res, next) => {
     );
 
   await managerLeaveModel.findByIdAndDelete(req.params.id);
-  res.status(200).json({ success: true, message: "Leave deleted successfully" });
+  res
+    .status(200)
+    .json({ success: true, message: "Leave deleted successfully" });
 };
-
 
 const getforwardedleaves = async (req, res, next) => {
   if (!req.manager)
@@ -799,26 +987,43 @@ const getforwardedleaves = async (req, res, next) => {
   });
 };
 
-
 const forwardLeaveUpChain = async (req, res, next) => {
   if (!req.manager)
     return next(Object.assign(new Error("Unauthorized"), { statusCode: 401 }));
 
   const { leaveId } = req.body;
   if (!leaveId)
-    return next(Object.assign(new Error("Leave ID is required"), { statusCode: 400 }));
+    return next(
+      Object.assign(new Error("Leave ID is required"), { statusCode: 400 }),
+    );
 
   const organisation_id = req.manager.organisation_id;
 
-  const leave = await managerLeaveModel.findOne({ _id: leaveId, organisation_id });
+  const leave = await managerLeaveModel.findOne({
+    _id: leaveId,
+    organisation_id,
+  });
   if (!leave)
-    return next(Object.assign(new Error("Leave not found"), { statusCode: 404 }));
+    return next(
+      Object.assign(new Error("Leave not found"), { statusCode: 404 }),
+    );
 
   if (leave.status !== "pending_reporting_manager")
-    return next(Object.assign(new Error("Leave is not pending for your action"), { statusCode: 400 }));
+    return next(
+      Object.assign(new Error("Leave is not pending for your action"), {
+        statusCode: 400,
+      }),
+    );
 
-  if (leave.directed_to?.toString() !== req.manager._id.toString() || leave.directed_to_model !== "Manager")
-    return next(Object.assign(new Error("This leave is not directed to you"), { statusCode: 403 }));
+  if (
+    leave.directed_to?.toString() !== req.manager._id.toString() ||
+    leave.directed_to_model !== "Manager"
+  )
+    return next(
+      Object.assign(new Error("This leave is not directed to you"), {
+        statusCode: 403,
+      }),
+    );
 
   const currentManager = await managermodel
     .findById(req.manager._id)
@@ -826,11 +1031,22 @@ const forwardLeaveUpChain = async (req, res, next) => {
     .lean();
 
   if (!currentManager.reporting_manager)
-    return next(Object.assign(new Error("You have no reporting manager assigned. Cannot forward leave."), { statusCode: 400 }));
+    return next(
+      Object.assign(
+        new Error(
+          "You have no reporting manager assigned. Cannot forward leave.",
+        ),
+        { statusCode: 400 },
+      ),
+    );
 
-  const adminRoute = currentManager.reporting_manager_model === "Admin"
-    ? await resolveDefaultAdminRoute(currentManager.reporting_manager, organisation_id)
-    : null;
+  const adminRoute =
+    currentManager.reporting_manager_model === "Admin"
+      ? await resolveDefaultAdminRoute(
+          currentManager.reporting_manager,
+          organisation_id,
+        )
+      : null;
   const nextHandlerId = adminRoute?.handler || currentManager.reporting_manager;
 
   leave.directed_to = nextHandlerId;
@@ -839,9 +1055,14 @@ const forwardLeaveUpChain = async (req, res, next) => {
 
   await leave.save();
 
-  const originalManagerDoc = await managermodel.findById(leave.manager).select("f_name l_name").lean();
+  const originalManagerDoc = await managermodel
+    .findById(leave.manager)
+    .select("f_name l_name")
+    .lean();
   notifyLeaveForwarded({
-    requesterName: originalManagerDoc ? `${originalManagerDoc.f_name} ${originalManagerDoc.l_name}` : "A manager",
+    requesterName: originalManagerDoc
+      ? `${originalManagerDoc.f_name} ${originalManagerDoc.l_name}`
+      : "A manager",
     forwardedByName: `${req.manager.f_name} ${req.manager.l_name || ""}`.trim(),
     handlerModel: currentManager.reporting_manager_model,
     handlerId: nextHandlerId,
@@ -852,9 +1073,10 @@ const forwardLeaveUpChain = async (req, res, next) => {
     reason: leave.reason,
   });
 
-  return res.status(200).json({ success: true, message: "Leave forwarded successfully", leave });
+  return res
+    .status(200)
+    .json({ success: true, message: "Leave forwarded successfully", leave });
 };
-
 
 const acceptforwardedleave = async (req, res, next) => {
   if (!req.manager)
@@ -862,32 +1084,53 @@ const acceptforwardedleave = async (req, res, next) => {
 
   const { leaveId, leaveFor } = req.body;
   if (!leaveId || !leaveFor)
-    return next(Object.assign(new Error("leaveId and leaveFor (employee/manager) are required"), { statusCode: 400 }));
+    return next(
+      Object.assign(
+        new Error("leaveId and leaveFor (employee/manager) are required"),
+        { statusCode: 400 },
+      ),
+    );
 
   const organisation_id = req.manager.organisation_id;
 
   if (leaveFor === "manager") {
-    const leave = await managerLeaveModel.findOne({ _id: leaveId, organisation_id });
+    const leave = await managerLeaveModel.findOne({
+      _id: leaveId,
+      organisation_id,
+    });
     if (!leave)
-      return next(Object.assign(new Error("Leave not found"), { statusCode: 404 }));
+      return next(
+        Object.assign(new Error("Leave not found"), { statusCode: 404 }),
+      );
     if (leave.status !== "pending_reporting_manager")
-      return next(Object.assign(new Error("Leave is not pending for your action"), { statusCode: 400 }));
+      return next(
+        Object.assign(new Error("Leave is not pending for your action"), {
+          statusCode: 400,
+        }),
+      );
     if (
       leave.directed_to?.toString() !== req.manager._id.toString() ||
       leave.directed_to_model !== "Manager"
     )
-      return next(Object.assign(new Error("This leave is not directed to you"), { statusCode: 403 }));
+      return next(
+        Object.assign(new Error("This leave is not directed to you"), {
+          statusCode: 403,
+        }),
+      );
 
-   leave.status = "approved_reporting_manager";
-leave.approvedBy = req.manager._id;
-leave.approvedByModel = "Manager";
-leave.remarks = `Approved by Manager (${req.manager.f_name})`;
-await leave.save();
+    leave.status = "approved_reporting_manager";
+    leave.approvedBy = req.manager._id;
+    leave.approvedByModel = "Manager";
+    leave.remarks = `Approved by Manager (${req.manager.f_name})`;
+    await leave.save();
 
     try {
       await processLeaveDeduction(leave);
     } catch (deductionError) {
-      console.error("Leave approved but balance deduction failed:", deductionError.message);
+      console.error(
+        "Leave approved but balance deduction failed:",
+        deductionError.message,
+      );
     }
 
     notifyLeaveDecision({
@@ -902,23 +1145,38 @@ await leave.save();
       remarks: leave.remarks,
     });
 
-    return res.status(200).json({ message: "Manager leave approved successfully", leave });
+    return res
+      .status(200)
+      .json({ message: "Manager leave approved successfully", leave });
   }
 
   if (leaveFor === "employee") {
     const leave = await leavemodel.findOne({ _id: leaveId, organisation_id });
     if (!leave)
-      return next(Object.assign(new Error("Leave not found"), { statusCode: 404 }));
+      return next(
+        Object.assign(new Error("Leave not found"), { statusCode: 404 }),
+      );
     if (leave.status !== "forwarded_reporting_manager")
-      return next(Object.assign(new Error("Leave is not pending for your action"), { statusCode: 400 }));
+      return next(
+        Object.assign(new Error("Leave is not pending for your action"), {
+          statusCode: 400,
+        }),
+      );
     if (
       leave.directed_to?.toString() !== req.manager._id.toString() ||
       leave.directed_to_model !== "Manager"
     )
-      return next(Object.assign(new Error("This leave is not forwarded to you"), { statusCode: 403 }));
+      return next(
+        Object.assign(new Error("This leave is not forwarded to you"), {
+          statusCode: 403,
+        }),
+      );
 
     if (leave.leaveType === "ml") {
-      const leaveBalance = await LeaveBalance.findOne({ employee: leave.employee, organisation_id });
+      const leaveBalance = await LeaveBalance.findOne({
+        employee: leave.employee,
+        organisation_id,
+      });
       if (leaveBalance) {
         const start = new Date(leave.startDate);
         const end = new Date(start);
@@ -929,16 +1187,19 @@ await leave.save();
       }
     }
 
- leave.status = "approved_reporting_manager";
-leave.approvedBy = req.manager._id;
-leave.approvedByModel = "Manager";
-leave.remarks = `Approved by Manager (${req.manager.f_name})`;
-await leave.save();
+    leave.status = "approved_reporting_manager";
+    leave.approvedBy = req.manager._id;
+    leave.approvedByModel = "Manager";
+    leave.remarks = `Approved by Manager (${req.manager.f_name})`;
+    await leave.save();
 
     try {
       await processLeaveDeduction(leave);
     } catch (deductionError) {
-      console.error("Leave approved but balance deduction failed:", deductionError.message);
+      console.error(
+        "Leave approved but balance deduction failed:",
+        deductionError.message,
+      );
     }
 
     notifyLeaveDecision({
@@ -953,10 +1214,17 @@ await leave.save();
       remarks: leave.remarks,
     });
 
-    return res.status(200).json({ message: "Employee leave approved successfully", leave });
+    return res
+      .status(200)
+      .json({ message: "Employee leave approved successfully", leave });
   }
 
-  return next(Object.assign(new Error("Invalid leaveFor value. Use 'employee' or 'manager'"), { statusCode: 400 }));
+  return next(
+    Object.assign(
+      new Error("Invalid leaveFor value. Use 'employee' or 'manager'"),
+      { statusCode: 400 },
+    ),
+  );
 };
 
 const rejectforwardedleave = async (req, res, next) => {
@@ -965,29 +1233,47 @@ const rejectforwardedleave = async (req, res, next) => {
 
   const { leaveId, leaveFor } = req.body;
   if (!leaveId || !leaveFor)
-    return next(Object.assign(new Error("leaveId and leaveFor (employee/manager) are required"), { statusCode: 400 }));
+    return next(
+      Object.assign(
+        new Error("leaveId and leaveFor (employee/manager) are required"),
+        { statusCode: 400 },
+      ),
+    );
 
   const organisation_id = req.manager.organisation_id;
 
   if (leaveFor === "manager") {
-    const leave = await managerLeaveModel.findOne({ _id: leaveId, organisation_id });
+    const leave = await managerLeaveModel.findOne({
+      _id: leaveId,
+      organisation_id,
+    });
     if (!leave)
-      return next(Object.assign(new Error("Leave not found"), { statusCode: 404 }));
+      return next(
+        Object.assign(new Error("Leave not found"), { statusCode: 404 }),
+      );
     if (leave.status !== "pending_reporting_manager")
-      return next(Object.assign(new Error("Leave is not pending for your action"), { statusCode: 400 }));
+      return next(
+        Object.assign(new Error("Leave is not pending for your action"), {
+          statusCode: 400,
+        }),
+      );
     if (
       leave.directed_to?.toString() !== req.manager._id.toString() ||
       leave.directed_to_model !== "Manager"
     )
-      return next(Object.assign(new Error("This leave is not directed to you"), { statusCode: 403 }));
+      return next(
+        Object.assign(new Error("This leave is not directed to you"), {
+          statusCode: 403,
+        }),
+      );
 
- leave.status = "rejected_reporting_manager";
-leave.rejectedBy = req.manager._id;
-leave.rejectedByModel = "Manager";
-leave.remarks = `Rejected by Manager (${req.manager.f_name})`;
-leave.deleteAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    leave.status = "rejected_reporting_manager";
+    leave.rejectedBy = req.manager._id;
+    leave.rejectedByModel = "Manager";
+    leave.remarks = `Rejected by Manager (${req.manager.f_name})`;
+    leave.deleteAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
-await leave.save();
+    await leave.save();
 
     notifyLeaveDecision({
       recipientModel: "Manager",
@@ -1001,28 +1287,40 @@ await leave.save();
       remarks: leave.remarks,
     });
 
-    return res.status(200).json({ message: "Manager leave rejected successfully", leave });
+    return res
+      .status(200)
+      .json({ message: "Manager leave rejected successfully", leave });
   }
 
   if (leaveFor === "employee") {
     const leave = await leavemodel.findOne({ _id: leaveId, organisation_id });
     if (!leave)
-      return next(Object.assign(new Error("Leave not found"), { statusCode: 404 }));
+      return next(
+        Object.assign(new Error("Leave not found"), { statusCode: 404 }),
+      );
     if (leave.status !== "forwarded_reporting_manager")
-      return next(Object.assign(new Error("Leave is not pending for your action"), { statusCode: 400 }));
+      return next(
+        Object.assign(new Error("Leave is not pending for your action"), {
+          statusCode: 400,
+        }),
+      );
     if (
       leave.directed_to?.toString() !== req.manager._id.toString() ||
       leave.directed_to_model !== "Manager"
     )
-      return next(Object.assign(new Error("This leave is not forwarded to you"), { statusCode: 403 }));
+      return next(
+        Object.assign(new Error("This leave is not forwarded to you"), {
+          statusCode: 403,
+        }),
+      );
 
-  leave.status = "rejected_reporting_manager";
-leave.rejectedBy = req.manager._id;
-leave.rejectedByModel = "Manager";
-leave.remarks = `Rejected by Manager (${req.manager.f_name})`;
-leave.deleteAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    leave.status = "rejected_reporting_manager";
+    leave.rejectedBy = req.manager._id;
+    leave.rejectedByModel = "Manager";
+    leave.remarks = `Rejected by Manager (${req.manager.f_name})`;
+    leave.deleteAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
-await leave.save();
+    await leave.save();
 
     notifyLeaveDecision({
       recipientModel: "User",
@@ -1036,19 +1334,27 @@ await leave.save();
       remarks: leave.remarks,
     });
 
-    return res.status(200).json({ message: "Employee leave rejected successfully", leave });
+    return res
+      .status(200)
+      .json({ message: "Employee leave rejected successfully", leave });
   }
 
-  return next(Object.assign(new Error("Invalid leaveFor value. Use 'employee' or 'manager'"), { statusCode: 400 }));
+  return next(
+    Object.assign(
+      new Error("Invalid leaveFor value. Use 'employee' or 'manager'"),
+      { statusCode: 400 },
+    ),
+  );
 };
-
-
 
 const showannouncements = async (req, res, next) => {
   if (!req.manager)
     return next(Object.assign(new Error("Unauthorized"), { statusCode: 401 }));
   const announcements = await announcementmodel
-    .find({ organisation_id: req.manager.organisation_id, audience: { $in: ["managers", "all"] } })
+    .find({
+      organisation_id: req.manager.organisation_id,
+      audience: { $in: ["managers", "all"] },
+    })
     .lean();
   res.status(200).json(announcements);
 };
@@ -1057,10 +1363,15 @@ const particularannouncement = async (req, res, next) => {
   if (!req.manager)
     return next(Object.assign(new Error("Unauthorized"), { statusCode: 401 }));
   const announcement = await announcementmodel
-    .findOne({ _id: req.params.id, organisation_id: req.manager.organisation_id })
+    .findOne({
+      _id: req.params.id,
+      organisation_id: req.manager.organisation_id,
+    })
     .lean();
   if (!announcement)
-    return next(Object.assign(new Error("Announcement not found"), { statusCode: 404 }));
+    return next(
+      Object.assign(new Error("Announcement not found"), { statusCode: 404 }),
+    );
   if (announcement.audience !== "managers" && announcement.audience !== "all")
     return next(Object.assign(new Error("Unauthorized"), { statusCode: 401 }));
   res.status(200).json({ success: true, announcement });
@@ -1069,9 +1380,15 @@ const particularannouncement = async (req, res, next) => {
 const getAllPersonalDocuments = async (req, res, next) => {
   try {
     if (!req.manager)
-      return next(Object.assign(new Error("Unauthorized"), { statusCode: 401 }));
+      return next(
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
+      );
     const employees = await usermodel
-      .find({ Under_manager: req.manager._id, organisation_id: req.manager.organisation_id, working_status: "working" })
+      .find({
+        Under_manager: req.manager._id,
+        organisation_id: req.manager.organisation_id,
+        working_status: "working",
+      })
       .select("_id")
       .lean();
     const employeeIds = employees.map((emp) => emp._id);
@@ -1084,7 +1401,13 @@ const getAllPersonalDocuments = async (req, res, next) => {
       .sort({ createdAt: -1 })
       .lean();
     if (documents.length === 0)
-      return res.status(200).json({ message: "No personal documents found", total: 0, documents: [] });
+      return res
+        .status(200)
+        .json({
+          message: "No personal documents found",
+          total: 0,
+          documents: [],
+        });
     res.status(200).json({
       message: "All personal documents fetched successfully",
       total: documents.length,
@@ -1112,9 +1435,15 @@ const getAllPersonalDocuments = async (req, res, next) => {
 const getAllExpenseDocuments = async (req, res, next) => {
   try {
     if (!req.manager)
-      return next(Object.assign(new Error("Unauthorized"), { statusCode: 401 }));
+      return next(
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
+      );
     const employees = await usermodel
-      .find({ Under_manager: req.manager._id, organisation_id: req.manager.organisation_id, working_status: "working" })
+      .find({
+        Under_manager: req.manager._id,
+        organisation_id: req.manager.organisation_id,
+        working_status: "working",
+      })
       .select("_id")
       .lean();
     const employeeIds = employees.map((emp) => emp._id);
@@ -1127,7 +1456,13 @@ const getAllExpenseDocuments = async (req, res, next) => {
       .sort({ createdAt: -1 })
       .lean();
     if (documents.length === 0)
-      return res.status(200).json({ message: "No expense documents found", total: 0, documents: [] });
+      return res
+        .status(200)
+        .json({
+          message: "No expense documents found",
+          total: 0,
+          documents: [],
+        });
     res.status(200).json({
       message: "All expense documents fetched successfully",
       total: documents.length,
@@ -1156,13 +1491,26 @@ const getDocumentDetails = async (req, res, next) => {
   try {
     const { documentId } = req.params;
     if (!req.manager)
-      return next(Object.assign(new Error("Unauthorized"), { statusCode: 401 }));
-    const document = await Document.findOne({ _id: documentId, organisation_id: req.manager.organisation_id })
-      .populate("employee", "f_name l_name work_email personal_contact Under_manager");
+      return next(
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
+      );
+    const document = await Document.findOne({
+      _id: documentId,
+      organisation_id: req.manager.organisation_id,
+    }).populate(
+      "employee",
+      "f_name l_name work_email personal_contact Under_manager",
+    );
     if (!document)
-      return next(Object.assign(new Error("Document not found"), { statusCode: 404 }));
-    if (document.employee.Under_manager.toString() !== req.manager._id.toString())
-      return next(Object.assign(new Error("Not authorized"), { statusCode: 403 }));
+      return next(
+        Object.assign(new Error("Document not found"), { statusCode: 404 }),
+      );
+    if (
+      document.employee.Under_manager.toString() !== req.manager._id.toString()
+    )
+      return next(
+        Object.assign(new Error("Not authorized"), { statusCode: 403 }),
+      );
     document.viewedByManager = true;
     await document.save();
     res.status(200).json({
@@ -1191,13 +1539,24 @@ const getDocumentDetails = async (req, res, next) => {
 const forgetpasswordloginbyotp = async (req, res, next) => {
   const { work_email } = req.body;
   if (!work_email)
-    return next(Object.assign(new Error("Email is required"), { statusCode: 400 }));
-  const manager = await managermodel.findOne({ work_email }).select("_id f_name").lean();
+    return next(
+      Object.assign(new Error("Email is required"), { statusCode: 400 }),
+    );
+  const manager = await managermodel
+    .findOne({ work_email })
+    .select("_id f_name")
+    .lean();
   if (!manager)
-    return next(Object.assign(new Error("Manager not found"), { statusCode: 404 }));
+    return next(
+      Object.assign(new Error("Manager not found"), { statusCode: 404 }),
+    );
   const otp = generateOTP();
   await Promise.all([
-    OtpModel.findOneAndUpdate({ email: work_email }, { otp, createdAt: Date.now() }, { upsert: true, new: true }),
+    OtpModel.findOneAndUpdate(
+      { email: work_email },
+      { otp, createdAt: Date.now() },
+      { upsert: true, new: true },
+    ),
     sendEmail({
       to: work_email,
       subject: "Password Reset OTP",
@@ -1210,7 +1569,11 @@ const forgetpasswordloginbyotp = async (req, res, next) => {
 const verifyManagerOtp = async (req, res, next) => {
   const { work_email, otp } = req.body;
   if (!work_email || !otp)
-    return next(Object.assign(new Error("Email and OTP are required"), { statusCode: 400 }));
+    return next(
+      Object.assign(new Error("Email and OTP are required"), {
+        statusCode: 400,
+      }),
+    );
   const otpRecord = await OtpModel.findOne({ email: work_email });
   if (!otpRecord)
     return next(Object.assign(new Error("OTP not found"), { statusCode: 404 }));
@@ -1220,14 +1583,29 @@ const verifyManagerOtp = async (req, res, next) => {
     return next(Object.assign(new Error("Invalid OTP"), { statusCode: 400 }));
   const manager = await managermodel.findOne({ work_email });
   if (!manager)
-    return next(Object.assign(new Error("Manager not found"), { statusCode: 404 }));
+    return next(
+      Object.assign(new Error("Manager not found"), { statusCode: 404 }),
+    );
   const token = jwt.sign(
-    { managerid: manager._id, work_email: manager.work_email, role: manager.role },
+    {
+      managerid: manager._id,
+      work_email: manager.work_email,
+      role: manager.role,
+    },
     process.env.JWT_SECRET,
-    { expiresIn: "1d" }
+    { expiresIn: "1d" },
   );
-  res.cookie("token", token, { httpOnly: true, sameSite: "lax", secure: false, path: "/" });
-  const resetToken = jwt.sign({ work_email: manager.work_email }, process.env.JWT_SECRET, { expiresIn: "15m" });
+  res.cookie("token", token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: false,
+    path: "/",
+  });
+  const resetToken = jwt.sign(
+    { work_email: manager.work_email },
+    process.env.JWT_SECRET,
+    { expiresIn: "15m" },
+  );
   const link = `https://corporation24x7-hrms.onrender.com/manager/change-password?token=${resetToken}`;
   await Promise.all([
     sendEmail({
@@ -1237,7 +1615,14 @@ const verifyManagerOtp = async (req, res, next) => {
     }),
     OtpModel.deleteOne({ email: work_email }),
   ]);
-  res.status(200).json({ message: "OTP verified. Login successful.", role: manager.role, token, passwordResetOptional: true });
+  res
+    .status(200)
+    .json({
+      message: "OTP verified. Login successful.",
+      role: manager.role,
+      token,
+      passwordResetOptional: true,
+    });
 };
 
 const showPasswordPageotp = (req, res) => {
@@ -1252,25 +1637,35 @@ const resetManagerPassword = async (req, res, next) => {
   if (!token)
     return next(Object.assign(new Error("Token missing"), { statusCode: 401 }));
   if (!newPassword)
-    return next(Object.assign(new Error("New password is required"), { statusCode: 400 }));
+    return next(
+      Object.assign(new Error("New password is required"), { statusCode: 400 }),
+    );
   let decode;
   try {
     decode = jwt.verify(token, process.env.JWT_SECRET);
   } catch (error) {
-    return next(Object.assign(new Error("Invalid or expired token"), { statusCode: 400 }));
+    return next(
+      Object.assign(new Error("Invalid or expired token"), { statusCode: 400 }),
+    );
   }
   const manager = await managermodel.findOne({ work_email: decode.work_email });
   if (!manager)
-    return next(Object.assign(new Error("Manager not found"), { statusCode: 404 }));
+    return next(
+      Object.assign(new Error("Manager not found"), { statusCode: 404 }),
+    );
   manager.password = newPassword;
   await manager.save();
-  res.send(`<h2>Password updated successfully</h2><p>You can now login with your new password.</p>`);
+  res.send(
+    `<h2>Password updated successfully</h2><p>You can now login with your new password.</p>`,
+  );
 };
 
 const getmyleaves = async (req, res, next) => {
   try {
     if (!req.manager) {
-      return next(Object.assign(new Error("Unauthorized"), { statusCode: 401 }));
+      return next(
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
+      );
     }
 
     const leaves = await LeaveBalance.find({
@@ -1288,10 +1683,11 @@ const getmyleavehistory = async (req, res, next) => {
   if (!req.manager)
     return next(Object.assign(new Error("Unauthorized"), { statusCode: 401 }));
 
-  const leave = await managerLeaveModel.find({
-    manager: req.manager._id,
-    organisation_id: req.manager.organisation_id,
-  })
+  const leave = await managerLeaveModel
+    .find({
+      manager: req.manager._id,
+      organisation_id: req.manager.organisation_id,
+    })
     .sort({ createdAt: -1 })
     .lean();
 
@@ -1310,12 +1706,17 @@ const getmyleavehistory = async (req, res, next) => {
   );
   const leaveWithApproverRole = leave.map((item) => ({
     ...item,
-    approvedByRoleLabel: item.approvedByModel === "Admin"
-      ? coAdminApproverIds.has(String(item.approvedBy)) ? "Co-Admin" : "Admin"
-      : item.approvedByModel || null,
+    approvedByRoleLabel:
+      item.approvedByModel === "Admin"
+        ? coAdminApproverIds.has(String(item.approvedBy))
+          ? "Co-Admin"
+          : "Admin"
+        : item.approvedByModel || null,
   }));
 
-  res.status(200).json({ success: true, count: leave.length, leave: leaveWithApproverRole });
+  res
+    .status(200)
+    .json({ success: true, count: leave.length, leave: leaveWithApproverRole });
 };
 
 const reviewtoemployee = async (req, res, next) => {
@@ -1324,7 +1725,9 @@ const reviewtoemployee = async (req, res, next) => {
 
   const { employeeid } = req.body;
   if (!employeeid)
-    return next(Object.assign(new Error("employeeid is required"), { statusCode: 400 }));
+    return next(
+      Object.assign(new Error("employeeid is required"), { statusCode: 400 }),
+    );
 
   const manager = req.manager;
   const organisation_id = manager.organisation_id;
@@ -1333,7 +1736,11 @@ const reviewtoemployee = async (req, res, next) => {
     .select("designation department")
     .lean();
   if (!employee)
-    return next(Object.assign(new Error("Employee not found under your management"), { statusCode: 404 }));
+    return next(
+      Object.assign(new Error("Employee not found under your management"), {
+        statusCode: 404,
+      }),
+    );
 
   try {
     const fields = buildReviewFields(req.body);
@@ -1348,11 +1755,13 @@ const reviewtoemployee = async (req, res, next) => {
         revieweeRole: "employee",
         reviewee: employee._id,
         revieweeRoleModel: "User",
-        revieweeDepartment: fields.revieweeDepartment || employee.department || "",
-        revieweeDesignation: fields.revieweeDesignation || employee.designation || "",
+        revieweeDepartment:
+          fields.revieweeDepartment || employee.department || "",
+        revieweeDesignation:
+          fields.revieweeDesignation || employee.designation || "",
         ...fields,
       },
-      "You have already reviewed this employee this month. You can submit again next month."
+      "You have already reviewed this employee this month. You can submit again next month.",
     );
     res.status(201).json({ message: "Employee reviewed successfully", review });
   } catch (err) {
@@ -1369,7 +1778,9 @@ const reviewtosubmanager = async (req, res, next) => {
 
   const { managerid } = req.body;
   if (!managerid)
-    return next(Object.assign(new Error("managerid is required"), { statusCode: 400 }));
+    return next(
+      Object.assign(new Error("managerid is required"), { statusCode: 400 }),
+    );
 
   const manager = req.manager;
   const organisation_id = manager.organisation_id;
@@ -1384,7 +1795,11 @@ const reviewtosubmanager = async (req, res, next) => {
     .select("role designation department")
     .lean();
   if (!subManager)
-    return next(Object.assign(new Error("Manager not found under your management"), { statusCode: 404 }));
+    return next(
+      Object.assign(new Error("Manager not found under your management"), {
+        statusCode: 404,
+      }),
+    );
 
   try {
     const fields = buildReviewFields(req.body);
@@ -1399,11 +1814,13 @@ const reviewtosubmanager = async (req, res, next) => {
         revieweeRole: subManager.role,
         reviewee: subManager._id,
         revieweeRoleModel: "Manager",
-        revieweeDepartment: fields.revieweeDepartment || subManager.department || "",
-        revieweeDesignation: fields.revieweeDesignation || subManager.designation || "",
+        revieweeDepartment:
+          fields.revieweeDepartment || subManager.department || "",
+        revieweeDesignation:
+          fields.revieweeDesignation || subManager.designation || "",
         ...fields,
       },
-      "You have already reviewed this manager this month."
+      "You have already reviewed this manager this month.",
     );
     res.status(201).json({ message: "Manager reviewed successfully", review });
   } catch (err) {
@@ -1419,7 +1836,9 @@ const respondToMyReview = async (req, res, next) => {
 
   const { reviewId, status, comment } = req.body;
   if (!reviewId)
-    return next(Object.assign(new Error("reviewId is required"), { statusCode: 400 }));
+    return next(
+      Object.assign(new Error("reviewId is required"), { statusCode: 400 }),
+    );
 
   try {
     const review = await respondToReviewAsReviewee(Review, {
@@ -1430,7 +1849,9 @@ const respondToMyReview = async (req, res, next) => {
       status,
       comment,
     });
-    res.status(200).json({ success: true, message: "Response recorded", review });
+    res
+      .status(200)
+      .json({ success: true, message: "Response recorded", review });
   } catch (err) {
     next(err);
   }
@@ -1448,21 +1869,39 @@ const getMyTeamReviews = async (req, res, next) => {
 
   const [subManagers, employees] = await Promise.all([
     managermodel
-      .find({ organisation_id, reporting_manager: manager._id, reporting_manager_model: "Manager" })
+      .find({
+        organisation_id,
+        reporting_manager: manager._id,
+        reporting_manager_model: "Manager",
+      })
       .select("_id")
       .lean(),
-    usermodel.find({ organisation_id, Under_manager: manager._id }).select("_id").lean(),
+    usermodel
+      .find({ organisation_id, Under_manager: manager._id })
+      .select("_id")
+      .lean(),
   ]);
 
-  const revieweeIds = [manager._id, ...subManagers.map((m) => m._id), ...employees.map((u) => u._id)];
+  const revieweeIds = [
+    manager._id,
+    ...subManagers.map((m) => m._id),
+    ...employees.map((u) => u._id),
+  ];
 
   const filter = { organisation_id, reviewee: { $in: revieweeIds } };
   if (revieweeRoleModel) filter.revieweeRoleModel = revieweeRoleModel;
   if (monthYear) filter.monthYear = monthYear;
 
   const reviews = await Review.find(filter)
-    .populate({ path: "reviewer", select: "f_name l_name work_email role profile_image" })
-    .populate({ path: "reviewee", select: "f_name l_name work_email role designation department profile_image" })
+    .populate({
+      path: "reviewer",
+      select: "f_name l_name work_email role profile_image",
+    })
+    .populate({
+      path: "reviewee",
+      select:
+        "f_name l_name work_email role designation department profile_image",
+    })
     .sort({ createdAt: -1 })
     .lean();
 
@@ -1480,11 +1919,18 @@ const getme = async (req, res, next) => {
   const [leavebalance, reviews] = await Promise.all([
     LeaveBalance.find({ employee: manager._id, organisation_id }).lean(),
     Review.find({ reviewee: manager._id, organisation_id })
-      .populate({ path: "reviewer", select: "f_name l_name work_email role profile_image" })
+      .populate({
+        path: "reviewer",
+        select: "f_name l_name work_email role profile_image",
+      })
       // Reviewee here is always this manager, but ReviewCard still reads
       // review.reviewee.f_name for the card title — without this the
       // frontend showed "Unknown" on every card in "My Review".
-      .populate({ path: "reviewee", select: "f_name l_name work_email role designation department profile_image" })
+      .populate({
+        path: "reviewee",
+        select:
+          "f_name l_name work_email role designation department profile_image",
+      })
       .lean(),
   ]);
 
@@ -1494,9 +1940,12 @@ const getme = async (req, res, next) => {
   // to rendering the logged-in manager's own details).
   let reportingManager = null;
   if (manager.reporting_manager && manager.reporting_manager_model) {
-    const ReportingModel = manager.reporting_manager_model === "Admin" ? AdminModel : managermodel;
+    const ReportingModel =
+      manager.reporting_manager_model === "Admin" ? AdminModel : managermodel;
     const rm = await ReportingModel.findById(manager.reporting_manager)
-      .select("f_name l_name empid work_email designation department role profile_image")
+      .select(
+        "f_name l_name empid work_email designation department role profile_image",
+      )
       .lean();
 
     if (rm) {
@@ -1508,7 +1957,10 @@ const getme = async (req, res, next) => {
         work_email: rm.work_email,
         designation: rm.designation,
         department: rm.department,
-        role: manager.reporting_manager_model === "Admin" ? "admin" : (rm.role || "manager"),
+        role:
+          manager.reporting_manager_model === "Admin"
+            ? "admin"
+            : rm.role || "manager",
         profile_image: rm.profile_image,
         model: manager.reporting_manager_model,
       };
@@ -1521,15 +1973,31 @@ const getme = async (req, res, next) => {
 const editprofilemanager = async (req, res, next) => {
   try {
     if (!req.manager)
-      return next(Object.assign(new Error("Unauthorized"), { statusCode: 401 }));
+      return next(
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
+      );
     const manager = req.manager;
     const PHONE_REGEX = /^[0-9]{10}$/;
     const IFSC_REGEX = /^[A-Z]{4}0[A-Z0-9]{6}$/;
     const ACCOUNT_REGEX = /^[0-9]{9,18}$/;
     const {
-      personal_contact, e_contact, marital_status, profile_image, office_location, designation, gender,
-      resume, aadhaar_card, pan_card, experience_letter,
-      bank_name, account_holder_name, account_number, ifsc_code, date_of_joining, date_of_birth,
+      personal_contact,
+      e_contact,
+      marital_status,
+      profile_image,
+      office_location,
+      designation,
+      gender,
+      resume,
+      aadhaar_card,
+      pan_card,
+      experience_letter,
+      bank_name,
+      account_holder_name,
+      account_number,
+      ifsc_code,
+      date_of_joining,
+      date_of_birth,
     } = req.body;
     let leaveUpdateRequired = false;
     if (date_of_joining !== undefined) {
@@ -1538,7 +2006,11 @@ const editprofilemanager = async (req, res, next) => {
       } else {
         const parsedDOJ = new Date(date_of_joining);
         if (isNaN(parsedDOJ.getTime()))
-          return next(Object.assign(new Error("Invalid date of joining"), { statusCode: 400 }));
+          return next(
+            Object.assign(new Error("Invalid date of joining"), {
+              statusCode: 400,
+            }),
+          );
         manager.date_of_joining = parsedDOJ;
       }
     }
@@ -1548,26 +2020,49 @@ const editprofilemanager = async (req, res, next) => {
       } else {
         const parsedDOB = new Date(date_of_birth);
         if (isNaN(parsedDOB.getTime()))
-          return next(Object.assign(new Error("Invalid date of birth"), { statusCode: 400 }));
+          return next(
+            Object.assign(new Error("Invalid date of birth"), {
+              statusCode: 400,
+            }),
+          );
         if (parsedDOB > new Date())
-          return next(Object.assign(new Error("Date of birth cannot be in the future"), { statusCode: 400 }));
+          return next(
+            Object.assign(new Error("Date of birth cannot be in the future"), {
+              statusCode: 400,
+            }),
+          );
         manager.date_of_birth = parsedDOB;
       }
     }
     if (personal_contact !== undefined) {
-      if (typeof personal_contact !== "string" || !PHONE_REGEX.test(personal_contact))
-        return next(Object.assign(new Error("Phone number must be a valid 10-digit number"), { statusCode: 400 }));
+      if (
+        typeof personal_contact !== "string" ||
+        !PHONE_REGEX.test(personal_contact)
+      )
+        return next(
+          Object.assign(
+            new Error("Phone number must be a valid 10-digit number"),
+            { statusCode: 400 },
+          ),
+        );
       manager.personal_contact = personal_contact;
     }
     if (e_contact !== undefined) {
       if (typeof e_contact !== "string" || !PHONE_REGEX.test(e_contact))
-        return next(Object.assign(new Error("Emergency contact must be a valid 10-digit number"), { statusCode: 400 }));
+        return next(
+          Object.assign(
+            new Error("Emergency contact must be a valid 10-digit number"),
+            { statusCode: 400 },
+          ),
+        );
       manager.e_contact = e_contact;
     }
     if (designation !== undefined) manager.designation = designation;
     if (gender !== undefined) {
       if (!["male", "female"].includes(gender))
-        return next(Object.assign(new Error("Invalid gender"), { statusCode: 400 }));
+        return next(
+          Object.assign(new Error("Invalid gender"), { statusCode: 400 }),
+        );
       if (gender !== manager.gender) {
         leaveUpdateRequired = true;
         manager.gender = gender;
@@ -1575,22 +2070,36 @@ const editprofilemanager = async (req, res, next) => {
     }
     if (marital_status !== undefined) {
       if (!["single", "married", "divorced"].includes(marital_status))
-        return next(Object.assign(new Error("Invalid marital status"), { statusCode: 400 }));
+        return next(
+          Object.assign(new Error("Invalid marital status"), {
+            statusCode: 400,
+          }),
+        );
       if (marital_status !== manager.marital_status) {
         leaveUpdateRequired = true;
         manager.marital_status = marital_status;
       }
     }
-   if (office_location !== undefined) {
-      if (typeof office_location !== "string" || !office_location.trim() || office_location.trim().length > 100)
+    if (office_location !== undefined) {
+      if (
+        typeof office_location !== "string" ||
+        !office_location.trim() ||
+        office_location.trim().length > 100
+      )
         return next(
-          Object.assign(new Error("Office location must be a valid"), { statusCode: 400 }),
+          Object.assign(new Error("Office location must be a valid"), {
+            statusCode: 400,
+          }),
         );
       manager.office_location = office_location.trim();
     }
     if (profile_image !== undefined) {
       if (typeof profile_image !== "string")
-        return next(Object.assign(new Error("Profile image must be a string"), { statusCode: 400 }));
+        return next(
+          Object.assign(new Error("Profile image must be a string"), {
+            statusCode: 400,
+          }),
+        );
       if (
         profile_image === "" ||
         profile_image === manager.profile_image ||
@@ -1598,53 +2107,101 @@ const editprofilemanager = async (req, res, next) => {
       ) {
         manager.profile_image = profile_image;
       } else
-        return next(Object.assign(new Error("Invalid avatar format"), { statusCode: 400 }));
+        return next(
+          Object.assign(new Error("Invalid avatar format"), {
+            statusCode: 400,
+          }),
+        );
     }
     if (resume !== undefined) {
       if (typeof resume !== "string")
-        return next(Object.assign(new Error("Resume must be a string"), { statusCode: 400 }));
+        return next(
+          Object.assign(new Error("Resume must be a string"), {
+            statusCode: 400,
+          }),
+        );
       manager.resume = resume;
     }
     if (aadhaar_card !== undefined) {
       if (typeof aadhaar_card !== "string")
-        return next(Object.assign(new Error("Aadhaar card must be a string"), { statusCode: 400 }));
+        return next(
+          Object.assign(new Error("Aadhaar card must be a string"), {
+            statusCode: 400,
+          }),
+        );
       manager.aadhaar_card = aadhaar_card;
     }
     if (pan_card !== undefined) {
       if (typeof pan_card !== "string")
-        return next(Object.assign(new Error("PAN card must be a string"), { statusCode: 400 }));
+        return next(
+          Object.assign(new Error("PAN card must be a string"), {
+            statusCode: 400,
+          }),
+        );
       manager.pan_card = pan_card;
     }
     if (experience_letter !== undefined) {
       if (typeof experience_letter !== "string")
-        return next(Object.assign(new Error("Experience letter must be a string"), { statusCode: 400 }));
+        return next(
+          Object.assign(new Error("Experience letter must be a string"), {
+            statusCode: 400,
+          }),
+        );
       manager.experience_letter = experience_letter;
     }
     if (bank_name !== undefined) {
       if (typeof bank_name !== "string" || bank_name.length > 100)
-        return next(Object.assign(new Error("Invalid bank name"), { statusCode: 400 }));
+        return next(
+          Object.assign(new Error("Invalid bank name"), { statusCode: 400 }),
+        );
       manager.bank_name = bank_name.trim();
     }
     if (account_holder_name !== undefined) {
-      if (typeof account_holder_name !== "string" || !account_holder_name.trim() || account_holder_name.length > 100)
-        return next(Object.assign(new Error("Invalid account holder name"), { statusCode: 400 }));
+      if (
+        typeof account_holder_name !== "string" ||
+        !account_holder_name.trim() ||
+        account_holder_name.length > 100
+      )
+        return next(
+          Object.assign(new Error("Invalid account holder name"), {
+            statusCode: 400,
+          }),
+        );
       manager.account_holder_name = account_holder_name.trim();
     }
     if (account_number !== undefined) {
-      if (typeof account_number !== "string" || !ACCOUNT_REGEX.test(account_number))
-        return next(Object.assign(new Error("Invalid account number"), { statusCode: 400 }));
+      if (
+        typeof account_number !== "string" ||
+        !ACCOUNT_REGEX.test(account_number)
+      )
+        return next(
+          Object.assign(new Error("Invalid account number"), {
+            statusCode: 400,
+          }),
+        );
       manager.account_number = account_number;
     }
     if (ifsc_code !== undefined) {
-      if (typeof ifsc_code !== "string" || !IFSC_REGEX.test(ifsc_code.toUpperCase()))
-        return next(Object.assign(new Error("Invalid IFSC code"), { statusCode: 400 }));
+      if (
+        typeof ifsc_code !== "string" ||
+        !IFSC_REGEX.test(ifsc_code.toUpperCase())
+      )
+        return next(
+          Object.assign(new Error("Invalid IFSC code"), { statusCode: 400 }),
+        );
       manager.ifsc_code = ifsc_code.toUpperCase();
     }
     manager.updatedAt = Date.now();
     await manager.save();
     if (leaveUpdateRequired) {
-      const ML = manager.gender === "female" && manager.marital_status === "married" ? 182 : 0;
-      const PL = manager.gender === "male" && manager.marital_status === "married" ? 7 : 0;
+      const ML =
+        manager.gender === "female" && manager.marital_status === "married"
+          ? 182
+          : 0;
+      const PL =
+        manager.gender === "male" && manager.marital_status === "married"
+          ? 7
+          : 0;
       await LeaveBalance.findOneAndUpdate(
         { employee: manager._id, organisation_id: manager.organisation_id },
         { $set: { ML, PL } },
@@ -1706,14 +2263,18 @@ const changepassword = async (req, res, next) => {
 const getattendance = async (req, res, next) => {
   try {
     if (!req.manager)
-      return next(Object.assign(new Error("Unauthorized"), { statusCode: 401 }));
+      return next(
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
+      );
     const attendance = await Attendance.find({
       employee: req.manager._id,
       organisation_id: req.manager.organisation_id,
     })
       .sort({ createdAt: -1 })
       .lean();
-    res.status(200).json({ success: true, count: attendance.length, attendance });
+    res
+      .status(200)
+      .json({ success: true, count: attendance.length, attendance });
   } catch (error) {
     next(error);
   }
@@ -1721,12 +2282,34 @@ const getattendance = async (req, res, next) => {
 
 const managerSubmitTicket = async (req, res, next) => {
   try {
-    const { type, category, subCategory, title, description, incidentDate, incidentLocation, witnessNames, severity, isAnonymous, againstId, againstModel, attachments } = req.body;
+    const {
+      type,
+      category,
+      subCategory,
+      title,
+      description,
+      incidentDate,
+      incidentLocation,
+      witnessNames,
+      severity,
+      isAnonymous,
+      againstId,
+      againstModel,
+      attachments,
+    } = req.body;
     if (!req.manager)
       return res.status(401).json({ message: "Not authenticated" });
     const ticket = await Ticket.create({
-      organisation_id: req.manager.organisation_id, type, category, subCategory, title, description,
-      incidentDate, incidentLocation, witnessNames: witnessNames || [], severity: severity || "medium",
+      organisation_id: req.manager.organisation_id,
+      type,
+      category,
+      subCategory,
+      title,
+      description,
+      incidentDate,
+      incidentLocation,
+      witnessNames: witnessNames || [],
+      severity: severity || "medium",
       isAnonymous: isAnonymous || false,
       submittedBy: isAnonymous ? null : req.manager._id,
       submitterModel: isAnonymous ? null : "Manager",
@@ -1776,16 +2359,29 @@ const managerRateTicket = async (req, res, next) => {
     const { rating, feedback } = req.body;
     if (!req.manager)
       return res.status(401).json({ message: "Not authenticated" });
-    const ticket = await Ticket.findOne({ ticketNumber, submittedBy: req.manager._id, organisation_id: req.manager.organisation_id });
+    const ticket = await Ticket.findOne({
+      ticketNumber,
+      submittedBy: req.manager._id,
+      organisation_id: req.manager.organisation_id,
+    });
     if (!ticket) return res.status(404).json({ message: "Ticket not found" });
     if (!["resolved", "closed"].includes(ticket.status))
-      return res.status(400).json({ message: "Can only rate resolved or closed tickets" });
+      return res
+        .status(400)
+        .json({ message: "Can only rate resolved or closed tickets" });
     if (ticket.submitterRating)
-      return res.status(400).json({ message: "You have already rated this ticket" });
+      return res
+        .status(400)
+        .json({ message: "You have already rated this ticket" });
     ticket.submitterRating = rating;
     ticket.submitterFeedback = feedback;
     ticket.ratedAt = new Date();
-    ticket.timeline.push({ action: "rating_submitted", note: `Submitter rated resolution ${rating}/5.`, byModel: "System", byName: "Submitter" });
+    ticket.timeline.push({
+      action: "rating_submitted",
+      note: `Submitter rated resolution ${rating}/5.`,
+      byModel: "System",
+      byName: "Submitter",
+    });
     await ticket.save();
     res.json({ success: true, message: "Rating submitted. Thank you." });
   } catch (err) {
@@ -1798,8 +2394,16 @@ const managerGetTicketDetail = async (req, res, next) => {
     const { ticketNumber } = req.params;
     if (!req.manager)
       return res.status(401).json({ message: "Not authenticated" });
-    const ticket = await Ticket.findOne({ ticketNumber, submittedBy: req.manager._id, organisation_id: req.manager.organisation_id, isDeleted: false })
-      .populate("submittedBy", "f_name l_name work_email department designation")
+    const ticket = await Ticket.findOne({
+      ticketNumber,
+      submittedBy: req.manager._id,
+      organisation_id: req.manager.organisation_id,
+      isDeleted: false,
+    })
+      .populate(
+        "submittedBy",
+        "f_name l_name work_email department designation",
+      )
       .populate("against", "f_name l_name work_email department designation")
       .select("-internalNotes")
       .lean();
@@ -1813,7 +2417,9 @@ const managerGetTicketDetail = async (req, res, next) => {
 // Walks up a manager's reporting chain (manager -> manager -> ... -> admin)
 // to find the specific Admin they ultimately report to. Guards against cycles.
 const resolveManagerRootAdmin = (managers, admins, startManagerId) => {
-  let current = managers.find((m) => m._id.toString() === startManagerId.toString());
+  let current = managers.find(
+    (m) => m._id.toString() === startManagerId.toString(),
+  );
   const visited = new Set();
 
   while (current && current.reporting_manager) {
@@ -1822,11 +2428,17 @@ const resolveManagerRootAdmin = (managers, admins, startManagerId) => {
     visited.add(key);
 
     if (current.reporting_manager_model === "Admin") {
-      return admins.find((a) => a._id.toString() === current.reporting_manager.toString()) || null;
+      return (
+        admins.find(
+          (a) => a._id.toString() === current.reporting_manager.toString(),
+        ) || null
+      );
     }
 
     if (current.reporting_manager_model === "Manager") {
-      current = managers.find((m) => m._id.toString() === current.reporting_manager.toString());
+      current = managers.find(
+        (m) => m._id.toString() === current.reporting_manager.toString(),
+      );
     } else {
       return null;
     }
@@ -1844,9 +2456,10 @@ const getOrgInfoForManager = async (req, res, next) => {
       });
     }
 
-    const manager = await managermodel.findById(req.manager._id)
+    const manager = await managermodel
+      .findById(req.manager._id)
       .select(
-        "f_name l_name empid work_email designation department office_location organisation_id profile_image"
+        "f_name l_name empid work_email designation department office_location organisation_id profile_image",
       )
       .lean();
 
@@ -1896,7 +2509,7 @@ const getOrgInfoForManager = async (req, res, next) => {
             $set: {
               organisation_id: superAdmin._id,
             },
-          }
+          },
         );
       }
     }
@@ -1913,9 +2526,23 @@ const getOrgInfoForManager = async (req, res, next) => {
     // Same pipeline as the SuperAdmin org chart: send flat lists with their
     // reporting fields, the page builds the tree (co-admin = Admin reporting to an Admin).
     const [admins, managers, employees] = await Promise.all([
-      AdminModel.find({ organisation_id, working_status: WORKING }).select("empid f_name l_name work_email designation department office_location role reporting_manager reporting_manager_model profile_image").lean(),
-      managermodel.find({ organisation_id, working_status: WORKING }).select("empid f_name l_name work_email designation department office_location role reporting_manager reporting_manager_model profile_image").lean(),
-      usermodel.find({ organisation_id, working_status: WORKING }).select("empid f_name l_name work_email designation department office_location Under_manager profile_image").lean(),
+      AdminModel.find({ organisation_id, working_status: WORKING })
+        .select(
+          "empid f_name l_name work_email designation department office_location role reporting_manager reporting_manager_model profile_image",
+        )
+        .lean(),
+      managermodel
+        .find({ organisation_id, working_status: WORKING })
+        .select(
+          "empid f_name l_name work_email designation department office_location role reporting_manager reporting_manager_model profile_image",
+        )
+        .lean(),
+      usermodel
+        .find({ organisation_id, working_status: WORKING })
+        .select(
+          "empid f_name l_name work_email designation department office_location Under_manager profile_image employeeType teamLeadId",
+        )
+        .lean(),
     ]);
 
     return res.status(200).json({
@@ -1957,8 +2584,10 @@ const buildManagerTree = (managers, parentId, parentModel, employees) => {
   return managers
     .filter((mgr) => {
       if (!mgr.reporting_manager) return false;
-      return mgr.reporting_manager.toString() === parentId.toString() &&
-        mgr.reporting_manager_model === parentModel;
+      return (
+        mgr.reporting_manager.toString() === parentId.toString() &&
+        mgr.reporting_manager_model === parentModel
+      );
     })
     .map((mgr) => ({
       id: mgr._id,
@@ -1983,14 +2612,14 @@ const buildManagerTree = (managers, parentId, parentModel, employees) => {
       subManagers: buildManagerTree(managers, mgr._id, "Manager", employees),
     }));
 };
- 
+
 const buildManagerTreeWithCurrentFlags = (
   managers,
   parentId,
   parentModel,
   employees,
   currentManagerId,
-  currentEmployeeId
+  currentEmployeeId,
 ) => {
   return managers
     .filter((mgr) => {
@@ -2016,7 +2645,7 @@ const buildManagerTreeWithCurrentFlags = (
         ? employees.some(
             (e) =>
               e.Under_manager?.toString() === mgr._id.toString() &&
-              e._id.toString() === currentEmployeeId.toString()
+              e._id.toString() === currentEmployeeId.toString(),
           )
         : false,
       employees: employees
@@ -2039,7 +2668,7 @@ const buildManagerTreeWithCurrentFlags = (
         "Manager",
         employees,
         currentManagerId,
-        currentEmployeeId
+        currentEmployeeId,
       ),
     }));
 };
@@ -2085,7 +2714,7 @@ module.exports = {
   managerRateTicket,
   managerGetTicketDetail,
   getOrgInfoForManager,
-  getforwardedleaves, 
+  getforwardedleaves,
   forwardLeaveUpChain,
-  getmyleavehistory
+  getmyleavehistory,
 };

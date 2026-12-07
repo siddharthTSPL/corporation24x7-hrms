@@ -104,8 +104,12 @@ const userSchema = new mongoose.Schema(
     // NEW: Employee sub-role
     employeeType: {
       type: String,
-      enum: ["Regular Employee", "Team Lead"],
+      enum: ["Regular Employee", "Team Lead", "Manager"],
       default: "Regular Employee",
+    },
+    isTeamLead: {
+      type: Boolean,
+      default: false
     },
 
     designation: {

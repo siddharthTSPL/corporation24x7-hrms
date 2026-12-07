@@ -1040,7 +1040,7 @@ const getallemployee = async (req, res, next) => {
     const [users, managers] = await Promise.all([
       Usermodel.find({ organisation_id, working_status: "working" })
         .select(
-          "empid uid f_name l_name work_email role department designation office_location Under_manager organisation_id gender e_contact personal_contact profile_image"
+          "empid uid f_name l_name work_email role department designation office_location Under_manager organisation_id gender e_contact personal_contact profile_image employeeType teamLeadId"
         )
         .populate({
           path: "Under_manager",
@@ -4815,6 +4815,19 @@ const getAttendanceHistory = async (req, res, next) => {
 // `const buildManagerTree = (...) => { ... };` in your controller with this block.
 // (These two functions sit next to each other in the file; buildManagerTreeWithCurrentFlags comes right after.)
 
+const mapOrgEmployee = (emp) => ({
+  id: emp._id,
+  empid: emp.empid,
+  name: `${emp.f_name} ${emp.l_name}`,
+  email: emp.work_email,
+  designation: emp.designation,
+  department: emp.department,
+  profile_image: emp.profile_image || null,
+  employeeType: emp.employeeType || "Regular Employee",
+  isTeamLead: emp.employeeType === "Team Lead",
+  teamLeadId: emp.teamLeadId || null,
+});
+
 const getOrgInfo = async (req, res, next) => {
   try {
     if (!req.admin)
@@ -4822,7 +4835,7 @@ const getOrgInfo = async (req, res, next) => {
 
     const currentAdmin = await Adminmodel.findById(req.admin._id)
       .select(
-        "empid f_name l_name work_email designation department office_location organisation_id profile_image reporting_manager reporting_manager_model"
+        "empid f_name l_name work_email designation department office_location organisation_id profile_image reporting_manager reporting_manager_model",
       )
       .lean();
 
@@ -4832,26 +4845,29 @@ const getOrgInfo = async (req, res, next) => {
         .json({ success: false, message: "Admin not found" });
 
     const organisation_id = currentAdmin.organisation_id;
-    const chartAdmin = currentAdmin.reporting_manager_model === "Admin" && currentAdmin.reporting_manager
-      ? await Adminmodel.findOne({
-          _id: currentAdmin.reporting_manager,
-          organisation_id,
-        })
-          .select(
-            "empid f_name l_name work_email designation department office_location organisation_id profile_image reporting_manager reporting_manager_model"
-          )
-          .lean() || currentAdmin
-      : currentAdmin;
+    const chartAdmin =
+      currentAdmin.reporting_manager_model === "Admin" &&
+      currentAdmin.reporting_manager
+        ? (await Adminmodel.findOne({
+            _id: currentAdmin.reporting_manager,
+            organisation_id,
+          })
+            .select(
+              "empid f_name l_name work_email designation department office_location organisation_id profile_image reporting_manager reporting_manager_model",
+            )
+            .lean()) || currentAdmin
+        : currentAdmin;
 
     const superAdmin = await SuperAdminModel.findById(organisation_id)
       .select("f_name l_name email organisation_name profile_image")
       .lean();
 
-    const isWorking = (p) => !p.working_status || p.working_status === "working";
+    const isWorking = (p) =>
+      !p.working_status || p.working_status === "working";
 
     const allManagers = await Managermodel.find({ organisation_id })
       .select(
-        "empid f_name l_name work_email designation department office_location reporting_manager reporting_manager_model profile_image working_status"
+        "empid f_name l_name work_email designation department office_location reporting_manager reporting_manager_model profile_image working_status",
       )
       .lean();
 
@@ -4861,13 +4877,13 @@ const getOrgInfo = async (req, res, next) => {
       reporting_manager_model: "Admin",
     })
       .select(
-        "empid f_name l_name work_email designation department office_location profile_image working_status"
+        "empid f_name l_name work_email designation department office_location profile_image working_status",
       )
       .lean();
 
     const coAdmins = allCoAdmins.filter(isWorking);
     const deadAdminIds = new Set(
-      allCoAdmins.filter((a) => !isWorking(a)).map((a) => String(a._id))
+      allCoAdmins.filter((a) => !isWorking(a)).map((a) => String(a._id)),
     );
     const mgrById = new Map(allManagers.map((m) => [String(m._id), m]));
 
@@ -4893,7 +4909,11 @@ const getOrgInfo = async (req, res, next) => {
 
     const managers = allManagers.filter(isWorking).map((m) => {
       const r = resolveParent(m);
-      return { ...m, reporting_manager: r.id, reporting_manager_model: r.model };
+      return {
+        ...m,
+        reporting_manager: r.id,
+        reporting_manager_model: r.model,
+      };
     });
 
     const resolveEmpManager = (managerId) => {
@@ -4915,41 +4935,43 @@ const getOrgInfo = async (req, res, next) => {
         Under_manager: { $in: allManagers.map((m) => m._id) },
       })
         .select(
-          "empid f_name l_name work_email designation department office_location Under_manager profile_image"
+          "empid f_name l_name work_email designation department office_location Under_manager profile_image employeeType teamLeadId",
         )
         .lean()
     )
       .map((e) => ({ ...e, Under_manager: resolveEmpManager(e.Under_manager) }))
       .filter((e) => e.Under_manager);
 
-    const makeAdminManagers = (adminId) => managers
-      .filter((mgr) =>
-        mgr.reporting_manager &&
-        mgr.reporting_manager.toString() === adminId.toString() &&
-        mgr.reporting_manager_model === "Admin"
-      )
-      .map((mgr) => ({
-        id: mgr._id,
-        empid: mgr.empid,
-        name: `${mgr.f_name} ${mgr.l_name}`,
-        email: mgr.work_email,
-        designation: mgr.designation,
-        department: mgr.department,
-        office_location: mgr.office_location,
-        profile_image: mgr.profile_image || null,
-        employees: employees
-          .filter((emp) => emp.Under_manager?.toString() === mgr._id.toString())
-          .map((emp) => ({
-            id: emp._id,
-            empid: emp.empid,
-            name: `${emp.f_name} ${emp.l_name}`,
-            email: emp.work_email,
-            designation: emp.designation,
-            department: emp.department,
-            profile_image: emp.profile_image || null,
-          })),
-        subManagers: buildManagerTree(managers, mgr._id, "Manager", employees),
-      }));
+    const makeAdminManagers = (adminId) =>
+      managers
+        .filter(
+          (mgr) =>
+            mgr.reporting_manager &&
+            mgr.reporting_manager.toString() === adminId.toString() &&
+            mgr.reporting_manager_model === "Admin",
+        )
+        .map((mgr) => ({
+          id: mgr._id,
+          empid: mgr.empid,
+          name: `${mgr.f_name} ${mgr.l_name}`,
+          email: mgr.work_email,
+          designation: mgr.designation,
+          department: mgr.department,
+          office_location: mgr.office_location,
+          profile_image: mgr.profile_image || null,
+          employees: employees
+            .filter(
+              (emp) => emp.Under_manager?.toString() === mgr._id.toString(),
+            )
+            .map(mapOrgEmployee),
+          subManagers: buildManagerTree(
+            managers,
+            mgr._id,
+            "Manager",
+            employees,
+          ),
+          
+        }));
 
     const rootManagers = makeAdminManagers(chartAdmin._id);
     const hasSingleCoAdmin = coAdmins.length === 1;
@@ -4981,15 +5003,7 @@ const getOrgInfo = async (req, res, next) => {
         profile_image: mgr.profile_image || null,
         employees: employees
           .filter((emp) => emp.Under_manager?.toString() === mgr._id.toString())
-          .map((emp) => ({
-            id: emp._id,
-            empid: emp.empid,
-            name: `${emp.f_name} ${emp.l_name}`,
-            email: emp.work_email,
-            designation: emp.designation,
-            department: emp.department,
-            profile_image: emp.profile_image || null,
-          })),
+          .map(mapOrgEmployee),
         subManagers: buildManagerTree(managers, mgr._id, "Manager", employees),
       }));
     const topLevelManagers = [
@@ -5015,7 +5029,8 @@ const getOrgInfo = async (req, res, next) => {
         empid: chartAdmin.empid,
         name: `${chartAdmin.f_name} ${chartAdmin.l_name}`,
         email: chartAdmin.work_email,
-        isCurrentUser: chartAdmin._id.toString() === currentAdmin._id.toString(),
+        isCurrentUser:
+          chartAdmin._id.toString() === currentAdmin._id.toString(),
         designation: chartAdmin.designation,
         department: chartAdmin.department,
         office_location: chartAdmin.office_location,
@@ -5049,16 +5064,7 @@ const buildManagerTree = (managers, parentId, parentModel, employees) => {
       profile_image: mgr.profile_image || null,
       employees: employees
         .filter((emp) => emp.Under_manager?.toString() === mgr._id.toString())
-        .map((emp) => ({
-          id: emp._id,
-          empid: emp.empid,
-          name: `${emp.f_name} ${emp.l_name}`,
-          email: emp.work_email,
-          designation: emp.designation,
-          department: emp.department,
-          profile_image: emp.profile_image || null,
-          isCurrentUser: false,
-        })),
+        .map((emp) => ({ ...mapOrgEmployee(emp), isCurrentUser: false })),
       subManagers: buildManagerTree(managers, mgr._id, "Manager", employees),
     }));
 };

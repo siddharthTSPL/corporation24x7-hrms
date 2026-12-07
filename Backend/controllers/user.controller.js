@@ -1,5 +1,9 @@
 const usermodel = require("../Models/user.model");
-const { assertOrgAccess, findActiveTalentLicense, peekStorageStatus } = require("../utils/planAccess");
+const {
+  assertOrgAccess,
+  findActiveTalentLicense,
+  peekStorageStatus,
+} = require("../utils/planAccess");
 const { invalidateUserCache } = require("../middleware/cache/cache.middleware");
 const Leave = require("../Models/leave.model");
 const { resolveCustomRouting } = require("../utils/approvalFlow.utils");
@@ -820,11 +824,18 @@ const getallleavehistory = async (req, res, next) => {
   );
   const leavesWithApproverRole = leaves.map((leave) => ({
     ...leave,
-    approvedByRoleLabel: leave.approvedByModel === "Admin"
-      ? coAdminApproverIds.has(String(leave.approvedBy)) ? "Co-Admin" : "Admin"
-      : leave.approvedByModel || null,
+    approvedByRoleLabel:
+      leave.approvedByModel === "Admin"
+        ? coAdminApproverIds.has(String(leave.approvedBy))
+          ? "Co-Admin"
+          : "Admin"
+        : leave.approvedByModel || null,
   }));
-  res.status(200).json({ success: true, count: leaves.length, leaves: leavesWithApproverRole });
+  res.status(200).json({
+    success: true,
+    count: leaves.length,
+    leaves: leavesWithApproverRole,
+  });
 };
 
 const showannouncements = async (req, res, next) => {
@@ -884,10 +895,14 @@ const getme = async (req, res, next) => {
       revieweeRoleModel: "User",
       organisation_id,
     })
-      .populate({ path: "reviewer", select: "f_name l_name work_email role profile_image" })
+      .populate({
+        path: "reviewer",
+        select: "f_name l_name work_email role profile_image",
+      })
       .populate({
         path: "reviewee",
-        select: "f_name l_name work_email role designation department profile_image",
+        select:
+          "f_name l_name work_email role designation department profile_image",
       })
       .lean(),
   ]);
@@ -1359,9 +1374,22 @@ const getOrgInfo = async (req, res, next) => {
     // Same pipeline as the SuperAdmin org chart: send flat lists with their
     // reporting fields, the page builds the tree (co-admin = Admin reporting to an Admin).
     const [admins, managers, employees] = await Promise.all([
-      Adminmodel.find({ organisation_id, working_status: WORKING }).select("empid f_name l_name work_email designation department office_location role reporting_manager reporting_manager_model profile_image").lean(),
-      Managermodel.find({ organisation_id, working_status: WORKING }).select("empid f_name l_name work_email designation department office_location role reporting_manager reporting_manager_model profile_image").lean(),
-      usermodel.find({ organisation_id, working_status: WORKING }).select("empid f_name l_name work_email designation department office_location Under_manager profile_image").lean(),
+      Adminmodel.find({ organisation_id, working_status: WORKING })
+        .select(
+          "empid f_name l_name work_email designation department office_location role reporting_manager reporting_manager_model profile_image",
+        )
+        .lean(),
+      Managermodel.find({ organisation_id, working_status: WORKING })
+        .select(
+          "empid f_name l_name work_email designation department office_location role reporting_manager reporting_manager_model profile_image",
+        )
+        .lean(),
+      usermodel
+        .find({ organisation_id, working_status: WORKING })
+        .select(
+          "empid f_name l_name work_email designation department office_location Under_manager profile_image employeeType teamLeadId",
+        )
+        .lean(),
     ]);
 
     return res.status(200).json({

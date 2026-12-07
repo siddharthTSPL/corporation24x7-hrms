@@ -117,26 +117,56 @@ const empNode = (e) => ({
   key: `e-${e.id}`,
   kind: "emp",
   name: e.name,
-  lines: [e.department ? getDepartmentName(e.department) : "—", e.designation || "—"],
+  lines: [
+    e.department ? getDepartmentName(e.department) : "—",
+    e.designation || "—",
+  ],
   empid: e.empid || "—",
   image: e.profile_image,
-  hay: [e.department, e.designation],
+  isTeamLead: e.isTeamLead === true || e.employeeType === "Team Lead",
+  hay: [e.department, e.designation, e.employeeType],
   children: [],
 });
 
-const mgrNode = (m) => ({
-  key: `m-${m.id}`,
-  kind: "mgr",
-  name: m.name,
-  lines: [m.department ? getDepartmentName(m.department) : "—", m.designation || "—"],
-  empid: m.empid || "—",
-  image: m.profile_image,
-  hay: [m.department, m.designation],
-  children: [
-    ...(m.subManagers || []).map(mgrNode),
-    ...(m.employees || []).map(empNode),
-  ],
-});
+const mgrNode = (m) => {
+  const all = m.employees || [];
+  const tlIds = new Set(
+    all.filter((e) => e.isTeamLead).map((e) => String(e.id)),
+  );
+
+  // Members whose Team Lead is under the same manager nest under that TL;
+  // everyone else stays directly under the manager (nobody disappears).
+  const direct = all.filter(
+    (e) => e.isTeamLead || !tlIds.has(String(e.teamLeadId)),
+  );
+
+  return {
+    key: `m-${m.id}`,
+    kind: "mgr",
+    name: m.name,
+    lines: [
+      m.department ? getDepartmentName(m.department) : "—",
+      m.designation || "—",
+    ],
+    empid: m.empid || "—",
+    image: m.profile_image,
+    hay: [m.department, m.designation],
+    children: [
+      ...(m.subManagers || []).map(mgrNode),
+      ...direct.map((e) => {
+        const node = empNode(e);
+        if (node.isTeamLead) {
+          node.children = all
+            .filter(
+              (x) => !x.isTeamLead && String(x.teamLeadId) === String(e.id),
+            )
+            .map(empNode);
+        }
+        return node;
+      }),
+    ],
+  };
+};
 
 function buildAdminTree(data) {
   if (!data) return null;
@@ -146,7 +176,10 @@ function buildAdminTree(data) {
     kind: "admin",
     isYou: !!co.isCurrentUser,
     name: co.name,
-    lines: [co.department ? getDepartmentName(co.department) : "—", co.designation || "—"],
+    lines: [
+      co.department ? getDepartmentName(co.department) : "—",
+      co.designation || "—",
+    ],
     empid: co.empid || "—",
     image: co.profile_image,
     hay: [co.department, co.designation],
@@ -160,7 +193,9 @@ function buildAdminTree(data) {
         isYou: !!data.admin.isCurrentUser,
         name: data.admin.name,
         lines: [
-          data.admin.department ? getDepartmentName(data.admin.department) : "—",
+          data.admin.department
+            ? getDepartmentName(data.admin.department)
+            : "—",
           data.admin.designation || "—",
         ],
         empid: data.admin.empid || "—",
