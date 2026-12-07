@@ -121,6 +121,7 @@ function buildOrgTree({ data, lines, mark }) {
     return {
       key,
       kind: "mgr",
+      role: m.role || "manager",
       isYou: mark.mgr(m),
       name: fullName(m),
       lines: lines(m),
@@ -532,12 +533,12 @@ export default function OrganizationPageManager() {
             ref={chartRef}
             onScroll={() => syncScroll(chartRef.current, barRef.current)}
             className="mgr-scroll w-full max-w-full min-w-0 bg-white"
-            style={{ overflowX: "auto", overflowY: "hidden" }}
+            style={{ overflowX: "hidden", overflowY: "visible" }}
           >
             <div
               ref={exportRef}
               className="bg-white py-6 px-3 sm:p-9"
-              style={{ width: "max-content", minWidth: "100%" }}
+              style={{ width: "100%", minWidth: 0 }}
             >
               <OrgTreeView
                 root={root}

@@ -127,6 +127,7 @@ const empNode = (e) => ({
 const mgrNode = (m) => ({
   key: `m-${m.id}`,
   kind: "mgr",
+  role: m.role || "manager",
   name: m.name,
   lines: [m.department ? getDepartmentName(m.department) : "—", m.designation || "—"],
   empid: m.empid || "—",
@@ -576,14 +577,14 @@ export default function OrganizationPageAdmin() {
             style={{
               width: "100%",
               maxWidth: "100%",
-              overflowX: "auto",
-              overflowY: "hidden",
+              overflowX: "hidden",
+              overflowY: "visible",
             }}
           >
             <div
               ref={exportRef}
               className="bg-white px-4 sm:px-10 py-7 sm:py-9"
-              style={{ width: "max-content", minWidth: "100%" }}
+              style={{ width: "100%", minWidth: 0 }}
             >
               <OrgTreeView
                 root={root}

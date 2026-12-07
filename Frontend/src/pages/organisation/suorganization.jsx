@@ -762,6 +762,7 @@ function buildOrgTree({ superAdmin, admins, managers, employees, open }) {
     return {
       key,
       kind: "mgr",
+      role: m.role || "manager",
       name: fullName(m),
       initials: getInitials(m.f_name, m.l_name),
       lines: [m.department ? getDepartmentName(m.department) : "—", m.designation || "—"],
@@ -1431,17 +1432,17 @@ export default function SuperAdminOrgChart() {
             </span>
           </div>
 
-          {/* Scroll viewport: width is capped to the page, extra width scrolls INSIDE this block (horizontal only) */}
+          {/* The chart stays within the page width; the page itself scrolls vertically. */}
           <div
             ref={treeRef}
             onScroll={() => syncScroll(treeRef.current, barRef.current)}
             className="su-scroll w-full max-w-full min-w-0 bg-white"
-            style={{ overflowX: "auto", overflowY: "hidden" }}
+            style={{ overflowX: "hidden", overflowY: "visible" }}
           >
             <div
               ref={exportRef}
               className="bg-white p-3 sm:p-6 lg:p-8"
-              style={{ width: "max-content", minWidth: "100%" }}
+              style={{ width: "100%", minWidth: 0 }}
             >
               <OrgTree
                 root={root}
