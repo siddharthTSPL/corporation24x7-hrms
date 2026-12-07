@@ -116,9 +116,10 @@ async function run({ def, ctx, rawFilters, page = 1, pageSize = 25, search = "",
       return v != null && !(v instanceof Date) && String(v).toLowerCase().includes(term);
     }));
   }
-  const sortCol = sort?.key && def.columns.find((c) => c.key === sort.key);
+  const effectiveSort = sort || def.defaultSort;
+  const sortCol = effectiveSort?.key && def.columns.find((c) => c.key === effectiveSort.key);
   if (sortCol) {
-    const dir = sort.dir === "desc" ? -1 : 1;
+    const dir = effectiveSort.dir === "desc" ? -1 : 1;
     view = [...view].sort((a, b) => dir * cmp(sortCol, a, b));
   }
 

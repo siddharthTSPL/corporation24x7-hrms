@@ -16,6 +16,7 @@ const monthOffsetIST = (n) => {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 };
 const todayIST = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+const defaultSortFor = (report) => report.defaultSort || null;
 
 const defaultsFor = (report) => {
   const v = {};
@@ -36,7 +37,7 @@ export default function ReportRunner({ report }) {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [search, setSearch] = useState("");
-  const [sort, setSort] = useState(null);
+  const [sort, setSort] = useState(() => defaultSortFor(report));
   const [view, setView] = useState("table");
   const [filtersOpen, setFiltersOpen] = useState(true);
   const run = useRunReport();
@@ -63,11 +64,12 @@ export default function ReportRunner({ report }) {
     if (window.innerWidth < 768) setFiltersOpen(false);
     setPage(1);
     setSearch("");
-    setSort(null);
-    fetchPage({ page: 1, search: "", sort: null }, true, values);
+    const defaultSort = defaultSortFor(report);
+    setSort(defaultSort);
+    fetchPage({ page: 1, search: "", sort: defaultSort }, true, values);
   };
 
-  const clear = () => { setValues(defaultsFor(report)); setApplied(null); setResult(null); setError(""); setPage(1); setSearch(""); setSort(null); };
+  const clear = () => { setValues(defaultsFor(report)); setApplied(null); setResult(null); setError(""); setPage(1); setSearch(""); setSort(defaultSortFor(report)); };
 
   // paging / search / sorting re-use the server's short-lived cache (no full re-run)
   useEffect(() => {
@@ -87,7 +89,14 @@ export default function ReportRunner({ report }) {
   const cols = result?.columns || [];
   const meta = result?.meta;
   const pg = result?.pagination;
-  const toggleSort = (key) => { setPage(1); setSort((s) => (s?.key === key ? (s.dir === "asc" ? { key, dir: "desc" } : null) : { key, dir: "asc" })); };
+  const toggleSort = (key) => {
+    setPage(1);
+    setSort((current) => {
+      if (current?.key !== key) return { key, dir: "asc" };
+      if (current.dir === "asc") return { key, dir: "desc" };
+      return defaultSortFor(report);
+    });
+  };
 
   const empty = useMemo(() => result && result.empty, [result]);
 

@@ -1,7 +1,7 @@
 const { loadPeople } = require("../engine/people");
 const { parseMonthStrict, startOfISTDay, istDateFromYMD, getISTDateParts } = require("../engine/dates");
 const { dayRowsByPerson, dayPaidValue } = require("./_attendanceSource");
-const { F, round2, monthText } = require("./_shared");
+const { F, NAME_ASC_SORT, sortPeopleByName, round2, monthText } = require("./_shared");
 
 const curMonth = () => { const p = getISTDateParts(new Date()); return `${p.year}-${String(p.month).padStart(2, "0")}`; };
 const MAX_PEOPLE = 5000;
@@ -48,6 +48,7 @@ module.exports = {
   key: "monthly-attendance-summary",
   name: "Monthly Attendance Summary",
   category: "attendance",
+  defaultSort: NAME_ASC_SORT,
   sensitive: false,
   description: "Working days, present, absent, approved leave days and attendance percentage per employee for a month.",
   filters: [
@@ -82,7 +83,9 @@ module.exports = {
     const first = istDateFromYMD(year, month, 1);
     const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
     const last = istDateFromYMD(year, month, lastDay);
-    const people = (await loadPeople(ctx, { department: f.department, employeeIds: f.employees, includeSuperAdmin: false }));
+    const people = sortPeopleByName(
+      await loadPeople(ctx, { department: f.department, employeeIds: f.employees, includeSuperAdmin: false }),
+    );
     if (people.length > MAX_PEOPLE) {
       const err = new Error(`Too many employees (${people.length}). Filter by department first.`);
       err.statusCode = 422;

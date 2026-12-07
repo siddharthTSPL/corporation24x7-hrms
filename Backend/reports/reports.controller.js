@@ -11,7 +11,8 @@ const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).cat
 const accessFor = (ctx, def) => evaluateAccess({ actorModel: ctx.actor.model, role: ctx.actor.role, perms: ctx.perms }, def);
 const serialize = (def) => ({
   key: def.key, name: def.name, category: def.category, description: def.description,
-  sensitive: !!def.sensitive, chart: def.chart || null, filters: def.filters, notes: def.notes || [],
+  sensitive: !!def.sensitive, chart: def.chart || null, defaultSort: def.defaultSort || null,
+  filters: def.filters, notes: def.notes || [],
   columns: def.columns.map(({ key, header, type }) => ({ key, header, type })),
 });
 

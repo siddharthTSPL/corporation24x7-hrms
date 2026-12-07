@@ -20,7 +20,32 @@ const F = {
   employees: { key: "employees", label: "Employee", type: "employees", lookup: "employees" },
 };
 
+const NAME_ASC_SORT = { key: "name", dir: "asc" };
+const sortPeopleByName = (people) =>
+  [...people].sort(
+    (a, b) =>
+      String(a.name || "").localeCompare(String(b.name || ""), undefined, {
+        numeric: true,
+        sensitivity: "base",
+      }) ||
+      String(a.uid || "").localeCompare(String(b.uid || ""), undefined, {
+        numeric: true,
+        sensitivity: "base",
+      }),
+  );
+
 const periodText = (from, to) => (from && to ? `${from} to ${to}` : from || to || "All dates");
 const monthText = (m) => { const [y, mo] = String(m).split("-"); return fmtPeriod(Number(y), Number(mo)); };
 
-module.exports = { round2, batches, employmentStatus, STATUS_LABEL, F, periodText, monthText, BATCH };
+module.exports = {
+  round2,
+  batches,
+  employmentStatus,
+  STATUS_LABEL,
+  F,
+  NAME_ASC_SORT,
+  sortPeopleByName,
+  periodText,
+  monthText,
+  BATCH,
+};
