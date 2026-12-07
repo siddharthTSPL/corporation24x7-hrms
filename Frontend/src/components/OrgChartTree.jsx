@@ -357,7 +357,7 @@ export const TREE_STYLES = `
   .ot-children::before { content:""; position:absolute; z-index:0; top:0; bottom:0; left:50%; border-left:1.5px solid var(--ot-line); }
 
   /* ---------- card ---------- */
-  .ot-cardwrap { position:relative; z-index:1; flex-shrink:0; }
+  .ot-cardwrap { position:relative; z-index:1; flex-shrink:0; max-width:100%; min-width:0; }
   /* Only the Super Admin / organisation node is highlighted in black; everyone else uses the theme colour */
   .ot-cardwrap--root { --ot-acc:#0f172a; --ot-ring:rgba(15,23,42,.12); }
   .ot-card {
@@ -586,7 +586,7 @@ function TreeNode({ node }) {
 
   return (
     <div className="ot-node">
-      <OrgCard node={node} />
+      <OrgCard node={node} emp={node.kind === "emp"} />
       {showKids &&
         <>
           <div className="ot-stem" />
@@ -612,7 +612,7 @@ function SkeletonTree() {
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 24 }}>
       <div style={box(176, 104)} />
-      <div style={{ display: "flex", gap: 20 }}>
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 20 }}>
         {[1, 2, 3].map((i) => (
           <div key={i} style={box(176, 96)} />
         ))}
