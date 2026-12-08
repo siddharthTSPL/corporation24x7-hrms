@@ -330,10 +330,10 @@ const runHealthChecks = async ({ deep = false, fix = AUTOFIX_DEFAULT, mail = tru
 if (process.env.HEALTH_MONITOR !== "off") {
   cron.schedule("*/15 * * * *", () => runHealthChecks().catch((e) => console.error("[Health] quick run failed:", e.message)), { timezone: "Asia/Kolkata" });
   cron.schedule("0 8 * * *", () => runHealthChecks({ deep: true }).catch((e) => console.error("[Health] deep run failed:", e.message)), { timezone: "Asia/Kolkata" });
-  if (process.env.HOURLY_DIGEST !== "off") {
+  if (process.env.HOURLY_DIGEST === "on") {
     cron.schedule("0 * * * *", () => runHourlyDigest().catch((e) => console.error("[Health] hourly digest failed:", e.message)), { timezone: "Asia/Kolkata" });
   }
-  console.log("[Health] monitor scheduled: quick every 15 min, hourly report, deep daily 08:00 IST");
+  console.log(`[Health] monitor scheduled: quick every 15 min, ${process.env.HOURLY_DIGEST === "on" ? "hourly report, " : ""}deep daily 08:00 IST`);
 }
 
 module.exports = { runHealthChecks, runHourlyDigest, buildDigestText };
