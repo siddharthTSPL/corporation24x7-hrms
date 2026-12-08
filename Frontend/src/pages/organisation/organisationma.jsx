@@ -572,7 +572,7 @@ export default function OrganizationPageManager() {
             ref={chartRef}
             onScroll={() => syncScroll(chartRef.current, barRef.current)}
             className="mgr-scroll w-full max-w-full min-w-0 bg-white"
-            style={{ overflowX: "auto", overflowY: "hidden" }}
+            style={{ overflowX: "auto", overflowY: "auto" }}
           >
             <div
               ref={exportRef}
@@ -585,6 +585,7 @@ export default function OrganizationPageManager() {
                 q={q}
                 matches={matches}
                 theme={TREE_THEME}
+                layout="responsive"
               />
             </div>
           </div>

@@ -10,14 +10,24 @@ import {
 } from "react";
 
 /*
-  Shared org-chart tree (used by SuperAdmin / Admin / Manager / Employee pages).
+  Shared org-chart tree (SuperAdmin / Admin / Manager / Employee pages).
 
-  Node shape (built by each page from its own data, nothing is changed in the data):
+  Node shape (built by each page from its own data):
   {
     key, kind, role?, name, initials?, lines: [string],
     empid?, image?, isYou?, onClick?, hay: [strings used for search],
     children: [node]
   }
+
+  kind: "sa" | "org"   -> Super Admin (biggest card)
+        "admin"        -> Admin
+        "coadmin"      -> Co-Admin (also detected from role: co_admin / co-admin / coadmin)
+        "mgr"          -> Manager / Senior Manager
+        "emp"          -> Employee (smallest card)
+
+  IMPORTANT: the order  SuperAdmin -> Admin -> Co-Admin -> Manager -> Employee
+  comes from the `children` each page builds. If an admin has no co-admin,
+  put the managers directly in admin.children.
 */
 
 const norm = (s = "") => String(s).toLowerCase().trim();
@@ -30,7 +40,6 @@ const initialsOf = (name = "") =>
     .slice(0, 2)
     .toUpperCase();
 
-// every node whose name / hay text contains q (q must already be normalised)
 export function collectMatches(root, q) {
   const set = new Set();
   if (!q || !root) return set;
@@ -58,11 +67,57 @@ function selfPath(root) {
   return walk(root, []);
 }
 
+function collectExpandableKeys(root) {
+  const keys = [];
+  const walk = (node) => {
+    if (!node) return;
+    if ((node.children || []).length > 0) keys.push(node.key);
+    (node.children || []).forEach(walk);
+  };
+  walk(root);
+  return keys;
+}
+
+function countOrganizationMembers(root) {
+  if (!root) return 0;
+  let count = 0;
+  const walk = (node) => {
+    if (!node) return;
+    if (node !== root) count += 1;
+    (node.children || []).forEach(walk);
+  };
+  walk(root);
+  return count;
+}
+
+/* ---------- role / size tier ----------
+   0 = Super Admin (biggest) ... 4 = Employee (smallest) */
+const isCoAdmin = (n) =>
+  n.kind === "coadmin" ||
+  ["co_admin", "co-admin", "coadmin"].includes(norm(n.role));
+
+function tierOf(n) {
+  if (n.kind === "sa" || n.kind === "org") return 0;
+  if (n.kind === "admin") return 1;
+  if (isCoAdmin(n)) return 2;
+  if (n.kind === "mgr") return 3;
+  return 4;
+}
+
+function roleLabel(n) {
+  const t = tierOf(n);
+  if (t === 0) return ["Super Admin", "Organization Head"];
+  if (t === 1) return ["Admin", "Administration"];
+  if (t === 2) return ["Co-Admin", "Co-Administration"];
+  if (t === 3)
+    return norm(n.role) === "senior_manager"
+      ? ["Senior Manager", "Senior Management"]
+      : ["Manager", "Team Management"];
+  return ["Employee", "Team Member"];
+}
+
 /* ==========================================================================
-   PNG EXPORT (shared by all roles)
-   Exports EXACTLY what is expanded on screen - every visible node - with all
-   details readable (nothing cut with "...", nothing faded/greyed out, no +/-
-   buttons, avatars that cannot load fall back to initials).
+   PNG EXPORT (shared by all roles) - unchanged logic
    ========================================================================== */
 const H2C_CDN =
   "https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js";
@@ -91,13 +146,6 @@ function canLoadWithCors(src) {
   });
 }
 
-/*
-  html2canvas places small text (avatar initials, "YOU", employee-ID) lower than
-  the browser does, so it never looks centred inside its circle / pill. To fix
-  that for good we do NOT let html2canvas draw those three texts: they are made
-  transparent in the cloned DOM, and after the canvas is ready we draw them
-  ourselves, mathematically centred in the exact box of their circle / pill.
-*/
 function collectCenteredTexts(target, badSrc) {
   const tr = target.getBoundingClientRect();
   const headFont = getComputedStyle(
@@ -112,7 +160,6 @@ function collectCenteredTexts(target, badSrc) {
       font,
       color,
       ls,
-      // circle / pill behind the text: we draw it too, so shape and text always match
       shape: shape && {
         ...shape,
         x: r.left - tr.left,
@@ -127,7 +174,7 @@ function collectCenteredTexts(target, badSrc) {
 
   target.querySelectorAll(".ot-av").forEach((el) => {
     if (el.tagName === "IMG") {
-      if (!badSrc.has(el.getAttribute("src"))) return; // real photo, nothing to draw
+      if (!badSrc.has(el.getAttribute("src"))) return;
       const w = el.getBoundingClientRect().width;
       const size = w >= 48 ? 16 : w >= 36 ? 13 : 11;
       const card = el.closest(".ot-card");
@@ -143,10 +190,7 @@ function collectCenteredTexts(target, badSrc) {
         `700 ${size}px ${headFont}`,
         "#ffffff",
         0,
-        {
-          kind: "circle",
-          bg,
-        },
+        { kind: "circle", bg },
       );
     } else {
       const cs = getComputedStyle(el);
@@ -183,8 +227,6 @@ function collectCenteredTexts(target, badSrc) {
 function drawCenteredTexts(canvas, scale, items) {
   const ctx = canvas.getContext("2d");
   ctx.save();
-  // html2canvas leaves its own scale on this context, so set the transform
-  // absolutely (ctx.scale() would multiply it again -> 2x size / wrong place)
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
@@ -197,7 +239,6 @@ function drawCenteredTexts(canvas, scale, items) {
     ctx.arcTo(x, y, x + w, y, r);
     ctx.closePath();
   };
-  // shapes first (white ring + coloured circle / pill), then all texts on top
   items.forEach((it) => {
     const s = it.shape;
     if (!s) return;
@@ -227,7 +268,6 @@ function drawCenteredTexts(canvas, scale, items) {
     ctx.fillStyle = it.color;
     if ("letterSpacing" in ctx) ctx.letterSpacing = `${it.ls}px`;
     const m = ctx.measureText(it.text);
-    // centre the visible glyphs (not the font's line box) inside the circle / pill
     const y =
       it.cy + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
     ctx.fillText(it.text, it.cx + it.ls / 2, y);
@@ -249,8 +289,6 @@ export async function exportOrgChartPng({ target, scroller, filename }) {
     await twoFrames();
     if (document.fonts?.ready) await document.fonts.ready;
 
-    // avatars that the browser cannot read with CORS would be dropped by the
-    // canvas -> swap those for the initials circle
     const imgs = Array.from(target.querySelectorAll("img.ot-av"));
     const badSrc = new Set();
     await Promise.all(
@@ -260,14 +298,11 @@ export async function exportOrgChartPng({ target, scroller, filename }) {
       }),
     );
 
-    // texts that we draw ourselves (perfectly centred) after html2canvas is done
     const centered = collectCenteredTexts(target, badSrc);
 
-    // measure AFTER export styles are applied (text now wraps, so size changes)
     const w = Math.ceil(target.scrollWidth);
     const h = Math.ceil(target.scrollHeight);
 
-    // big charts: keep the canvas inside browser limits so nothing gets cut off
     const scale = Math.max(
       0.3,
       Math.min(2, 16000 / w, 16000 / h, Math.sqrt(100e6 / (w * h))),
@@ -289,7 +324,6 @@ export async function exportOrgChartPng({ target, scroller, filename }) {
         el.hasAttribute && el.hasAttribute("data-export-ignore"),
       onclone: (doc) => {
         const t = doc.querySelector("[data-org-export]");
-        // un-clip / un-hide every ancestor so the whole chart is rendered
         let el = t;
         while (el && el !== doc.documentElement) {
           el.style.overflow = "visible";
@@ -300,7 +334,7 @@ export async function exportOrgChartPng({ target, scroller, filename }) {
           el = el.parentElement;
         }
         if (t) {
-          t.classList.add("ot-h2c"); // hides initials / YOU / emp-id text in the clone
+          t.classList.add("ot-h2c");
           t.querySelectorAll("img.ot-av").forEach((im) => {
             if (badSrc.has(im.getAttribute("src"))) {
               const d = doc.createElement("div");
@@ -335,15 +369,13 @@ export async function exportOrgChartPng({ target, scroller, filename }) {
 }
 
 /*
-  Connector notes (why this version is export-safe):
-  - No :first-child / :last-child / :only-child selectors any more. html2canvas
-    clones the DOM and these pseudo-classes were the reason the Super Admin ->
-    Admin line broke (an extra 20px gap appeared). Every position is now an
-    explicit class (--first / --last / --only / --mid) set from JS.
-  - The vertical stem under a card is its own real element (.ot-stem), not a
-    pseudo-element, so it always reaches the next card.
-  - The coloured line on top of a card is an inset "tab" (not full width), so
-    it never pokes out of the rounded corners (overflow stays visible).
+  Layout (vertical):
+  - Every person's reportees are stacked DOWNWARDS under that person
+    (never side by side), so expanding never widens the chart.
+  - A spine drops from the centre of the parent card; each reportee hangs
+    off it with a short horizontal branch.
+  - Card width is set per tier (--cw): SA > Admin > Co-Admin > Manager > Employee.
+  - The chart area scrolls inside its own box if it ever gets wider than the page.
 */
 export const TREE_STYLES = `
   @keyframes otIn    { from { opacity:0; transform:translateY(-6px); } to { opacity:1; transform:none; } }
@@ -351,59 +383,96 @@ export const TREE_STYLES = `
 
   .ot-root, .ot-root * { box-sizing: border-box; }
   .ot-root {
-    --w-card: 176px;
-    --w-emp: 152px;
-    --gap: 24px;
-    width: max-content;
-    min-width: 100%;
-    margin: 0 auto;
+    --gap: 22px;
+    --indent: 20px;
+    width: 100%;
     display: flex;
     flex-direction: column;
     align-items: center;
+    padding: 8px 12px 28px;
   }
 
-  /* ---------- layout + connectors ---------- */
-  .ot-node { display:flex; flex-direction:column; align-items:center; position:relative; width:max-content; }
+  /* ---------- toolbar ---------- */
+  .ot-tree-toolbar { width:100%; display:flex; align-items:center; justify-content:flex-end; gap:8px; margin:0 0 14px; }
+  .ot-tree-toolbar button {
+    border:1px solid #e2e8f0; background:#fff; color:#334155; border-radius:8px;
+    padding:8px 12px; font-size:12px; font-weight:600; cursor:pointer;
+    transition:background .15s, border-color .15s, color .15s;
+  }
+  .ot-tree-toolbar button:hover { border-color:var(--ot-acc); color:var(--ot-acc); background:#f8fafc; }
+  .ot-tree-toolbar button:disabled { opacity:.45; cursor:not-allowed; }
+  .ot-tree-total { width:100%; text-align:center; color:#475569; font-size:12px; font-weight:600; margin:0 0 16px; }
+  .ot-tree-total strong { color:var(--ot-acc); }
 
-  /* vertical stem from a card down to its children */
+  /* chart area: scrolls inside itself, never pushes the page wider */
+  .ot-chart-scroll { width:100%; max-width:100%; overflow-x:auto; overflow-y:visible; padding:14px 6px 18px; }
+  .ot-chart-inner { width:max-content; min-width:100%; display:flex; justify-content:center; }
+
+  /* ---------- nodes + vertical connectors ---------- */
+  .ot-node { --cw:152px; display:flex; flex-direction:column; align-items:flex-start; position:relative; width:max-content; }
+  .ot-t0 { --cw:250px; }
+  .ot-t1 { --cw:214px; }
+  .ot-t2 { --cw:190px; }
+  .ot-t3 { --cw:168px; }
+  .ot-t4 { --cw:148px; }
+
+  .ot-node--h { align-items:center; }
+
+  /* ---- horizontal mode: 2..maxHorizontal reportees sit side by side ---- */
   .ot-stem { width:0; height:var(--gap); border-left:1.5px solid var(--ot-line); flex-shrink:0; }
-  .ot-row { display:flex; justify-content:center; align-items:flex-start; position:relative; animation:otIn .22s ease; }
+  .ot-hexp { display:flex; flex-direction:column; align-items:center; animation:otIn .22s ease; }
+  .ot-row { display:flex; justify-content:center; align-items:flex-start; }
   .ot-col { position:relative; display:flex; flex-direction:column; align-items:center; padding:var(--gap) 9px 0; }
   .ot-col::before, .ot-col::after { content:""; position:absolute; top:0; height:var(--gap); }
   .ot-col::before { right:50%; width:50%; border-top:1.5px solid var(--ot-line); }
   .ot-col::after { left:50%; width:50%; border-top:1.5px solid var(--ot-line); border-left:1.5px solid var(--ot-line); }
   .ot-col--first::before { border-top:0; }
   .ot-col--last::after { border-top:0; }
-  .ot-col--only { padding-top:0; }
-  .ot-col--only::before, .ot-col--only::after { display:none; }
+  /* child that itself lists many reportees vertically: its card sits at the left, so aim the connector at the card centre */
+  .ot-col--v { align-items:flex-start; }
+  .ot-col--v::before { right:auto; left:0; width:calc(9px + var(--cw) / 2); }
+  .ot-col--v::after { left:calc(9px + var(--cw) / 2); right:0; width:auto; }
+
+  /* ---- vertical mode: 1 reportee, or more than maxHorizontal, stack downwards ---- */
+  /* reportees block: starts under the centre of the parent card */
+  .ot-kids { margin-left:calc(var(--cw) / 2); display:flex; flex-direction:column; animation:otIn .22s ease; }
+  .ot-item { position:relative; padding-left:var(--indent); padding-top:var(--gap); }
+  /* vertical spine */
+  .ot-item::before {
+    content:""; position:absolute; left:0; top:0; bottom:0; border-left:1.5px solid var(--ot-line);
+  }
+  /* horizontal branch to the card */
+  .ot-item::after {
+    content:""; position:absolute; left:0; top:calc(var(--gap) + 26px); width:var(--indent);
+    border-top:1.5px solid var(--ot-line);
+  }
+  .ot-item--last::before { bottom:auto; height:calc(var(--gap) + 26px); }
 
   /* ---------- card ---------- */
-  .ot-cardwrap { position:relative; z-index:1; flex-shrink:0; max-width:100%; min-width:0; }
-  /* Only the Super Admin / organisation node is highlighted in black; everyone else uses the theme colour */
+  .ot-cardwrap { position:relative; z-index:1; flex-shrink:0; width:var(--cw); max-width:100%; min-width:0; }
   .ot-cardwrap--root { --ot-acc:#0f172a; --ot-ring:rgba(15,23,42,.12); }
   .ot-card {
-    width:var(--w-card); background:#fff; border:1.5px solid #e5e7eb; border-radius:12px;
-    max-width:100%;
-    padding:16px 10px 14px; display:flex; flex-direction:column; align-items:center;
-    position:relative; z-index:1; overflow:visible; box-shadow:0 1px 4px rgba(15,23,42,.05);
+    --fs:12px;
+    width:100%; background:#fff; border:1.5px solid #e5e7eb; border-radius:12px;
+    padding:14px 10px 14px; display:flex; flex-direction:column; align-items:center;
+    position:relative; overflow:visible; box-shadow:0 1px 4px rgba(15,23,42,.05);
     transition:opacity .18s, border-color .15s, box-shadow .15s;
   }
-  .ot-card--emp { width:var(--w-emp); padding:14px 8px 10px; }
-
-  /* Super Admin / organisation node: a bit bigger, full name shown (wraps, never cut) */
-  .ot-card--root { width:min(240px, 100%); padding:22px 16px 16px; border-radius:14px; }
-  .ot-card--root .ot-av { width:50px; height:50px; font-size:16px; }
-  .ot-card--root .ot-name { margin-top:10px; font-size:14px; line-height:1.35; white-space:normal; overflow:visible; text-overflow:clip; text-align:center; overflow-wrap:anywhere; }
-  .ot-card--root .ot-sub { margin-top:3px; font-size:11.5px; font-weight:600; line-height:1.35; white-space:normal; overflow:visible; text-overflow:clip; text-align:center; overflow-wrap:anywhere; }
-  .ot-card--root .ot-rep { font-size:11px; }
   .ot-card.is-click { cursor:pointer; }
 
-  /* top accent: a small inset tab sitting on the card's top border (never sticks out of the corners) */
+  /* bigger -> smaller by role */
+  .ot-t0 .ot-card { --fs:14px; padding:22px 16px 18px; border-radius:14px; }
+  .ot-t1 .ot-card { --fs:13px; padding:18px 12px 16px; }
+  .ot-t2 .ot-card { --fs:12.5px; padding:16px 11px 15px; }
+  .ot-t3 .ot-card { --fs:12px; padding:14px 10px 14px; }
+  .ot-t4 .ot-card { --fs:11px; padding:12px 8px 12px; }
+
   .ot-bar {
     position:absolute; top:-1.5px; left:50%; width:44px; height:4px; margin-left:-22px;
     border-radius:0 0 4px 4px; background:#d1d5db; transition:background .15s;
   }
-  .ot-card--root .ot-bar { width:64px; margin-left:-32px; }
+  .ot-t0 .ot-bar { width:64px; margin-left:-32px; }
+
   .ot-av {
     width:38px; height:38px; border-radius:50%; object-fit:cover; flex-shrink:0;
     display:flex; align-items:center; justify-content:center;
@@ -411,13 +480,19 @@ export const TREE_STYLES = `
     font-family:var(--ot-head); transition:background .15s, color .15s;
   }
   img.ot-av { display:block; }
-  .ot-card--emp .ot-av { width:32px; height:32px; font-size:11px; }
-  .ot-role { display:block; max-width:100%; color:#64748b; font-size:9px; font-weight:700; letter-spacing:.06em; line-height:1.25; text-align:center; text-transform:uppercase; overflow-wrap:anywhere; }
-  .ot-role-desc { display:block; max-width:100%; margin-top:3px; color:#94a3b8; font-size:9px; font-weight:500; line-height:1.25; text-align:center; overflow-wrap:anywhere; }
-  .ot-name { display:block; max-width:100%; margin-top:8px; font-size:12px; font-weight:600; line-height:1.3; color:#94a3b8; font-family:var(--ot-head); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; transition:color .15s; }
-  .ot-sub  { display:block; max-width:100%; margin-top:2px; font-size:10px; color:#a8b0bd; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; transition:color .15s; }
+  .ot-t0 .ot-av { width:54px; height:54px; font-size:17px; }
+  .ot-t1 .ot-av { width:46px; height:46px; font-size:15px; }
+  .ot-t2 .ot-av { width:42px; height:42px; font-size:14px; }
+  .ot-t3 .ot-av { width:38px; height:38px; font-size:13px; }
+  .ot-t4 .ot-av { width:32px; height:32px; font-size:11px; }
 
-  /* Employee-ID pill: flex + fixed line-height keeps the grey background exactly behind the text */
+  .ot-role { display:block; max-width:100%; margin-bottom:6px; color:#64748b; font-size:9px; font-weight:700; letter-spacing:.06em; line-height:1.25; text-align:center; text-transform:uppercase; overflow-wrap:anywhere; }
+  .ot-role-desc { display:block; max-width:100%; margin-top:3px; color:#94a3b8; font-size:9px; font-weight:500; line-height:1.25; text-align:center; overflow-wrap:anywhere; }
+  .ot-name { display:block; max-width:100%; margin-top:8px; font-size:var(--fs); font-weight:600; line-height:1.3; color:#94a3b8; font-family:var(--ot-head); text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; transition:color .15s; }
+  .ot-sub  { display:block; max-width:100%; margin-top:2px; font-size:10px; color:#a8b0bd; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; transition:color .15s; }
+  .ot-t0 .ot-name { white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; }
+  .ot-t0 .ot-sub  { font-size:11.5px; font-weight:600; white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; }
+
   .ot-id {
     display:flex; align-items:center; justify-content:center;
     width:fit-content; max-width:100%; min-height:18px; margin-top:6px; padding:0 8px;
@@ -428,25 +503,24 @@ export const TREE_STYLES = `
   .ot-rep  { display:block; margin-top:6px; font-size:10px; font-weight:500; color:#a8b0bd; transition:color .15s; }
 
   .ot-tl-badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    margin-top: 6px;
-    padding: 3px 9px;
-    border-radius: 999px;
-    background: #ede9fe;
-    color: #6d28d9;
-    font-size: 9px;
-    font-weight: 700;
-    line-height: 1.2;
-    white-space: nowrap;
+    display:inline-flex; align-items:center; justify-content:center; margin-top:6px;
+    padding:3px 9px; border-radius:999px; background:#ede9fe; color:#6d28d9;
+    font-size:9px; font-weight:700; line-height:1.2; white-space:nowrap;
   }
 
-  /* normal (not in the highlighted line) */
-  .ot-card.is-muted { opacity:.8; }
+  /* Details button: Super Admin card only */
+  .ot-details {
+    margin-top:12px; width:100%; min-height:28px; border:1px solid #e2e8f0; border-radius:8px;
+    background:#fff; color:#0f172a; font-size:11px; font-weight:600; cursor:pointer;
+    transition:background .15s, border-color .15s;
+  }
+  .ot-details:hover { background:#f1f5f9; border-color:#cbd5e1; }
+
+  /* everyone outside the logged-in person's line is switched off */
+  .ot-card.is-muted { opacity:.5; }
   .ot-card.is-muted img.ot-av { filter:grayscale(1); }
 
-  /* highlighted: viewer's own line, or whichever node is hovered */
+  /* logged-in person + the hierarchy leading to them (or hovered card) */
   .ot-card.is-active, .ot-card.is-muted:hover {
     opacity:1; border-color:var(--ot-acc);
     box-shadow:0 0 0 3px var(--ot-ring), 0 8px 20px rgba(15,23,42,.10);
@@ -483,9 +557,7 @@ export const TREE_STYLES = `
   }
   .ot-toggle:hover { background:var(--ot-acc); border-color:var(--ot-acc); color:#fff; }
 
-  /* ---------- PNG export mode ----------
-     Everything that is expanded is drawn at full strength with ALL text visible
-     (wrapped, never cut with "..."), no faded / greyed cards, no +/- buttons. */
+  /* ---------- PNG export mode ---------- */
   .ot-exporting, .ot-exporting * { animation:none !important; transition:none !important; }
   .ot-exporting .ot-toggle { display:none !important; }
   .ot-exporting .ot-card { opacity:1 !important; overflow:visible; height:auto; box-shadow:none; }
@@ -503,15 +575,25 @@ export const TREE_STYLES = `
     white-space:normal !important; overflow:visible !important; text-overflow:clip !important;
     text-align:center; word-break:break-word; overflow-wrap:anywhere;
   }
-  .ot-exporting .ot-id { white-space:nowrap !important; overflow:visible !important; text-overflow:clip !important; }
+  .ot-exporting .ot-id { white-space:nowrap !important; overflow:visible !important; text-overflow:clip !important; font-size:9.5px; }
   .ot-exporting .ot-sub { font-size:10.5px; line-height:1.35; }
-  .ot-exporting .ot-id { font-size:9.5px; }
-  /* in the html2canvas clone these texts are transparent - they are drawn centred by drawCenteredTexts() */
+  .ot-exporting .ot-details { display:none !important; }
   .ot-h2c .ot-av, .ot-h2c .ot-you, .ot-h2c .ot-id { color:transparent !important; }
-  /* circle + YOU pill are drawn by drawCenteredTexts() together with their text */
   .ot-h2c div.ot-av, .ot-h2c .ot-you { background:transparent !important; box-shadow:none !important; }
   .ot-exporting .ot-card.is-hl { outline:0; }
   .ot-exporting .ot-card.is-dim { opacity:1 !important; }
+  .ot-exporting .ot-chart-scroll { overflow:visible !important; }
+
+  /* ---------- small screens ---------- */
+  @media (max-width: 767px) {
+    .ot-root { --gap:16px; --indent:14px; padding-left:4px; padding-right:4px; }
+    .ot-t0 { --cw:200px; }
+    .ot-t1 { --cw:172px; }
+    .ot-t2 { --cw:156px; }
+    .ot-t3 { --cw:140px; }
+    .ot-t4 { --cw:126px; }
+    .ot-tree-toolbar { justify-content:center; flex-wrap:wrap; }
+  }
 `;
 
 const Ctx = createContext(null);
@@ -544,28 +626,17 @@ function Av({ node }) {
   return <div className="ot-av">{node.initials || initialsOf(node.name)}</div>;
 }
 
-function OrgCard({ node, emp = false }) {
+function OrgCard({ node }) {
   const c = useContext(Ctx);
   const kids = node.children || [];
   const isOpen = c.forceAll || c.open.has(node.key);
   const hl = c.hasQ && c.matches.has(node.key);
   const dim = c.hasQ && c.anyMatch && !hl;
   const active = c.chain.has(node.key) || hl;
-  const isRoot = node.kind === "sa" || node.kind === "org";
-  const isSeniorManager = String(node.role || "").toLowerCase() === "senior_manager";
-  const role = isRoot
-    ? ["Super Admin", "Organization Head"]
-    : node.kind === "admin"
-      ? ["Admin", "Administration"]
-      : node.kind === "mgr"
-        ? isSeniorManager
-          ? ["Senior Manager", "Senior Management"]
-          : ["Manager", "Team Management"]
-        : ["Employees", "Team Members"];
+  const isRoot = tierOf(node) === 0;
+  const role = roleLabel(node);
   const cls = [
     "ot-card",
-    emp ? "ot-card--emp" : "",
-    isRoot ? "ot-card--root" : "",
     active ? "is-active" : "is-muted",
     hl ? "is-hl" : "",
     dim ? "is-dim" : "",
@@ -590,9 +661,24 @@ function OrgCard({ node, emp = false }) {
         <span className="ot-rep">
           {kids.length} Reportee{kids.length !== 1 ? "s" : ""}
         </span>
+
+        {/* Details: only on the Super Admin card */}
+        {isRoot && node.onClick && (
+          <button
+            type="button"
+            className="ot-details"
+            data-export-ignore
+            onClick={(event) => {
+              event.stopPropagation();
+              node.onClick();
+            }}
+          >
+            Details
+          </button>
+        )}
       </div>
 
-      {kids.length > 0 && !c.forceAll && (
+      {kids.length > 0 && !c.hasQ && (
         <button
           type="button"
           className="ot-toggle"
@@ -624,29 +710,58 @@ function OrgCard({ node, emp = false }) {
   );
 }
 
-const posClass = (i, n) =>
-  n === 1 ? "only" : i === 0 ? "first" : i === n - 1 ? "last" : "mid";
+const posClass = (i, n) => (i === 0 ? "first" : i === n - 1 ? "last" : "mid");
+
+// 2..maxH reportees -> side by side; 1 or more than maxH -> stacked vertically
+const isHorizontal = (n, maxH) => {
+  const k = (n.children || []).length;
+  return k >= 2 && k <= maxH;
+};
 
 function TreeNode({ node }) {
   const c = useContext(Ctx);
   const kids = node.children || [];
   const isOpen = c.forceAll || c.open.has(node.key);
   const showKids = isOpen && kids.length > 0;
+  const horizontal = isHorizontal(node, c.maxH);
 
   return (
-    <div className="ot-node">
-      <OrgCard node={node} emp={node.kind === "emp"} />
-      {showKids && (
-        <>
+    <div className={`ot-node ot-t${tierOf(node)} ot-node--${horizontal ? "h" : "v"}`}>
+      <OrgCard node={node} />
+
+      {showKids && horizontal && (
+        <div className="ot-hexp">
           <div className="ot-stem" />
           <div className="ot-row">
-            {kids.map((child, i) => (
-              <div className={`ot-col ot-col--${posClass(i, kids.length)}`} key={child.key}>
-                <TreeNode node={child} />
-              </div>
-            ))}
+            {kids.map((child, i) => {
+              const childStacked =
+                !isHorizontal(child, c.maxH) &&
+                (child.children || []).length > 0 &&
+                (c.forceAll || c.open.has(child.key));
+              return (
+                <div
+                  key={child.key}
+                  className={`ot-col ot-t${tierOf(child)} ot-col--${posClass(i, kids.length)}${childStacked ? " ot-col--v" : ""}`}
+                >
+                  <TreeNode node={child} />
+                </div>
+              );
+            })}
           </div>
-        </>
+        </div>
+      )}
+
+      {showKids && !horizontal && (
+        <div className="ot-kids">
+          {kids.map((child, i) => (
+            <div
+              key={child.key}
+              className={`ot-item${i === kids.length - 1 ? " ot-item--last" : ""}`}
+            >
+              <TreeNode node={child} />
+            </div>
+          ))}
+        </div>
       )}
     </div>
   );
@@ -670,10 +785,10 @@ function SkeletonTree() {
         gap: 24,
       }}
     >
-      <div style={box(176, 104)} />
-      <div style={{ display: "flex", gap: 20 }}>
+      <div style={box(220, 120)} />
+      <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
         {[1, 2, 3].map((i) => (
-          <div key={i} style={box(176, 96)} />
+          <div key={i} style={box(190, 96)} />
         ))}
       </div>
     </div>
@@ -696,37 +811,61 @@ export const OrgTreeView = memo(function OrgTreeView({
   matches,
   theme,
   expandRootChildrenOnLoad = false,
+  maxHorizontal = 3, // up to this many reportees sit side by side; more than this stack vertically
 }) {
+  const [isMobile, setIsMobile] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches,
+  );
+  useLayoutEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const fn = () => setIsMobile(mq.matches);
+    mq.addEventListener("change", fn);
+    return () => mq.removeEventListener("change", fn);
+  }, []);
+  const maxH = isMobile ? 0 : maxHorizontal; // phones: always vertical
   const t = { ...DEFAULT_THEME, ...(theme || {}) };
   const [open, setOpen] = useState(() => new Set());
   const seeded = useRef(false);
 
   const path = useMemo(() => selfPath(root), [root]);
-  const chain = useMemo(() => new Set(path || []), [path]);
+  // highlighted line: root -> ... -> logged-in person (falls back to root only)
+  const chain = useMemo(
+    () => new Set(path || (root ? [root.key] : [])),
+    [path, root],
+  );
   const matchSet = useMemo(() => matches || new Set(), [matches]);
+  const expandableKeys = useMemo(() => collectExpandableKeys(root), [root]);
+  const totalMembers = useMemo(() => countOrganizationMembers(root), [root]);
 
-  // First time the data is ready: expand the logged-in person's path. The Super Admin
-  // can also expose the first-level Admin branches immediately.
   useLayoutEffect(() => {
     if (loading || !root || seeded.current) return;
     seeded.current = true;
+
+    // open the hierarchy leading to the logged-in person
     const expanded = path ? path.slice(0, -1) : [root.key];
-    if (expandRootChildrenOnLoad && path?.length === 1) {
-      expanded.push(root.key, ...(root.children || []).map((child) => child.key));
+
+    // logged-in person is the root (or nobody found): show first level
+    if (!path || path.length === 1) {
+      expanded.push(root.key);
+      if (expandRootChildrenOnLoad) {
+        expanded.push(...(root.children || []).map((child) => child.key));
+      }
     }
+
     setOpen(new Set(expanded));
   }, [loading, root, path, expandRootChildrenOnLoad]);
 
-  const toggle = useCallback(
-    (k) =>
-      setOpen((prev) => {
-        const next = new Set(prev);
-        if (next.has(k)) next.delete(k);
-        else next.add(k);
-        return next;
-      }),
-    [],
-  );
+  const toggle = useCallback((key) => {
+    setOpen((previous) => {
+      const next = new Set(previous);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }, []);
+
+  const expandAll = useCallback(() => setOpen(new Set(expandableKeys)), [expandableKeys]);
+  const collapseAll = useCallback(() => setOpen(new Set()), []);
 
   const hasQ = q.length > 0;
   const ctx = useMemo(
@@ -738,9 +877,10 @@ export const OrgTreeView = memo(function OrgTreeView({
       hasQ,
       matches: matchSet,
       anyMatch: matchSet.size > 0,
-      forceAll: hasQ, // while searching show everything so a match is never hidden
+      forceAll: hasQ,
+      maxH,
     }),
-    [open, toggle, chain, q, hasQ, matchSet],
+    [open, toggle, chain, q, hasQ, matchSet, maxH],
   );
 
   return (
@@ -759,9 +899,32 @@ export const OrgTreeView = memo(function OrgTreeView({
       {loading ? (
         <SkeletonTree />
       ) : root ? (
-        <Ctx.Provider value={ctx}>
-          <TreeNode node={root} />
-        </Ctx.Provider>
+        <>
+          <div className="ot-tree-toolbar" data-export-ignore>
+            <button
+              type="button"
+              onClick={expandAll}
+              disabled={
+                expandableKeys.length === 0 || open.size === expandableKeys.length
+              }
+            >
+              Expand All
+            </button>
+            <button type="button" onClick={collapseAll} disabled={open.size === 0}>
+              Collapse All
+            </button>
+          </div>
+          <div className="ot-tree-total">
+            Total: <strong>{totalMembers}</strong> Collaborators
+          </div>
+          <div className="ot-chart-scroll">
+            <div className="ot-chart-inner">
+              <Ctx.Provider value={ctx}>
+                <TreeNode node={root} />
+              </Ctx.Provider>
+            </div>
+          </div>
+        </>
       ) : null}
     </div>
   );

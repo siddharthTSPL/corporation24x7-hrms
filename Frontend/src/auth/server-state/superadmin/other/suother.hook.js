@@ -475,9 +475,9 @@ export const useEditEmployee = () => {
     mutationFn: ({ uid, data }) => editEmployee(uid, data),
 
     onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ["employees"],
-      });
+      queryClient.invalidateQueries({ queryKey: ["employees"] });
+      queryClient.invalidateQueries({ queryKey: ["managers"] });
+      queryClient.invalidateQueries({ queryKey: ["org-info"] });
     },
   });
 };
