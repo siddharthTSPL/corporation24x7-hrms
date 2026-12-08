@@ -76,6 +76,8 @@ const STYLES = `
     -webkit-overflow-scrolling: touch;
   }
   .sc::-webkit-scrollbar { display: none; width: 0; height: 0; }
+  .org-chart-content { width:max-content; min-width:100%; }
+  @media (max-width: 1199px) { .org-chart-content { width:100%; } }
 
   /* Horizontal bar pinned to the bottom of the screen */
   .hbar { scrollbar-width: thin; scrollbar-color: #c9afc0 #f5edf2; }
@@ -129,25 +131,127 @@ const subOf = (p) =>
 const idStr = (v) => (v ? String(v._id || v) : "");
 const fullName = (p) => `${p?.f_name || ""} ${p?.l_name || ""}`.trim();
 
+const isHrDepartment = (value) => {
+  const department = String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_-]+/g, "")
+    .replace(/(department|dept)$/, "");
+  return ["hr", "humanresource", "humanresources"].includes(department);
+};
+
+const isHrTitle = (value) => /\bhr\b|human\s*resources?/i.test(String(value || ""));
+
+const isEngineeringTitle = (value) =>
+  /\bcoo\b|chief\s+operating\s+(officer|office)/i.test(String(value || ""));
+
+const roleRank = (node) => {
+  if (node.kind === "admin") return 0;
+  if (node.kind === "mgr") {
+    const role = String(node.role || "").toLowerCase();
+    if (role === "senior_manager") return 1;
+    if (role === "manager" || role === "official") return 2;
+  }
+  if (node.kind === "emp" && node.isTeamLead) return 3;
+  if (node.kind === "emp") return 4;
+  return 5;
+};
+
+const compareByRole = (a, b) => roleRank(a) - roleRank(b) || a.name.localeCompare(b.name);
+
+function arrangeRoleHierarchy(root) {
+  const findNode = (matches) => {
+    let result = null;
+    const visit = (parent) => {
+      for (const child of parent.children || []) {
+        if (!result && matches(child)) result = { node: child, parent };
+        visit(child);
+      }
+    };
+    visit(root);
+    return result;
+  };
+
+  const isCoo = (node) =>
+    node.kind === "mgr" &&
+    isEngineeringTitle([node.role, ...(node.lines || []), ...(node.hay || [])].join(" "));
+  const isHrDirector = (node) => {
+    const title = [node.role, ...(node.lines || []), ...(node.hay || [])].join(" ");
+    return (
+      node.kind === "admin" &&
+      /\bdirector\b/i.test(title) &&
+      (isHrDepartment(node.department) || isHrTitle(title))
+    );
+  };
+  const isHrExecutive = (node) => {
+    const title = [node.role, ...(node.lines || []), ...(node.hay || [])].join(" ");
+    return node.kind === "admin" && /\bexecutive\b/i.test(title) && isHrTitle(title);
+  };
+
+  const leaders = [findNode(isCoo), findNode(isHrDirector)].filter(Boolean);
+  const hrDirector = leaders.find(({ node }) => isHrDirector(node))?.node;
+  const hrExecutives = [];
+  const collectHrExecutives = (parent) => {
+    (parent.children || []).forEach((child) => {
+      if (isHrExecutive(child)) hrExecutives.push({ node: child, parent });
+      collectHrExecutives(child);
+    });
+  };
+  collectHrExecutives(root);
+
+  leaders.forEach(({ node, parent }) => {
+    parent.children = (parent.children || []).filter((child) => child !== node);
+  });
+
+  if (hrDirector) {
+    hrExecutives.forEach(({ node, parent }) => {
+      if (parent === hrDirector || node === hrDirector) return;
+      parent.children = parent.children.filter((child) => child !== node);
+      hrDirector.children.push(node);
+    });
+  }
+
+  const leaderKeys = new Set(leaders.map(({ node }) => node.key));
+  root.children = [
+    ...leaders.map(({ node }) => node),
+    ...(root.children || []).filter((child) => !leaderKeys.has(child.key)).sort(compareByRole),
+  ];
+
+  const sortDescendants = (node) => {
+    node.children = (node.children || []).sort(compareByRole);
+    node.children.forEach(sortDescendants);
+  };
+  root.children.forEach(sortDescendants);
+
+  return root;
+}
+
 // Flat lists are arranged by role and reporting-manager fields.
 function buildOrgTree({ data, lines, mark }) {
   const admins = data.admins || [];
   const managers = data.managers || [];
   const employees = data.employees || [];
   const seen = new Set(); // guards against a bad reporting loop in the data
+  const seenEmployees = new Set();
 
-  const empNode = (e) => ({
-    key: `e-${idStr(e._id)}`,
-    kind: "emp",
-    isYou: mark.emp(e),
-    name: fullName(e),
-    lines: lines(e),
-    empid: e.empid || "—",
-    image: e.profile_image,
-    isTeamLead: e.employeeType === "Team Lead",
-    hay: [e.department, e.designation, e.employeeType],
-    children: [],
-  });
+  const empNode = (e) => {
+    const id = idStr(e._id);
+    if (!id || seenEmployees.has(id)) return null;
+    seenEmployees.add(id);
+    return {
+      key: `e-${id}`,
+      kind: "emp",
+      department: e.department,
+      isYou: mark.emp(e),
+      name: fullName(e),
+      lines: lines(e),
+      empid: e.empid || "—",
+      image: e.profile_image,
+      isTeamLead: e.employeeType === "Team Lead",
+      hay: [e.department, e.designation, e.employeeType],
+      children: [],
+    };
+  };
 
   const mgrNode = (m) => {
     const id = idStr(m._id);
@@ -171,17 +275,20 @@ function buildOrgTree({ data, lines, mark }) {
       .filter((e) => isTL(e) || !tlIds.has(idStr(e.teamLeadId)))
       .map((e) => {
         const node = empNode(e);
-        if (isTL(e)) {
+        if (isTL(e) && node) {
           node.children = mine
             .filter((x) => !isTL(x) && idStr(x.teamLeadId) === idStr(e._id))
-            .map(empNode);
+            .map(empNode)
+            .filter(Boolean);
         }
         return node;
-      });
+      })
+      .filter(Boolean);
     return {
       key,
       kind: "mgr",
       role: m.role || "manager",
+      department: m.department,
       isYou: mark.mgr(m),
       name: fullName(m),
       lines: lines(m),
@@ -205,6 +312,7 @@ function buildOrgTree({ data, lines, mark }) {
     return {
       key,
       kind: "admin",
+      department: a.department,
       name: fullName(a),
       lines: lines(a),
       empid: a.empid || "—",
@@ -223,18 +331,28 @@ function buildOrgTree({ data, lines, mark }) {
       )
     : [];
 
-  return {
+  const children = [
+    ...admins.map(adminNode).filter(Boolean),
+    ...superAdminManagers.map(mgrNode).filter(Boolean),
+  ];
+  const unassignedMembers = [
+    ...managers
+      .filter((manager) => !seen.has(`m-${idStr(manager._id)}`))
+      .map(mgrNode)
+      .filter(Boolean),
+    ...employees.filter((employee) => !seenEmployees.has(idStr(employee._id))).map(empNode).filter(Boolean),
+  ];
+  children.push(...unassignedMembers);
+
+  return arrangeRoleHierarchy({
     key: "org",
     kind: "sa",
     name: fullName(data.super_admin) || data.super_admin?.name || "Super Admin",
     lines: [data.organisation_name || "Organisation"],
     image: data.super_admin?.profile_image || data.organisation_logo,
     hay: [data.super_admin?.name, data.organisation_name],
-    children: [
-      ...admins.map(adminNode).filter(Boolean),
-      ...superAdminManagers.map(mgrNode).filter(Boolean),
-    ],
-  };
+    children,
+  });
 }
 
 function StatCard({ label, text, icon: Icon, accent, delay = 0 }) {
@@ -635,18 +753,17 @@ export default function OrganizationPageEmployee() {
             </div>
           </div>
 
-          {/* Scroll viewport: width is capped to the page, extra width scrolls INSIDE this block (horizontal only) */}
+          {/* Keep the hierarchy within this page; narrow screens use a vertical tree. */}
           <div
             data-org-scroll
             ref={chartRef}
             onScroll={() => syncScroll(chartRef.current, barRef.current)}
             className="sc bg-white w-full max-w-full min-w-0"
-            style={{ overflowX: "auto", overflowY: "hidden" }}
+            style={{ overflowX: "auto" }}
           >
             <div
               ref={exportRef}
-              className="bg-white px-4 sm:px-10 py-7 sm:py-9"
-              style={{ width: "max-content", minWidth: "100%" }}
+              className="org-chart-content bg-white px-3 sm:px-8 py-5 sm:py-7"
             >
               <OrgTreeView
                 root={tree}
@@ -654,6 +771,7 @@ export default function OrganizationPageEmployee() {
                 q={q}
                 matches={matches}
                 theme={TREE_THEME}
+                layout="responsive"
               />
             </div>
           </div>

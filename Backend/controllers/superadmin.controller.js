@@ -1952,6 +1952,26 @@ const addemployee = async (req, res, next) => {
 
     const organisation_id = req.superAdmin._id;
 
+    let reportingManagerId = null;
+    if (Under_manager) {
+      const reportingManager = await Managermodel.findOne({
+        _id: Under_manager,
+        organisation_id,
+        status: "active",
+        working_status: "working",
+      }).select("_id");
+
+      if (!reportingManager) {
+        return next(
+          Object.assign(new Error("Invalid or inactive reporting Manager"), {
+            statusCode: 400,
+          }),
+        );
+      }
+
+      reportingManagerId = reportingManager._id;
+    }
+
     // Team Lead is a sub-role of Employee
     const normalizedEmployeeType = employeeType || "Regular Employee";
 
@@ -2042,7 +2062,7 @@ const addemployee = async (req, res, next) => {
       department,
 
       // Official Manager reporting remains unchanged
-      Under_manager: Under_manager || null,
+      Under_manager: reportingManagerId,
 
       date_of_joining: new Date(),
     });
@@ -2262,12 +2282,11 @@ const editemployee = async (req, res, next) => {
     // 3. Update official reporting Manager only when explicitly supplied
     if (Object.prototype.hasOwnProperty.call(req.body, "Under_manager")) {
       if (req.body.Under_manager) {
-        const reportingManager = await Usermodel.findOne({
+        const reportingManager = await Managermodel.findOne({
           _id: req.body.Under_manager,
           organisation_id,
-          role: "manager",
-          working_status: "working",
           status: "active",
+          working_status: "working",
         }).select("_id");
 
         if (!reportingManager) {

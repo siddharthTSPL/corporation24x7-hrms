@@ -110,6 +110,9 @@ export const useEditEmployee = (id) => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["employees"] });
       queryClient.invalidateQueries({ queryKey: ["employee", id] });
+      queryClient.invalidateQueries({ queryKey: ["orgInfo"] });
+      queryClient.invalidateQueries({ queryKey: ["orgInfo-manager"] });
+      queryClient.invalidateQueries({ queryKey: ["org-info"] });
     },
   });
 };

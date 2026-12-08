@@ -1005,7 +1005,7 @@ function OrgTree({
         q={q}
         matches={matches}
         theme={TREE_THEME}
-        expandRootChildrenOnLoad
+        layout="responsive"
       />
 
       {!loading && root && root.children.length === 0 && (
@@ -1624,7 +1624,7 @@ export default function SuperAdminOrgChart() {
             ref={treeRef}
             onScroll={() => syncScroll(treeRef.current, barRef.current)}
             className="su-scroll w-full max-w-full min-w-0 bg-white"
-            style={{ overflowX: "auto", overflowY: "hidden" }}
+            style={{ overflowX: "auto", overflowY: "auto" }}
           >
             <div
               ref={exportRef}

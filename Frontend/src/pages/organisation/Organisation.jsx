@@ -614,7 +614,7 @@ export default function OrganizationPageAdmin() {
               width: "100%",
               maxWidth: "100%",
               overflowX: "auto",
-              overflowY: "hidden",
+              overflowY: "auto",
             }}
           >
             <div
@@ -628,6 +628,7 @@ export default function OrganizationPageAdmin() {
                 q={q}
                 matches={matches}
                 theme={TREE_THEME}
+                layout="responsive"
               />
             </div>
           </div>
