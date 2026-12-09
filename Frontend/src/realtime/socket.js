@@ -73,13 +73,16 @@ export const getSocket = () => {
     // This tab's own login token (re-read on every (re)connect). Falls back to the cookie when absent.
     auth: (cb) => cb(guestToken ? { guestToken } : { token: getTabToken() || undefined }),
     autoConnect: false,
-    // Default order (long-polling first, then upgrade to WebSocket). Works
-    // through ANY proxy (IIS/ARR, nginx, Cloudflare); if WebSocket is blocked
-    // it simply stays on long-polling instead of failing to connect.
-    tryAllTransports: true,
+    // Long-polling first, then upgrade to WebSocket. Works through ANY proxy
+    // (IIS/ARR, nginx, Cloudflare); if WebSocket is blocked it simply stays on
+    // long-polling. WebTransport is intentionally NOT listed: the server does
+    // not support it, and it caused "WebTransportError: Opening handshake failed".
+    transports: ["polling", "websocket"],
+    upgrade: true,
     reconnection: true,
     reconnectionDelay: 1000,
     reconnectionDelayMax: 10000,
+    timeout: 20000,
   });
 
   socket.on("socket:ready", ({ recipientModel, id, key }) => {

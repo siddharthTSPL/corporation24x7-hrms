@@ -228,11 +228,13 @@ function arrangeRoleHierarchy(root) {
 
 // Flat lists are arranged by role and reporting-manager fields.
 function buildOrgTree({ data, lines, mark }) {
+  
   const admins = data.admins || [];
   const managers = data.managers || [];
   const employees = data.employees || [];
   const seen = new Set(); // guards against a bad reporting loop in the data
   const seenEmployees = new Set();
+  
 
   const empNode = (e) => {
     const id = idStr(e._id);
