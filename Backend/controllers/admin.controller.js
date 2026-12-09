@@ -61,6 +61,16 @@ const {
   isEmpidTaken,
 } = require("../utils/emailAvailability.utils");
 
+const {
+  prepareNewContractor,
+  prepareContractUpdate,
+  formatContractDate,
+} = require("../utils/contractor.utils");
+const {
+  contractorPermissionOverrides,
+  bootstrapContractor,
+} = require("../utils/contractorFlow.utils");
+
 const EXCLUDE =
   "-password -__v -isverified -status -createdAt -updatedAt -isFirstLogin -passwordupdatedAt";
 const PROFILE_EXCLUDE = EXCLUDE.replace(" -createdAt", "");
@@ -576,6 +586,8 @@ const addemployee = async (req, res, next) => {
       isFieldEmployee,
       fieldTeamId,
       fieldTerritory,
+      workerType,
+      contract,
     } = req.body;
 
     if (
@@ -598,6 +610,25 @@ const addemployee = async (req, res, next) => {
       );
 
     const organisation_id = req.admin.organisation_id;
+
+    if (
+      workerType !== undefined &&
+      !["employee", "contractor"].includes(workerType)
+    )
+      return next(
+        Object.assign(new Error("Invalid worker type"), { statusCode: 400 })
+      );
+
+    const isContractor = workerType === "contractor";
+    let contractData = null;
+    if (isContractor) {
+      const prepared = prepareNewContractor({ contract, pan_number });
+      if (prepared.error)
+        return next(
+          Object.assign(new Error(prepared.error), { statusCode: 400 })
+        );
+      contractData = prepared.contract;
+    }
 
     const emailCheck = await isEmailTaken(work_email);
     if (emailCheck.taken)
@@ -642,6 +673,8 @@ const addemployee = async (req, res, next) => {
     const newuser = await Usermodel.create({
       organisation_id,
       empid,
+      workerType: isContractor ? "contractor" : "employee",
+      ...(isContractor && { contract: contractData }),
       profile_image,
       uid,
       department,
@@ -685,7 +718,7 @@ const addemployee = async (req, res, next) => {
     const verifyLink = `${process.env.BASE_URL}talent/api/user/verify/${token}`;
 
     await Promise.all([
-      assignDefaultLeave(newuser, false),
+      isContractor ? Promise.resolve() : assignDefaultLeave(newuser, false),
       assignDefaultPermissions(
         newuser._id,
         newuser.role || "employee",
@@ -693,15 +726,32 @@ const addemployee = async (req, res, next) => {
         req.admin._id,
         req.actorModel || "Admin",
         null,
-        permissions
+        isContractor ? contractorPermissionOverrides(permissions) : permissions
       ),
       sendEmail({
         to: work_email,
-        subject: "Welcome! Verify Your Employee Account",
-        html: `<!DOCTYPE html><html><body style="margin:0;padding:0;background:#F9F8F2;font-family:Segoe UI,sans-serif;"><table width="100%" cellpadding="0" cellspacing="0" style="padding:40px 0;"><tr><td align="center"><table width="600" style="background:#fff;border-radius:14px;overflow:hidden;"><tr><td style="background:linear-gradient(135deg,#730042,#CD166E);padding:30px;text-align:center;color:white;"><h1>Welcome Aboard</h1></td></tr><tr><td style="padding:40px;"><h2>Hello ${f_name}</h2><p>Your employee account has been created.</p><p><strong>Employee ID:</strong> ${empid}</p><p><strong>Department:</strong> ${department}</p><p><strong>Location:</strong> ${office_location}</p><p><strong>Temporary Password:</strong> ${password}</p><a href="${verifyLink}" style="background:#730042;color:white;padding:14px 30px;text-decoration:none;border-radius:8px;">Verify Account</a><p>For security, please log in and change this password immediately after verifying your account.</p></td></tr></table></td></tr></table></body></html>`,
+        subject: isContractor
+          ? "Welcome! Verify Your Contractor Account"
+          : "Welcome! Verify Your Employee Account",
+        html: `<!DOCTYPE html><html><body style="margin:0;padding:0;background:#F9F8F2;font-family:Segoe UI,sans-serif;"><table width="100%" cellpadding="0" cellspacing="0" style="padding:40px 0;"><tr><td align="center"><table width="600" style="background:#fff;border-radius:14px;overflow:hidden;"><tr><td style="background:linear-gradient(135deg,#730042,#CD166E);padding:30px;text-align:center;color:white;"><h1>Welcome Aboard</h1></td></tr><tr><td style="padding:40px;"><h2>Hello ${f_name}</h2><p>Your ${isContractor ? "contractor" : "employee"} account has been created.</p><p><strong>Employee ID:</strong> ${empid}</p>${isContractor ? `<p><strong>Contract Period:</strong> ${formatContractDate(contractData.startDate)} to ${formatContractDate(contractData.endDate)}</p>` : ""}<p><strong>Department:</strong> ${department}</p><p><strong>Location:</strong> ${office_location}</p><p><strong>Temporary Password:</strong> ${password}</p><a href="${verifyLink}" style="background:#730042;color:white;padding:14px 30px;text-decoration:none;border-radius:8px;">Verify Account</a><p>For security, please log in and change this password immediately after verifying your account.</p></td></tr></table></td></tr></table></body></html>`,
       }),
       incrementActiveUserCount(organisation_id),
     ]);
+
+    if (isContractor) {
+      try {
+        await bootstrapContractor({
+          contractor: newuser,
+          actor: {
+            id: req.admin._id,
+            model: req.actorModel || "Admin",
+            name: `${req.admin.f_name || ""} ${req.admin.l_name || ""}`.trim(),
+          },
+        });
+      } catch (err) {
+        console.error("[contractor] onboarding bootstrap failed:", err.message);
+      }
+    }
 
     let fieldWorkNote = null;
     if (isFieldEmployee) {
@@ -780,8 +830,11 @@ const addemployee = async (req, res, next) => {
 
     return res.status(201).json({
       success: true,
-      message: "User added successfully. Verification email sent.",
+      message: isContractor
+        ? "Contractor added successfully. Verification email sent."
+        : "User added successfully. Verification email sent.",
       empid: newuser.empid,
+      workerType: newuser.workerType,
       fieldWorkNote,
     });
   } catch (error) {
@@ -1060,7 +1113,7 @@ const getallemployee = async (req, res, next) => {
     const [users, managers] = await Promise.all([
       Usermodel.find({ organisation_id, working_status: "working" })
         .select(
-          "empid uid f_name l_name work_email role department designation office_location Under_manager organisation_id gender e_contact personal_contact profile_image employeeType teamLeadId"
+          "empid uid f_name l_name work_email role department designation office_location Under_manager organisation_id gender e_contact personal_contact profile_image employeeType teamLeadId workerType contract"
         )
         .populate({
           path: "Under_manager",
@@ -1182,6 +1235,7 @@ const editemployee = async (req, res, next) => {
       designation,
       department,
       Under_manager,
+      contract,
     } = req.body;
 
     if (Under_manager) {
@@ -1200,7 +1254,32 @@ const editemployee = async (req, res, next) => {
         );
     }
 
+    let contractUpdate = {};
+    if (contract !== undefined) {
+      const existingContractor = await Usermodel.findOne({
+        _id: id,
+        organisation_id,
+        workerType: "contractor",
+      })
+        .select("contract")
+        .lean();
+      if (!existingContractor)
+        return next(
+          Object.assign(new Error("Contractor not found"), { statusCode: 404 })
+        );
+      const prepared = prepareContractUpdate(
+        existingContractor.contract,
+        contract
+      );
+      if (prepared.error)
+        return next(
+          Object.assign(new Error(prepared.error), { statusCode: 400 })
+        );
+      contractUpdate = prepared.set;
+    }
+
     const updateData = {
+      ...contractUpdate,
       ...(f_name !== undefined && { f_name }),
       ...(l_name !== undefined && { l_name }),
       ...(work_email !== undefined && { work_email }),
@@ -2639,7 +2718,7 @@ const getperticularemployee = async (req, res, next) => {
     return next(
       Object.assign(new Error("User not found"), { statusCode: 404 })
     );
-  if (!leaveBalance)
+  if (!leaveBalance && user.workerType !== "contractor")
     return next(
       Object.assign(new Error("Leave balance not found"), { statusCode: 404 })
     );

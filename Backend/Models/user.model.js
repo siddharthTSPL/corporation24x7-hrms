@@ -112,6 +112,47 @@ const userSchema = new mongoose.Schema(
       default: false
     },
 
+    workerType: {
+      type: String,
+      enum: ["employee", "contractor"],
+      default: "employee",
+    },
+
+    contract: {
+      contractorKind: { type: String, enum: ["individual", "agency"] },
+      vendorName: { type: String, trim: true },
+      gstNumber: { type: String, trim: true, uppercase: true },
+      startDate: { type: Date },
+      endDate: { type: Date },
+      rateType: { type: String, enum: ["hourly", "daily", "monthly", "fixed"] },
+      rate: { type: Number, min: 0 },
+      currency: { type: String },
+      tdsPercent: { type: Number, min: 0, max: 30 },
+      scope: { type: String, trim: true },
+      status: {
+        type: String,
+        enum: ["active", "expired", "terminated", "converted"],
+      },
+      alertsSent: { type: [Number], default: undefined },
+      convertedAt: { type: Date },
+      history: {
+        type: [
+          {
+            startDate: Date,
+            endDate: Date,
+            rateType: String,
+            rate: Number,
+            scope: String,
+            note: String,
+            renewedAt: { type: Date, default: Date.now },
+            renewedBy: { type: mongoose.Schema.Types.ObjectId },
+            renewedByModel: String,
+          },
+        ],
+        default: undefined,
+      },
+    },
+
     designation: {
       type: String,
       required: [true, "Designation is required"],
@@ -201,6 +242,7 @@ userSchema.index({ teamLeadId: 1, status: 1 });
 userSchema.index({ department: 1, status: 1 });
 userSchema.index({ status: 1 });
 userSchema.index({ organisation_id: 1 });
+userSchema.index({ organisation_id: 1, workerType: 1 });
 userSchema.index({ office_location: 1 });
 
 userSchema.pre("save", async function () {

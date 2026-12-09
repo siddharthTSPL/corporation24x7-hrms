@@ -86,7 +86,10 @@ async function markNoShowAbsences(forDate = new Date(Date.now() - 24 * 60 * 60 *
     // someone who resigned. working_status ("working"/"resigned"/"fired"/
     // "terminated") is the field that actually tracks employment, so it's
     // the correct one to gate no-show/absent sweeping on.
-    const employees = await Model.find({ working_status: "working" })
+    const employees = await Model.find({
+      working_status: "working",
+      workerType: { $ne: "contractor" },
+    })
       .select("_id organisation_id date_of_joining createdAt")
       .lean();
 

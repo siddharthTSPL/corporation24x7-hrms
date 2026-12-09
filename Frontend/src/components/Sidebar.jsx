@@ -32,6 +32,7 @@ import {
   FaUserCheck,      // NEW: Face Attendance icon
   FaRegFolderOpen,  // NEW: Team Documents icon
   FaBookOpen,       // NEW: My Policies icon
+  FaUserTie,
 } from "react-icons/fa";
 import { useAuth } from "../auth/store/getmeauth/getmeauth";
 import { useAdminLogout } from "../auth/server-state/adminauth/adminauth.hook";
@@ -109,6 +110,7 @@ const adminMenu = [
   { name: "Policy Management", path: "/admin-policy-management", icon: <FaFileContract />, blurb: "Create, publish, and track acknowledgement of company policies." },
   { name: "My Policies", path: "/my-policies", icon: <FaBookOpen />, blurb: "Read and acknowledge policies assigned to you." },
   { name: "Field Operations", path: "/field-operations", icon: <FaMapMarkedAlt />, blurb: "Create field teams and monitor live duty locations and visits.", fieldGate: "admin" },
+  { name: "Contractors", path: "/contractors", icon: <FaUserTie />, blurb: "Manage contractor contracts, e-signatures, onboarding, invoices and payouts." },
   { name: "Training", path: "/training-admin", icon: <FaClipboardCheck />, blurb: "Assign training, manage stages and approve completion." },
 ];
 
@@ -136,12 +138,14 @@ const managerMenu = [
   { name: "Settings",     path: "/settings-manager",     icon: <FaCog />, blurb: "Update your profile and account preferences.", permissionGroup: ["navigation.can_view_settings"] },
   { name: "My Policies", path: "/my-policies", icon: <FaBookOpen />, blurb: "Read and acknowledge policies assigned to you.", permissionGroup: ["navigation.can_view_policies"] },
   { name: "Field Operations", path: "/field-operations", icon: <FaMapMarkedAlt />, blurb: "Monitor live locations, visits, and progress for your assigned field teams.", fieldGate: "manager", permissionGroup: ["navigation.can_view_field_operations"] },
+  { name: "Contractor Invoices", path: "/contractor-invoices", icon: <FaFileInvoiceDollar />, blurb: "Approve invoices raised by contractors on your team." },
   { name: "Training", path: "/training", icon: <FaClipboardCheck />, blurb: "Manage sessions for training assignments where you are the trainer." },
 ];
 
 const employeeMenu = [
   { name: "Recognition & Rewards", path: "/gamification", gamificationGate: true, icon: <FaTrophy />, blurb: "Track goals and XP, recognise colleagues, see leaderboards and redeem rewards." },
   { name: "Field Duty", path: "/field-operations", icon: <FaMapMarkedAlt />, blurb: "Start field duty, share location during work, and record customer visits.", fieldGate: "employee", permissionGroup: ["navigation.can_view_field_operations"] },
+  { name: "Contractor Portal", path: "/contractor-portal", contractorOnly: true, icon: <FaFileSignature />, blurb: "Sign agreements, track onboarding and raise invoices for your contract." },
   { name: "Dashboard",    path: "/employee-dashboard",    icon: <FaHome />, blurb: "Your personal overview — attendance, leaves, and updates.", permissionGroup: ["navigation.can_view_dashboard"] },
  
   { name: "Self Service Portal", path: "/self-service", icon: <FaConciergeBell />, blurb: "Apply leave, submit claims, manage documents, and raise tickets — all in one place.", permissionGroup: ["navigation.can_view_self_service"] },
@@ -166,6 +170,7 @@ const employeeMenu = [
   { name: "Policy Management", path: "/admin-policy-management", icon: <FaFileContract />, blurb: "Create, publish, and track company policy acknowledgements.", permissionGroup: ["adminAccess.can_manage_policy_management"] },
   { name: "TorchX Management", path: "/admin-management", icon: <FaUsersCog />, blurb: "Manage organisation settings such as shifts, holidays, and approvals.", permissionGroup: ["adminAccess.can_manage_torchx_management"] },
   { name: "Onboarding", path: "/employee", icon: <FaUsers />, blurb: "Add and manage employees and managers.", permissionGroup: ["adminAccess.can_manage_onboarding"] },
+  { name: "Contractors", path: "/contractors", icon: <FaUserTie />, blurb: "Manage contractor contracts, e-signatures, onboarding, invoices and payouts.", permissionGroup: ["adminAccess.can_manage_onboarding"] },
   { name: "Admin Timesheet", path: "/admin-timesheet", icon: <FaLock />, blurb: "Review and approve organisation timesheets.", permissionGroup: ["adminAccess.can_manage_timesheet_admin"], planFeature: "timesheet" },
   { name: "Asset Management", path: "/admin-asset-management", icon: <FaFolder />, blurb: "Assign, revoke, and track company assets.", permissionGroup: ["adminAccess.can_manage_asset_management"], planFeature: "asset" },
 ];
@@ -304,10 +309,14 @@ function Sidebar({ collapsed, setCollapsed, className = "" }) {
         permission === "payroll.can_manage_payroll",
     ),
   );
+  const isContractor = role === "employee" && profilePerson?.workerType === "contractor";
+  const CONTRACTOR_HIDDEN_PATHS = ["/leave-employee", "/reimbursement-employee", "/review-employee", "/self-service", "/training", "/overtime", "/payroll"];
+  const passesContractorGate = (item) =>
+    isContractor ? !CONTRACTOR_HIDDEN_PATHS.includes(item.path) : !item.contractorOnly;
   const roleMenu = [
     ...(menuByRole[role] ?? employeeMenu),
     ...(role === "manager" ? delegatedAdminMenus : []),
-  ].filter(passesFieldGate);
+  ].filter(passesFieldGate).filter(passesContractorGate);
 
   const isPending = pendingSuperAdmin || pendingAdmin || pendingManager || pendingEmployee;
 

@@ -205,6 +205,16 @@ const EMPTY_EMP = {
   fieldTerritory: "",
   role: "employee",
   employeeType: "Regular Employee",
+  workerType: "employee",
+  contract_kind: "individual",
+  contract_vendorName: "",
+  contract_gstNumber: "",
+  contract_startDate: "",
+  contract_endDate: "",
+  contract_rateType: "monthly",
+  contract_rate: "",
+  contract_tdsPercent: "10",
+  contract_scope: "",
 };
 
 const EMPTY_MGR = {
@@ -439,6 +449,13 @@ const PINCODE_REGEX = /^\d{6}$/;
 const IFSC_REGEX = /^[A-Z]{4}0[A-Z0-9]{6}$/;
 const ACCOUNT_REGEX = /^\d{9,18}$/;
 const URL_REGEX = /^https?:\/\/.+/;
+const GST_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+const RATE_TYPE_LABELS = {
+  hourly: "per hour",
+  daily: "per day",
+  monthly: "per month",
+  fixed: "fixed fee",
+};
 const NAME_REGEX = /^[A-Za-z\s.'-]{2,50}$/;
 
 function generatePassword() {
@@ -1099,6 +1116,7 @@ function Badge({ label, type = "dept" }) {
     smgr: "bg-[#E1F5EE] text-[#085041]",
     admin: "bg-[#FEF3C7] text-[#92400E]",
     teamlead: "bg-[#730042] text-white",
+    contractor: "bg-[#E6F1FB] text-[#0C447C]",
     active: "bg-[#D1FAE5] text-[#065F46]",
     inactive: "bg-[#F3F4F6] text-[#6B7280]",
     suspended: "bg-[#FEE2E2] text-[#991B1B]",
@@ -2275,6 +2293,9 @@ function AccountSummaryDrawer({
                       {person.employeeType === "Team Lead" && (
                         <Badge label="Team Lead" type="teamlead" />
                       )}
+                      {person.workerType === "contractor" && (
+                        <Badge label="Contractor" type="contractor" />
+                      )}
                       {person.department && (
                         <Badge
                           label={
@@ -2394,6 +2415,53 @@ function AccountSummaryDrawer({
                         ) || "—"
                       }
                     />
+                    {person.workerType === "contractor" && person.contract && (
+                      <>
+                        <InfoRow
+                          icon={<FaBriefcase size={10} />}
+                          label="Contract Type"
+                          value={
+                            person.contract.contractorKind === "agency"
+                              ? `Agency / Vendor${person.contract.vendorName ? ` — ${person.contract.vendorName}` : ""}`
+                              : "Individual Consultant"
+                          }
+                        />
+                        <InfoRow
+                          icon={<FaCalendarAlt size={10} />}
+                          label="Contract Period"
+                          value={`${formatDate(person.contract.startDate) || "—"} → ${formatDate(person.contract.endDate) || "—"}`}
+                        />
+                        <InfoRow
+                          icon={<FaBriefcase size={10} />}
+                          label="Rate"
+                          value={
+                            person.contract.rate
+                              ? `₹${Number(person.contract.rate).toLocaleString("en-IN")} ${RATE_TYPE_LABELS[person.contract.rateType] || ""}`.trim()
+                              : null
+                          }
+                        />
+                        <InfoRow
+                          icon={<FaBriefcase size={10} />}
+                          label="TDS Deduction"
+                          value={
+                            person.contract.tdsPercent !== undefined &&
+                            person.contract.tdsPercent !== null
+                              ? `${person.contract.tdsPercent}%`
+                              : null
+                          }
+                        />
+                        <InfoRow
+                          icon={<FaBriefcase size={10} />}
+                          label="GST Number"
+                          value={person.contract.gstNumber}
+                        />
+                        <InfoRow
+                          icon={<FaBriefcase size={10} />}
+                          label="Scope of Work"
+                          value={person.contract.scope}
+                        />
+                      </>
+                    )}
                     <InfoRow
                       icon={<FaUser size={10} />}
                       label="Gender"
@@ -3266,6 +3334,8 @@ function roleBadge(u) {
       ? "manager"
       : "employee");
   if (effectiveType === "employee") {
+    if (u.workerType === "contractor")
+      return <Badge label="Contractor" type="contractor" />;
     if (u.role === "official") return <Badge label="Official" type="role" />;
     if (u.employeeType === "Team Lead")
       return <Badge label="Team Lead" type="teamlead" />;
@@ -3498,6 +3568,127 @@ function MobileCard({
   );
 }
 
+function ContractFields({ form, onChange, errors = {} }) {
+  const isAgency = form.contract_kind === "agency";
+  return (
+    <div className="rounded-lg border border-dashed border-[#CD166E]/40 bg-[#FDF3F8] p-3">
+      <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#730042]">
+        Contract Details
+      </p>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Field label="Contractor Type" required>
+          <select
+            name="contract_kind"
+            value={form.contract_kind || "individual"}
+            onChange={onChange}
+            className={inputCls}
+          >
+            <option value="individual">Individual Consultant</option>
+            <option value="agency">Agency / Vendor</option>
+          </select>
+        </Field>
+        {isAgency && (
+          <Field
+            label="Vendor / Agency Name"
+            required
+            error={errors.contract_vendorName}
+          >
+            <input
+              name="contract_vendorName"
+              placeholder="Agency name"
+              value={form.contract_vendorName || ""}
+              onChange={onChange}
+              className={inputCls}
+            />
+          </Field>
+        )}
+        <Field label="Contract Start" required error={errors.contract_startDate}>
+          <input
+            type="date"
+            name="contract_startDate"
+            value={form.contract_startDate || ""}
+            onChange={onChange}
+            className={inputCls}
+          />
+        </Field>
+        <Field label="Contract End" required error={errors.contract_endDate}>
+          <input
+            type="date"
+            name="contract_endDate"
+            value={form.contract_endDate || ""}
+            onChange={onChange}
+            className={inputCls}
+          />
+        </Field>
+        <Field label="Rate Type" required>
+          <select
+            name="contract_rateType"
+            value={form.contract_rateType || "monthly"}
+            onChange={onChange}
+            className={inputCls}
+          >
+            <option value="hourly">Hourly</option>
+            <option value="daily">Daily</option>
+            <option value="monthly">Monthly</option>
+            <option value="fixed">Fixed Fee</option>
+          </select>
+        </Field>
+        <Field label="Rate (₹)" required error={errors.contract_rate}>
+          <input
+            type="number"
+            min="0"
+            name="contract_rate"
+            placeholder="e.g. 50000"
+            value={form.contract_rate ?? ""}
+            onChange={onChange}
+            className={inputCls}
+          />
+        </Field>
+        <Field label="TDS %" error={errors.contract_tdsPercent}>
+          <input
+            type="number"
+            min="0"
+            max="30"
+            step="0.01"
+            name="contract_tdsPercent"
+            placeholder="e.g. 10"
+            value={form.contract_tdsPercent ?? ""}
+            onChange={onChange}
+            className={inputCls}
+          />
+        </Field>
+        <Field label="GST Number" error={errors.contract_gstNumber}>
+          <input
+            name="contract_gstNumber"
+            placeholder="15-character GSTIN (if applicable)"
+            maxLength={15}
+            value={form.contract_gstNumber || ""}
+            onChange={(e) =>
+              onChange({
+                target: {
+                  name: "contract_gstNumber",
+                  value: e.target.value.toUpperCase(),
+                },
+              })
+            }
+            className={inputCls}
+          />
+        </Field>
+        <Field label="Scope of Work" span2>
+          <textarea
+            name="contract_scope"
+            rows={3}
+            placeholder="Deliverables / SOW summary"
+            value={form.contract_scope || ""}
+            onChange={onChange}
+            className={inputCls}
+          />
+        </Field>
+      </div>
+    </div>
+  );
+}
+
 function FieldWorkOnboardingFields({ form, onChange }) {
   const teams = useFieldTeams(Boolean(form.isFieldEmployee));
   return (
@@ -3718,18 +3909,31 @@ function EmpStepFields({
           </select>
         </Field>
 
-        <Field label="Employee Type" required>
+        <Field label="Worker Type" required>
           <select
-            name="employeeType"
-            value={form.employeeType || "Regular Employee"}
+            name="workerType"
+            value={form.workerType || "employee"}
             onChange={onChange}
             className={inputCls}
           >
-            <option value="Regular Employee">Regular Employee</option>
-
-            <option value="Team Lead">Team Lead</option>
+            <option value="employee">Employee</option>
+            <option value="contractor">Contractor / Consultant</option>
           </select>
         </Field>
+        {form.workerType !== "contractor" && (
+          <Field label="Employee Type" required>
+            <select
+              name="employeeType"
+              value={form.employeeType || "Regular Employee"}
+              onChange={onChange}
+              className={inputCls}
+            >
+              <option value="Regular Employee">Regular Employee</option>
+
+              <option value="Team Lead">Team Lead</option>
+            </select>
+          </Field>
+        )}
         <OfficeLocationFields form={form} onChange={onChange} errors={errors} />
         <div className="col-span-1 sm:col-span-2">
           <UnderManagerSelect
@@ -3738,6 +3942,11 @@ function EmpStepFields({
             managersData={managersWithAdmin}
           />
         </div>
+        {form.workerType === "contractor" && (
+          <div className="col-span-1 sm:col-span-2">
+            <ContractFields form={form} onChange={onChange} errors={errors} />
+          </div>
+        )}
         <div className="col-span-1 sm:col-span-2">
           <FieldWorkOnboardingFields form={form} onChange={onChange} />
         </div>
@@ -4388,7 +4597,53 @@ function validateIdentityInfo(form) {
     err.aadhaar_number = "Must be exactly 12 digits";
   if (form.pan_number && !PAN_REGEX.test(form.pan_number))
     err.pan_number = "Invalid PAN format (e.g. ABCDE1234F)";
+  if (form.workerType === "contractor" && !form.pan_number)
+    err.pan_number = "PAN is required for contractors (needed for TDS)";
   return err;
+}
+
+function validateContractInfo(form) {
+  const err = {};
+  if (form.workerType !== "contractor") return err;
+  if (form.contract_kind === "agency" && !form.contract_vendorName?.trim())
+    err.contract_vendorName = "Required";
+  if (!form.contract_startDate) err.contract_startDate = "Required";
+  if (!form.contract_endDate) err.contract_endDate = "Required";
+  else if (
+    form.contract_startDate &&
+    form.contract_endDate <= form.contract_startDate
+  )
+    err.contract_endDate = "Must be after start date";
+  if (!form.contract_rate || Number(form.contract_rate) <= 0)
+    err.contract_rate = "Enter a valid rate";
+  if (form.contract_tdsPercent !== "" && form.contract_tdsPercent != null) {
+    const tds = Number(form.contract_tdsPercent);
+    if (Number.isNaN(tds) || tds < 0 || tds > 30)
+      err.contract_tdsPercent = "Must be between 0 and 30";
+  }
+  if (form.contract_gstNumber && !GST_REGEX.test(form.contract_gstNumber))
+    err.contract_gstNumber = "Invalid GST number";
+  return err;
+}
+
+function buildContractPayload(form) {
+  return {
+    contractorKind: form.contract_kind || "individual",
+    vendorName:
+      form.contract_kind === "agency"
+        ? form.contract_vendorName?.trim() || ""
+        : "",
+    gstNumber: form.contract_gstNumber || "",
+    startDate: form.contract_startDate,
+    endDate: form.contract_endDate,
+    rateType: form.contract_rateType || "monthly",
+    rate: Number(form.contract_rate),
+    tdsPercent:
+      form.contract_tdsPercent === "" || form.contract_tdsPercent == null
+        ? undefined
+        : Number(form.contract_tdsPercent),
+    scope: form.contract_scope || "",
+  };
 }
 
 function validateExperienceInfo(form) {
@@ -4435,6 +4690,12 @@ function validateBankInfo(form) {
 }
 
 const FIELD_LABELS = {
+  contract_vendorName: "Vendor / Agency Name",
+  contract_startDate: "Contract Start",
+  contract_endDate: "Contract End",
+  contract_rate: "Contract Rate",
+  contract_tdsPercent: "TDS %",
+  contract_gstNumber: "GST Number",
   empid: "Employee ID",
   f_name: "First Name",
   l_name: "Last Name",
@@ -4470,6 +4731,12 @@ const FIELD_LABELS = {
 };
 
 const FIELD_STEP_MAP = {
+  contract_vendorName: 1,
+  contract_startDate: 1,
+  contract_endDate: 1,
+  contract_rate: 1,
+  contract_tdsPercent: 1,
+  contract_gstNumber: 1,
   empid: 0,
   f_name: 0,
   l_name: 0,
@@ -4657,6 +4924,22 @@ export default function EmployeeTable() {
       department: user.department ?? "",
       Under_manager: user.Under_manager?._id ?? "",
       reporting_manager: user.reporting_manager?._id ?? "",
+      ...(user.workerType === "contractor" && {
+        workerType: "contractor",
+        contract_kind: user.contract?.contractorKind ?? "individual",
+        contract_vendorName: user.contract?.vendorName ?? "",
+        contract_gstNumber: user.contract?.gstNumber ?? "",
+        contract_startDate: user.contract?.startDate
+          ? String(user.contract.startDate).slice(0, 10)
+          : "",
+        contract_endDate: user.contract?.endDate
+          ? String(user.contract.endDate).slice(0, 10)
+          : "",
+        contract_rateType: user.contract?.rateType ?? "monthly",
+        contract_rate: user.contract?.rate ?? "",
+        contract_tdsPercent: user.contract?.tdsPercent ?? "10",
+        contract_scope: user.contract?.scope ?? "",
+      }),
     });
     setEditErrors({});
     setOpenEdit(true);
@@ -4705,6 +4988,7 @@ export default function EmployeeTable() {
       err.e_contact =
         "Emergency contact must be different from personal contact";
     }
+    Object.assign(err, validateContractInfo(editForm));
     setEditErrors(err);
     return Object.keys(err).length === 0;
   };
@@ -4717,7 +5001,11 @@ export default function EmployeeTable() {
     const isManager =
       editTarget?.role === "manager" || editTarget?.role === "senior_manager";
     const mutate = isManager ? editManagerApi : editUserApi;
-    mutate(editForm, {
+    const editPayload =
+      !isManager && editForm.workerType === "contractor"
+        ? { ...editForm, contract: buildContractPayload(editForm) }
+        : editForm;
+    mutate(editPayload, {
       onSuccess: (res) => {
         showPopup("success", res?.message || "Updated successfully");
         setOpenEdit(false);
@@ -4912,6 +5200,7 @@ export default function EmployeeTable() {
       ...validateIdentityInfo(empForm),
       ...validateExperienceInfo(empForm),
       ...validateBankInfo(empForm),
+      ...validateContractInfo(empForm),
     };
     setEmpErrors(err);
     return Object.keys(err).length === 0;
@@ -4925,6 +5214,7 @@ export default function EmployeeTable() {
       ...validateIdentityInfo(empForm),
       ...validateExperienceInfo(empForm),
       ...validateBankInfo(empForm),
+      ...validateContractInfo(empForm),
     };
     setEmpErrors(err);
     if (Object.keys(err).length > 0) {
@@ -4946,6 +5236,11 @@ export default function EmployeeTable() {
         e_contact: empForm.e_contact,
         role: "employee",
         employeeType: empForm.employeeType || "Regular Employee",
+        workerType: empForm.workerType === "contractor" ? "contractor" : undefined,
+        contract:
+          empForm.workerType === "contractor"
+            ? buildContractPayload(empForm)
+            : undefined,
         office_location: empForm.office_location,
         designation: empForm.designation,
         department: empForm.department,
@@ -6088,6 +6383,15 @@ export default function EmployeeTable() {
               className={inputCls}
             />
           </Field>
+          {editForm.workerType === "contractor" && (
+            <div className="col-span-1 sm:col-span-2">
+              <ContractFields
+                form={editForm}
+                onChange={handleEditChange}
+                errors={editErrors}
+              />
+            </div>
+          )}
         </Modal>
       )}
 

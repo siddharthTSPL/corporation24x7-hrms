@@ -2,6 +2,13 @@ const jwt = require("jsonwebtoken");
 const usermodel = require("../../Models/user.model");
 const { isSessionStillActive } = require("../../utils/singleSignIn.utils");
 
+const CONTRACTOR_BLOCKED_PATHS = [
+  /^\/user\/(applyleave|editleave|deleteleave|getallleave|getallleavehistory)/,
+  /^\/reimbursement/,
+  /^\/wfh/,
+  /^\/user\/review/,
+];
+
 const authemployee = async (req, res, next) => {
   try {
     let token = req.cookies?.token;
@@ -34,6 +41,16 @@ const authemployee = async (req, res, next) => {
 
     if (employee.working_status !== "working") {
       return res.status(403).json({ message: "Your account is not active. Please contact your admin." });
+    }
+
+    if (
+      employee.workerType === "contractor" &&
+      CONTRACTOR_BLOCKED_PATHS.some((re) => re.test(`${req.baseUrl}${req.path}`))
+    ) {
+      return res.status(403).json({
+        message: "This feature is not available for contractors.",
+        code: "CONTRACTOR_RESTRICTED",
+      });
     }
 
     req.employee = employee;

@@ -38,6 +38,9 @@ const EmployeeDashboard = lazy(() => import("./pages/dashboard/EmployeeDashboard
 const Managerdashboard = lazy(() => import("./pages/dashboard/Dashboardma"));
 
 const EmployeeTable = lazy(() => import("./pages/employee/EmployeeTable"));
+const ContractorAdmin = lazy(() => import("./pages/contractor/ContractorAdmin"));
+const ContractorPortal = lazy(() => import("./pages/contractor/ContractorPortal"));
+const ContractorInvoicesManager = lazy(() => import("./pages/contractor/ContractorInvoicesManager"));
 
 const LeaveTable = lazy(() => import("./pages/leave/LeaveTable"));
 const LeaveTableem = lazy(() => import("./pages/leave/LeaveTableem"));
@@ -266,6 +269,9 @@ function App() {
             <Route path="/employee-dashboard"       element={<ProtectedRoute permission="navigation.can_view_dashboard"><EmployeeDashboard /></ProtectedRoute>} />
             <Route path="/manager-dashboard"        element={<Managerdashboard />} />
             <Route path="/employee"                 element={<ProtectedRoute allowedRoles={["admin", "employee", "manager"]} permission="adminAccess.can_manage_onboarding"><EmployeeTable /></ProtectedRoute>} />
+            <Route path="/contractors" element={<ProtectedRoute allowedRoles={["admin", "employee", "manager"]} permission="adminAccess.can_manage_onboarding"><ContractorAdmin /></ProtectedRoute>} />
+            <Route path="/contractor-portal" element={<ProtectedRoute allowedRoles={["employee"]}><ContractorPortal /></ProtectedRoute>} />
+            <Route path="/contractor-invoices" element={<ProtectedRoute allowedRoles={["manager"]}><ContractorInvoicesManager /></ProtectedRoute>} />
             <Route path="/leave-manager"            element={<ProtectedRoute><LeaveTablema /></ProtectedRoute>} />
             <Route path="/leave-employee"           element={<ProtectedRoute permission="leave.can_apply_leave"><LeaveTableem /></ProtectedRoute>} />
             <Route path="/leave-admin"              element={<ProtectedRoute><LeaveTablead /></ProtectedRoute>} />
