@@ -19,6 +19,12 @@ import {
   collectMatches,
   exportOrgChartPng,
 } from "../../components/OrgChartTree";
+// Shared reporting-based hierarchy (SuperAdmin -> Admin -> Co-Admin -> Manager -> Employee)
+import {
+  buildHierarchy,
+  fullName,
+  getDepartmentName,
+} from "../../components/orgHierarchy";
 
 const STYLES = `
   @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
@@ -80,16 +86,6 @@ const NODE_COLOR = {
   employee: "#64748b",
 };
 
-const DEPT_FULL_FORMS = {
-  OPR: "Operations",
-  BPO: "Business Process Outsourcing",
-  ENG: "Engineering",
-  HR: "Human Resources",
-  MGMT: "Management",
-};
-
-const getDepartmentName = (dept) => DEPT_FULL_FORMS[dept] || dept || "—";
-
 const fmtDate = (iso) => {
   if (!iso) return "—";
   return new Date(iso).toLocaleDateString("en-IN", {
@@ -114,27 +110,6 @@ const fmtDob = (iso) => {
 const getInitials = (f = "", l = "") =>
   `${f[0] || ""}${l[0] || ""}`.toUpperCase();
 const normalize = (s = "") => s.toLowerCase().trim();
-const fullName = (p) => `${p?.f_name || ""} ${p?.l_name || ""}`.trim();
-
-function idStr(v) {
-  if (!v) return "";
-  if (typeof v === "string") return v;
-  return v._id ? v._id.toString() : v.toString();
-}
-
-function csvCell(v) {
-  const s = v === null || v === undefined ? "" : String(v);
-  return `"${s.replace(/"/g, '""')}"`;
-}
-
-function downloadBlob(blob, filename) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
-}
 
 function Avatar({
   initials,
@@ -394,19 +369,21 @@ function LeaveBalanceTab({ leaveBalance, isLoading, showHeader = true }) {
   );
 }
 
+// NOTE: This details panel is only used on the SuperAdmin page.
+// Admin / Manager / Employee org-chart pages never open it.
 function EmployeeDetailPanel({
   person,
   type,
   onClose,
   onRemoveFromTeamLead,
   isRemovingTeamLead,
-  teamLeads = [],
 }) {
   const [tab, setTab] = useState("info");
 
   const promoteMutation = usePromoteEmployeeToTeamLead();
   const demoteMutation = useDemoteTeamLead();
-  const assignMutation = useAssignEmployeeToTeamLead();
+  // kept for parity with the existing hooks import (assign flow lives elsewhere)
+  useAssignEmployeeToTeamLead();
 
   const handleDemoteTeamLead = () => {
     if (!window.confirm(`Remove ${fullName(person)} as Team Lead?`)) return;
@@ -1009,49 +986,18 @@ function OrgTree({
         </div>
       )}
 
-      <OrphanNotice
-        superAdmin={superAdmin}
-        admins={admins}
-        managers={managers}
-        employees={employees}
-        onNodeClick={onNodeClick}
-      />
+      {!loading && (
+        <OrphanNotice orphans={orphans} onNodeClick={onNodeClick} />
+      )}
     </>
   );
 }
 
-function OrphanNotice({ superAdmin, admins, managers, employees, onNodeClick }) {
-  const managersByParent = new Map();
-  managers.forEach((manager) => {
-    const parentKey = `${manager.reporting_manager_model}:${idStr(manager.reporting_manager)}`;
-    if (!managersByParent.has(parentKey)) managersByParent.set(parentKey, []);
-    managersByParent.get(parentKey).push(manager);
-  });
-
-  const visibleManagerIds = new Set();
-  const visitManager = (manager) => {
-    const id = idStr(manager._id);
-    if (!id || visibleManagerIds.has(id)) return;
-    visibleManagerIds.add(id);
-    (managersByParent.get(`Manager:${id}`) || []).forEach(visitManager);
-  };
-  admins.forEach((admin) => {
-    (managersByParent.get(`Admin:${idStr(admin._id)}`) || []).forEach(visitManager);
-  });
-  const superAdminId = idStr(superAdmin?._id || superAdmin?.id);
-  if (superAdminId) {
-    (managersByParent.get(`SuperAdmin:${superAdminId}`) || []).forEach(
-      visitManager,
-    );
-  }
-
-  const orphanManagers = managers.filter(
-    (manager) => !visibleManagerIds.has(idStr(manager._id)),
-  );
-  const orphanEmployees = employees.filter(
-    (employee) => !visibleManagerIds.has(idStr(employee.Under_manager)),
-  );
-
+// People whose reporting manager is missing / deleted / looping.
+// They are not forced into the chart, so the SuperAdmin can open them and reassign.
+function OrphanNotice({ orphans, onNodeClick }) {
+  const orphanManagers = orphans?.managers || [];
+  const orphanEmployees = orphans?.employees || [];
   const total = orphanManagers.length + orphanEmployees.length;
   if (total === 0) return null;
 
@@ -1080,7 +1026,8 @@ function OrphanNotice({ superAdmin, admins, managers, employees, onNodeClick }) 
             onClick={() => onNodeClick(m, "manager")}
             className="text-[11px] px-2.5 py-1 rounded-full bg-white border border-amber-300 text-amber-800 font-medium hover:bg-amber-100 transition-colors"
           >
-            {fullName(m)} · {m.role === "senior_manager" ? "Senior Manager" : "Manager"}
+            {fullName(m)} ·{" "}
+            {m.role === "senior_manager" ? "Senior Manager" : "Manager"}
           </button>
         ))}
         {orphanEmployees.map((e) => (
@@ -1149,19 +1096,26 @@ export default function SuperAdminOrgChart() {
 
   const handleNodeClick = (person, type) => setSelected({ person, type });
 
-  const root = useMemo(
+  // Whole tree is built from real reporting fields (reporting_manager / Under_manager / teamLeadId).
+  // `onOpen` is passed ONLY here, so card-click details exist only for the SuperAdmin.
+  const tree = useMemo(
     () =>
       superAdmin
-        ? buildOrgTree({
+        ? buildHierarchy({
             superAdmin,
+            orgName,
             admins,
             managers,
             employees,
-            open: (person, type) => setSelected({ person, type }),
+            attachOrphans: false,
+            mark: { sa: () => true },
+            onOpen: (person, type) => setSelected({ person, type }),
           })
         : null,
-    [superAdmin, admins, managers, employees],
+    [superAdmin, orgName, admins, managers, employees],
   );
+  const root = tree?.root || null;
+  const orphans = tree?.orphans || { managers: [], employees: [] };
 
   const q = normalize(searchQuery);
   const matches = useMemo(() => collectMatches(root, q), [root, q]);
@@ -1233,97 +1187,6 @@ export default function SuperAdminOrgChart() {
     if (from && to && to.scrollLeft !== from.scrollLeft)
       to.scrollLeft = from.scrollLeft;
   };
-
-  function buildCsvRows() {
-    const rows = [
-      [
-        "Role",
-        "Emp ID",
-        "Name",
-        "Email",
-        "Phone",
-        "Department",
-        "Designation",
-        "Office Location",
-        "Reports To",
-      ],
-    ];
-
-    if (superAdmin) {
-      rows.push([
-        "Super Admin",
-        "",
-        fullName(superAdmin),
-        superAdmin.email || "",
-        "",
-        "",
-        "",
-        "",
-        "",
-      ]);
-    }
-
-    admins.forEach((a) => {
-      rows.push([
-        "Admin",
-        a.empid || "",
-        fullName(a),
-        a.work_email || "",
-        a.personal_contact || "",
-        a.department ? getDepartmentName(a.department) : "",
-        a.designation || "",
-        a.office_location || "",
-        "Super Admin",
-      ]);
-    });
-
-    managers.forEach((m) => {
-      const parentLabel =
-        m.reporting_manager_model === "Admin"
-          ? admins.find((a) => idStr(a._id) === idStr(m.reporting_manager))
-            ? `Admin: ${fullName(admins.find((a) => idStr(a._id) === idStr(m.reporting_manager)))}`
-            : "Unassigned"
-          : m.reporting_manager_model === "Manager"
-            ? managers.find(
-                (mm) => idStr(mm._id) === idStr(m.reporting_manager),
-              )
-              ? `Manager: ${fullName(managers.find((mm) => idStr(mm._id) === idStr(m.reporting_manager)))}`
-              : "Unassigned"
-            : m.reporting_manager_model === "SuperAdmin" &&
-                idStr(m.reporting_manager) ===
-                  idStr(superAdmin?._id || superAdmin?.id)
-              ? `Super Admin: ${fullName(superAdmin)}`
-              : "Unassigned";
-      rows.push([
-        "Manager",
-        m.empid || "",
-        fullName(m),
-        m.work_email || "",
-        m.personal_contact || "",
-        m.department ? getDepartmentName(m.department) : "",
-        m.designation || "",
-        m.office_location || "",
-        parentLabel,
-      ]);
-    });
-
-    employees.forEach((e) => {
-      const mgr = managers.find((m) => idStr(m._id) === idStr(e.Under_manager));
-      rows.push([
-        "Employee",
-        e.empid || "",
-        fullName(e),
-        e.work_email || "",
-        e.personal_contact || "",
-        e.department ? getDepartmentName(e.department) : "",
-        e.designation || "",
-        e.office_location || "",
-        mgr ? `Manager: ${fullName(mgr)}` : "Unassigned",
-      ]);
-    });
-
-    return rows;
-  }
 
   async function exportPng() {
     if (exporting) return;
@@ -1628,10 +1491,7 @@ export default function SuperAdminOrgChart() {
                 loading={loading}
                 q={q}
                 matches={matches}
-                superAdmin={superAdmin}
-                admins={admins}
-                managers={managers}
-                employees={employees}
+                orphans={orphans}
                 onNodeClick={handleNodeClick}
               />
             </div>
@@ -1697,6 +1557,7 @@ export default function SuperAdminOrgChart() {
 
       {selected && (
         <EmployeeDetailPanel
+          key={`${selected.type}-${selected.person?._id || "sa"}`}
           person={selected.person}
           type={selected.type}
           onClose={() => setSelected(null)}
@@ -1704,12 +1565,6 @@ export default function SuperAdminOrgChart() {
             removeTLMut.mutate(p._id, { onSuccess: () => setSelected(null) })
           }
           isRemovingTeamLead={removeTLMut.isPending}
-          teamLeads={employees.filter(
-            (e) =>
-              String(e.employeeType || "")
-                .replace(/[\s_-]/g, "")
-                .toLowerCase() === "teamlead",
-          )}
         />
       )}
 

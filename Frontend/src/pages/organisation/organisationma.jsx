@@ -20,6 +20,13 @@ import {
   collectMatches,
   exportOrgChartPng,
 } from "../../components/OrgChartTree";
+// Shared reporting-based hierarchy (SuperAdmin -> Admin -> Co-Admin -> Manager -> Employee)
+import {
+  buildHierarchy,
+  idStr,
+  fullName,
+  getDepartmentName,
+} from "../../components/orgHierarchy";
 
 const FontLoader = () => (
   <>
@@ -37,16 +44,6 @@ const FontLoader = () => (
 );
 
 const norm = (s = "") => s.toLowerCase().trim();
-
-const DEPT_FULL_FORMS = {
-  OPR: "Operations",
-  BPO: "Business Process Outsourcing",
-  ENG: "Engineering",
-  HR: "Human Resources",
-  MGMT: "Management",
-};
-
-const getDepartmentName = (dept) => DEPT_FULL_FORMS[dept] || dept || "—";
 
 const TREE_THEME = {
   acc: "#730042",
@@ -81,121 +78,6 @@ const STYLES = `
   .mgr-hbar::-webkit-scrollbar-thumb { background: #c9afc0; border-radius: 8px; border: 2px solid #f5edf2; }
   .mgr-hbar::-webkit-scrollbar-thumb:hover { background: #730042; }
 `;
-
-// ---------------------------------------------------------------------------
-// Build the tree from the same API data (nothing in the data is changed):
-// Super Admin -> Admins / directly reporting Managers -> (sub-managers / employees)
-// ---------------------------------------------------------------------------
-const idStr = (v) => (v ? String(v._id || v) : "");
-const fullName = (p) => `${p?.f_name || ""} ${p?.l_name || ""}`.trim();
-
-// Flat lists are arranged by role and reporting-manager fields.
-function buildOrgTree({ data, lines, mark }) {
-  const admins = data.admins || [];
-  const managers = data.managers || [];
-  const employees = data.employees || [];
-  const seen = new Set(); // guards against a bad reporting loop in the data
-
-  const empNode = (e) => ({
-    key: `e-${idStr(e._id)}`,
-    kind: "emp",
-    isYou: mark.emp(e),
-    name: fullName(e),
-    lines: lines(e),
-    empid: e.empid || "—",
-    image: e.profile_image,
-    isTeamLead: e.employeeType === "Team Lead",
-    hay: [e.department, e.designation, e.employeeType],
-    children: [],
-  });
-
-  const mgrNode = (m) => {
-    const id = idStr(m._id);
-    const key = `m-${id}`;
-    if (seen.has(key)) return null;
-    seen.add(key);
-    const subs = managers
-      .filter(
-        (x) =>
-          idStr(x.reporting_manager) === id &&
-          x.reporting_manager_model === "Manager",
-      )
-      .map(mgrNode)
-      .filter(Boolean);
-    const mine = employees.filter((e) => idStr(e.Under_manager) === id);
-    const isTL = (e) => e.employeeType === "Team Lead";
-    const tlIds = new Set(mine.filter(isTL).map((e) => idStr(e._id)));
-    // Members whose Team Lead is under the same manager nest under that TL;
-    // everyone else stays directly under the manager (nobody disappears).
-    const emps = mine
-      .filter((e) => isTL(e) || !tlIds.has(idStr(e.teamLeadId)))
-      .map((e) => {
-        const node = empNode(e);
-        if (isTL(e)) {
-          node.children = mine
-            .filter((x) => !isTL(x) && idStr(x.teamLeadId) === idStr(e._id))
-            .map(empNode);
-        }
-        return node;
-      });
-    return {
-      key,
-      kind: "mgr",
-      role: m.role || "manager",
-      isYou: mark.mgr(m),
-      name: fullName(m),
-      lines: lines(m),
-      empid: m.empid || "—",
-      image: m.profile_image,
-      hay: [m.department, m.designation],
-      children: [...subs, ...emps],
-    };
-  };
-
-  const adminNode = (a) => {
-    const id = idStr(a._id);
-    const key = `a-${id}`;
-    if (seen.has(key)) return null;
-    seen.add(key);
-
-    const admManagers = managers.filter(
-      (m) => idStr(m.reporting_manager) === id && m.reporting_manager_model === "Admin",
-    );
-
-    return {
-      key,
-      kind: "admin",
-      name: fullName(a),
-      lines: lines(a),
-      empid: a.empid || "—",
-      image: a.profile_image,
-      hay: [a.department, a.designation],
-      children: admManagers.map(mgrNode).filter(Boolean),
-    };
-  };
-
-  const superAdminId = idStr(data.super_admin?.id || data.super_admin?._id);
-  const superAdminManagers = superAdminId
-    ? managers.filter(
-        (manager) =>
-          idStr(manager.reporting_manager) === superAdminId &&
-          manager.reporting_manager_model === "SuperAdmin",
-      )
-    : [];
-
-  return {
-    key: "org",
-    kind: "sa",
-    name: fullName(data.super_admin) || data.super_admin?.name || "Super Admin",
-    lines: [data.organisation_name || "Organisation"],
-    image: data.super_admin?.profile_image || data.organisation_logo,
-    hay: [data.super_admin?.name, data.organisation_name],
-    children: [
-      ...admins.map(adminNode).filter(Boolean),
-      ...superAdminManagers.map(mgrNode).filter(Boolean),
-    ],
-  };
-}
 
 function StatCard({
   label,
@@ -251,20 +133,23 @@ export default function OrganizationPageManager() {
     return m ? { ...m, name: fullName(m) } : null;
   }, [data]);
 
+  // Details panel is SuperAdmin-only, so no `onOpen` here: cards are not clickable.
+  // Logged-in manager is marked, so the full line SuperAdmin -> ... -> You is highlighted.
   const root = useMemo(
     () =>
       data
-        ? buildOrgTree({
-            data,
-            lines: (p) => [
-              p.department ? getDepartmentName(p.department) : "—",
-              p.designation || "—",
-            ],
+        ? buildHierarchy({
+            superAdmin: data.super_admin,
+            orgName: data.organisation_name,
+            orgLogo: data.organisation_logo,
+            admins: data.admins || [],
+            managers: data.managers || [],
+            employees: data.employees || [],
+            attachOrphans: true,
             mark: {
-              emp: () => false,
               mgr: (m) => idStr(m._id) === idStr(data.currentManagerId),
             },
-          })
+          }).root
         : null,
     [data],
   );
@@ -299,7 +184,7 @@ export default function OrganizationPageManager() {
   useEffect(() => {
     const inner = exportRef.current;
     const sc = chartRef.current;
-    const root = rootRef.current;
+    const rootEl = rootRef.current;
     if (!inner || !sc) return undefined;
     const BAR_H = 14;
     let raf = 0;
@@ -329,10 +214,10 @@ export default function OrganizationPageManager() {
     };
     const onScroll = (e) => {
       // While scrolling, cards ignore the mouse so hover effects can't make them jitter
-      root?.classList.add("is-scrolling");
+      rootEl?.classList.add("is-scrolling");
       clearTimeout(scrollTimer);
       scrollTimer = setTimeout(
-        () => root?.classList.remove("is-scrolling"),
+        () => rootEl?.classList.remove("is-scrolling"),
         140,
       );
       // Horizontal scrolling of the chart/bar never changes layout, so no re-measure needed
