@@ -20,22 +20,15 @@ import {
   collectMatches,
   exportOrgChartPng,
 } from "../../components/OrgChartTree";
+// Shared reporting-based hierarchy (SuperAdmin -> Admin -> Co-Admin -> Manager -> Employee)
+import {
+  buildHierarchy,
+  idStr,
+  fullName,
+  getDepartmentName,
+} from "../../components/orgHierarchy";
 
 const norm = (s = "") => s.toLowerCase().trim();
-
-// Backend stores short department codes (OPR, BPO, ENG, HR, MGMT). The UI
-// should always show the full department name — for every current node and
-// any new manager/employee added later — so this is a lookup keyed by the
-// short code rather than anything hardcoded per-node.
-const DEPT_FULL_FORMS = {
-  OPR: "Operations",
-  BPO: "Business Process Outsourcing",
-  ENG: "Engineering",
-  HR: "Human Resources",
-  MGMT: "Management",
-};
-
-const getDepartmentName = (dept) => DEPT_FULL_FORMS[dept] || dept || "—";
 
 const TREE_THEME = {
   acc: "#730042",
@@ -121,241 +114,9 @@ const STYLES = `
   .export-mode, .export-mode * { animation:none!important;opacity:1!important;transform:none!important; }
 `;
 
-// ---------------------------------------------------------------------------
-// Build the tree from the same API data (nothing in the data is changed):
-// Super Admin -> Admins / directly reporting Managers -> (sub-managers / employees)
-// ---------------------------------------------------------------------------
+// Employee cards show a single line: designation (or department when there is none)
 const subOf = (p) =>
   p.designation || (p.department ? getDepartmentName(p.department) : undefined);
-
-const idStr = (v) => (v ? String(v._id || v) : "");
-const fullName = (p) => `${p?.f_name || ""} ${p?.l_name || ""}`.trim();
-
-const isHrDepartment = (value) => {
-  const department = String(value || "")
-    .trim()
-    .toLowerCase()
-    .replace(/[\s_-]+/g, "")
-    .replace(/(department|dept)$/, "");
-  return ["hr", "humanresource", "humanresources"].includes(department);
-};
-
-const isHrTitle = (value) => /\bhr\b|human\s*resources?/i.test(String(value || ""));
-
-const isEngineeringTitle = (value) =>
-  /\bcoo\b|chief\s+operating\s+(officer|office)/i.test(String(value || ""));
-
-const roleRank = (node) => {
-  if (node.kind === "admin") return 0;
-  if (node.kind === "mgr") {
-    const role = String(node.role || "").toLowerCase();
-    if (role === "senior_manager") return 1;
-    if (role === "manager" || role === "official") return 2;
-  }
-  if (node.kind === "emp" && node.isTeamLead) return 3;
-  if (node.kind === "emp") return 4;
-  return 5;
-};
-
-const compareByRole = (a, b) => roleRank(a) - roleRank(b) || a.name.localeCompare(b.name);
-
-function arrangeRoleHierarchy(root) {
-  const findNode = (matches) => {
-    let result = null;
-    const visit = (parent) => {
-      for (const child of parent.children || []) {
-        if (!result && matches(child)) result = { node: child, parent };
-        visit(child);
-      }
-    };
-    visit(root);
-    return result;
-  };
-
-  const isCoo = (node) =>
-    node.kind === "mgr" &&
-    isEngineeringTitle([node.role, ...(node.lines || []), ...(node.hay || [])].join(" "));
-  const isHrDirector = (node) => {
-    const title = [node.role, ...(node.lines || []), ...(node.hay || [])].join(" ");
-    return (
-      node.kind === "admin" &&
-      /\bdirector\b/i.test(title) &&
-      (isHrDepartment(node.department) || isHrTitle(title))
-    );
-  };
-  const isHrExecutive = (node) => {
-    const title = [node.role, ...(node.lines || []), ...(node.hay || [])].join(" ");
-    return node.kind === "admin" && /\bexecutive\b/i.test(title) && isHrTitle(title);
-  };
-
-  const leaders = [findNode(isCoo), findNode(isHrDirector)].filter(Boolean);
-  const hrDirector = leaders.find(({ node }) => isHrDirector(node))?.node;
-  const hrExecutives = [];
-  const collectHrExecutives = (parent) => {
-    (parent.children || []).forEach((child) => {
-      if (isHrExecutive(child)) hrExecutives.push({ node: child, parent });
-      collectHrExecutives(child);
-    });
-  };
-  collectHrExecutives(root);
-
-  leaders.forEach(({ node, parent }) => {
-    parent.children = (parent.children || []).filter((child) => child !== node);
-  });
-
-  if (hrDirector) {
-    hrExecutives.forEach(({ node, parent }) => {
-      if (parent === hrDirector || node === hrDirector) return;
-      parent.children = parent.children.filter((child) => child !== node);
-      hrDirector.children.push(node);
-    });
-  }
-
-  const leaderKeys = new Set(leaders.map(({ node }) => node.key));
-  root.children = [
-    ...leaders.map(({ node }) => node),
-    ...(root.children || []).filter((child) => !leaderKeys.has(child.key)).sort(compareByRole),
-  ];
-
-  const sortDescendants = (node) => {
-    node.children = (node.children || []).sort(compareByRole);
-    node.children.forEach(sortDescendants);
-  };
-  root.children.forEach(sortDescendants);
-
-  return root;
-}
-
-// Flat lists are arranged by role and reporting-manager fields.
-function buildOrgTree({ data, lines, mark }) {
-  
-  const admins = data.admins || [];
-  const managers = data.managers || [];
-  const employees = data.employees || [];
-  const seen = new Set(); // guards against a bad reporting loop in the data
-  const seenEmployees = new Set();
-  
-
-  const empNode = (e) => {
-    const id = idStr(e._id);
-    if (!id || seenEmployees.has(id)) return null;
-    seenEmployees.add(id);
-    return {
-      key: `e-${id}`,
-      kind: "emp",
-      department: e.department,
-      isYou: mark.emp(e),
-      name: fullName(e),
-      lines: lines(e),
-      empid: e.empid || "—",
-      image: e.profile_image,
-      isTeamLead: e.employeeType === "Team Lead",
-      hay: [e.department, e.designation, e.employeeType],
-      children: [],
-    };
-  };
-
-  const mgrNode = (m) => {
-    const id = idStr(m._id);
-    const key = `m-${id}`;
-    if (seen.has(key)) return null;
-    seen.add(key);
-    const subs = managers
-      .filter(
-        (x) =>
-          idStr(x.reporting_manager) === id &&
-          x.reporting_manager_model === "Manager",
-      )
-      .map(mgrNode)
-      .filter(Boolean);
-    const mine = employees.filter((e) => idStr(e.Under_manager) === id);
-    const isTL = (e) => e.employeeType === "Team Lead";
-    const tlIds = new Set(mine.filter(isTL).map((e) => idStr(e._id)));
-    // Members whose Team Lead is under the same manager nest under that TL;
-    // everyone else stays directly under the manager (nobody disappears).
-    const emps = mine
-      .filter((e) => isTL(e) || !tlIds.has(idStr(e.teamLeadId)))
-      .map((e) => {
-        const node = empNode(e);
-        if (isTL(e) && node) {
-          node.children = mine
-            .filter((x) => !isTL(x) && idStr(x.teamLeadId) === idStr(e._id))
-            .map(empNode)
-            .filter(Boolean);
-        }
-        return node;
-      })
-      .filter(Boolean);
-    return {
-      key,
-      kind: "mgr",
-      role: m.role || "manager",
-      department: m.department,
-      isYou: mark.mgr(m),
-      name: fullName(m),
-      lines: lines(m),
-      empid: m.empid || "—",
-      image: m.profile_image,
-      hay: [m.department, m.designation],
-      children: [...subs, ...emps],
-    };
-  };
-
-  const adminNode = (a) => {
-    const id = idStr(a._id);
-    const key = `a-${id}`;
-    if (seen.has(key)) return null;
-    seen.add(key);
-
-    const admManagers = managers.filter(
-      (m) => idStr(m.reporting_manager) === id && m.reporting_manager_model === "Admin",
-    );
-
-    return {
-      key,
-      kind: "admin",
-      department: a.department,
-      name: fullName(a),
-      lines: lines(a),
-      empid: a.empid || "—",
-      image: a.profile_image,
-      hay: [a.department, a.designation],
-      children: admManagers.map(mgrNode).filter(Boolean),
-    };
-  };
-
-  const superAdminId = idStr(data.super_admin?.id || data.super_admin?._id);
-  const superAdminManagers = superAdminId
-    ? managers.filter(
-        (manager) =>
-          idStr(manager.reporting_manager) === superAdminId &&
-          manager.reporting_manager_model === "SuperAdmin",
-      )
-    : [];
-
-  const children = [
-    ...admins.map(adminNode).filter(Boolean),
-    ...superAdminManagers.map(mgrNode).filter(Boolean),
-  ];
-  const unassignedMembers = [
-    ...managers
-      .filter((manager) => !seen.has(`m-${idStr(manager._id)}`))
-      .map(mgrNode)
-      .filter(Boolean),
-    ...employees.filter((employee) => !seenEmployees.has(idStr(employee._id))).map(empNode).filter(Boolean),
-  ];
-  children.push(...unassignedMembers);
-
-  return arrangeRoleHierarchy({
-    key: "org",
-    kind: "sa",
-    name: fullName(data.super_admin) || data.super_admin?.name || "Super Admin",
-    lines: [data.organisation_name || "Organisation"],
-    image: data.super_admin?.profile_image || data.organisation_logo,
-    hay: [data.super_admin?.name, data.organisation_name],
-    children,
-  });
-}
 
 function StatCard({ label, text, icon: Icon, accent, delay = 0 }) {
   return (
@@ -422,17 +183,25 @@ export default function OrganizationPageEmployee() {
     };
   }, [data]);
 
+  // Pure reporting hierarchy (no title / role based re-ordering).
+  // Details panel is SuperAdmin-only, so no `onOpen` here: cards are not clickable.
+  // Logged-in employee is marked, so the full line SuperAdmin -> ... -> You is highlighted.
   const tree = useMemo(
     () =>
       data
-        ? buildOrgTree({
-            data,
+        ? buildHierarchy({
+            superAdmin: data.super_admin,
+            orgName: data.organisation_name,
+            orgLogo: data.organisation_logo,
+            admins: data.admins || [],
+            managers: data.managers || [],
+            employees: data.employees || [],
+            attachOrphans: true,
             lines: (p) => (subOf(p) ? [subOf(p)] : []),
             mark: {
               emp: (e) => idStr(e._id) === idStr(data.currentUserId),
-              mgr: () => false,
             },
-          })
+          }).root
         : null,
     [data],
   );
