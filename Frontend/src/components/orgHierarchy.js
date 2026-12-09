@@ -33,10 +33,21 @@ export const idStr = (v) => {
   return String(v);
 };
 
-export const fullName = (p) => `${p?.f_name || ""} ${p?.l_name || ""}`.trim();
+export const fullName = (p) =>
+  `${p?.f_name || ""} ${p?.l_name || ""}`.trim() || p?.name || "";
 
-const initialsOf = (p) =>
-  `${(p?.f_name || "")[0] || ""}${(p?.l_name || "")[0] || ""}`.toUpperCase();
+const initialsOf = (p) => {
+  const fl =
+    `${(p?.f_name || "")[0] || ""}${(p?.l_name || "")[0] || ""}`.toUpperCase();
+  if (fl) return fl;
+  return String(p?.name || "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => w[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+};
 
 export const isTeamLead = (e) => {
   const type = String(e?.employeeType || "")
@@ -336,5 +347,77 @@ export function buildHierarchy({
       employees: orphanEmployees,
       reasons,
     },
+  };
+}
+
+/**
+ * Admin org-info API returns an already nested payload:
+ *   { super_admin, admin, coAdmins:[{managers}], managers:[{subManagers, employees}], superAdminManagers }
+ * This turns it into the flat lists buildHierarchy() expects, writing the reporting
+ * fields from the nesting, so the Admin page uses the exact same logic as every other role.
+ */
+export function flattenNestedOrg(data) {
+  const admins = [];
+  const managers = [];
+  const employees = [];
+  const seenAdmins = new Set();
+  const seenManagers = new Set();
+  const seenEmployees = new Set();
+
+  const addEmployee = (e, managerId) => {
+    const id = idStr(e?.id || e?._id);
+    if (!id || seenEmployees.has(id)) return;
+    seenEmployees.add(id);
+    employees.push({
+      ...e,
+      _id: id,
+      Under_manager: managerId,
+      teamLeadId: e.teamLeadId || null,
+    });
+  };
+
+  const addManager = (m, parentId, parentModel) => {
+    const id = idStr(m?.id || m?._id);
+    if (!id || seenManagers.has(id)) return;
+    seenManagers.add(id);
+    const { employees: emps, subManagers, ...rest } = m;
+    managers.push({
+      ...rest,
+      _id: id,
+      reporting_manager: parentId,
+      reporting_manager_model: parentModel,
+    });
+    (emps || []).forEach((e) => addEmployee(e, id));
+    (subManagers || []).forEach((sub) => addManager(sub, id, "Manager"));
+  };
+
+  const addAdmin = (a) => {
+    const id = idStr(a?.id || a?._id);
+    if (!id || seenAdmins.has(id)) return null;
+    seenAdmins.add(id);
+    const { managers: own, ...rest } = a;
+    admins.push({ ...rest, _id: id });
+    (own || []).forEach((m) => addManager(m, id, "Admin"));
+    return id;
+  };
+
+  const myAdminId = addAdmin(data?.admin);
+  (data?.coAdmins || []).forEach(addAdmin);
+
+  // `data.managers` are the logged-in admin's managers
+  (data?.managers || []).forEach((m) => addManager(m, myAdminId, "Admin"));
+  // managers that report straight to the Super Admin
+  (data?.superAdminManagers || []).forEach((m) =>
+    addManager(m, idStr(data?.super_admin?.id || data?.super_admin?._id), "SuperAdmin"),
+  );
+
+  return {
+    superAdmin: {
+      ...(data?.super_admin || {}),
+      organisation_name: data?.organisation_name,
+    },
+    admins,
+    managers,
+    employees,
   };
 }
