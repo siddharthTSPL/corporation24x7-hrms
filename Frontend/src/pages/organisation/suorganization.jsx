@@ -792,7 +792,7 @@ function ReviewsTab({ uid, role }) {
   );
 }
 
-function OrgTree({ root, loading, q, matches, orphans, onNodeClick }) {
+function OrgTree({ root, loading, q, matches }) {
   return (
     <>
       <OrgTreeView
@@ -802,6 +802,7 @@ function OrgTree({ root, loading, q, matches, orphans, onNodeClick }) {
         matches={matches}
         theme={TREE_THEME}
         layout="responsive"
+        expandAllOnLoad
       />
 
       {!loading && root && root.children.length === 0 && (
@@ -813,61 +814,7 @@ function OrgTree({ root, loading, q, matches, orphans, onNodeClick }) {
         </div>
       )}
 
-      {!loading && (
-        <OrphanNotice orphans={orphans} onNodeClick={onNodeClick} />
-      )}
     </>
-  );
-}
-
-// People whose reporting manager is missing / deleted / looping.
-// They are not forced into the chart, so the SuperAdmin can open them and reassign.
-function OrphanNotice({ orphans, onNodeClick }) {
-  const orphanManagers = orphans?.managers || [];
-  const orphanEmployees = orphans?.employees || [];
-  const total = orphanManagers.length + orphanEmployees.length;
-  if (total === 0) return null;
-
-  return (
-    <div
-      data-export-ignore
-      className="mt-9 w-full max-w-xl px-4 sm:px-5 py-3 sm:py-4 rounded-xl border-[1.5px] border-dashed border-amber-300 bg-amber-50 min-w-0"
-    >
-      <p className="text-xs sm:text-sm font-semibold text-amber-800">
-        {total} unassigned {total === 1 ? "record" : "records"} not shown in the
-        chart above
-      </p>
-      <p className="text-[11px] sm:text-xs text-amber-700 mt-1">
-        {orphanManagers.length > 0 &&
-          `${orphanManagers.length} manager${orphanManagers.length !== 1 ? "s" : ""}`}
-        {orphanManagers.length > 0 && orphanEmployees.length > 0 && " and "}
-        {orphanEmployees.length > 0 &&
-          `${orphanEmployees.length} employee${orphanEmployees.length !== 1 ? "s" : ""}`}{" "}
-        do not have a manager in the visible reporting hierarchy. Click a name
-        to open and reassign.
-      </p>
-      <div className="flex flex-wrap gap-1.5 mt-2.5">
-        {orphanManagers.map((m) => (
-          <button
-            key={m._id}
-            onClick={() => onNodeClick(m, "manager")}
-            className="text-[11px] px-2.5 py-1 rounded-full bg-white border border-amber-300 text-amber-800 font-medium hover:bg-amber-100 transition-colors"
-          >
-            {fullName(m)} ·{" "}
-            {m.role === "senior_manager" ? "Senior Manager" : "Manager"}
-          </button>
-        ))}
-        {orphanEmployees.map((e) => (
-          <button
-            key={e._id}
-            onClick={() => onNodeClick(e, "employee")}
-            className="text-[11px] px-2.5 py-1 rounded-full bg-white border border-amber-300 text-amber-800 font-medium hover:bg-amber-100 transition-colors"
-          >
-            {fullName(e)} · Employee
-          </button>
-        ))}
-      </div>
-    </div>
   );
 }
 
@@ -921,8 +868,6 @@ export default function SuperAdminOrgChart() {
   const loading = loadingSA || loadingAdm || loadingMgr || loadingEmp;
   const totalNodes = 1 + admins.length + managers.length + employees.length;
 
-  const handleNodeClick = (person, type) => setSelected({ person, type });
-
   // Whole tree is built from real reporting fields (reporting_manager / Under_manager / teamLeadId).
   // `onOpen` is passed ONLY here, so card-click details exist only for the SuperAdmin.
   const tree = useMemo(
@@ -934,7 +879,7 @@ export default function SuperAdminOrgChart() {
             admins,
             managers,
             employees,
-            attachOrphans: false,
+            attachOrphans: true,
             mark: { sa: () => true },
             onOpen: (person, type) => setSelected({ person, type }),
           })
@@ -942,7 +887,15 @@ export default function SuperAdminOrgChart() {
     [superAdmin, orgName, admins, managers, employees],
   );
   const root = tree?.root || null;
-  const orphans = tree?.orphans || { managers: [], employees: [] };
+
+  // People without a valid reporting manager are placed under the Super Admin.
+  // Reasons are logged so the data can be fixed at the source.
+  useEffect(() => {
+    const o = tree?.orphans;
+    if (o && (o.managers.length || o.employees.length)) {
+      console.warn("[OrgChart] placed under Super Admin (no valid manager):", o.reasons);
+    }
+  }, [tree]);
 
   const q = normalize(searchQuery);
   const matches = useMemo(() => collectMatches(root, q), [root, q]);
@@ -1318,8 +1271,6 @@ export default function SuperAdminOrgChart() {
                 loading={loading}
                 q={q}
                 matches={matches}
-                orphans={orphans}
-                onNodeClick={handleNodeClick}
               />
             </div>
           </div>
