@@ -18,18 +18,14 @@ import {
   collectMatches,
   exportOrgChartPng,
 } from "../../components/OrgChartTree";
+// Shared reporting-based hierarchy (SuperAdmin -> Admin -> Co-Admin -> Manager -> Employee)
+import {
+  buildHierarchy,
+  flattenNestedOrg,
+  getDepartmentName,
+} from "../../components/orgHierarchy";
 
 const norm = (s = "") => s.toLowerCase().trim();
-
-const DEPT_FULL_FORMS = {
-  OPR: "Operations",
-  BPO: "Business Process Outsourcing",
-  ENG: "Engineering",
-  HR: "Human Resources",
-  MGMT: "Management",
-};
-
-const getDepartmentName = (dept) => DEPT_FULL_FORMS[dept] || dept || "—";
 
 const TREE_THEME = {
   acc: "#730042",
@@ -109,114 +105,6 @@ const STYLES = `
   }
 `;
 
-// ---------------------------------------------------------------------------
-// Build the tree from the same API data (nothing in the data is changed):
-// Super Admin -> Admins -> Managers -> (sub-managers / employees)
-// ---------------------------------------------------------------------------
-const empNode = (e) => ({
-  key: `e-${e.id}`,
-  kind: "emp",
-  name: e.name,
-  lines: [
-    e.department ? getDepartmentName(e.department) : "—",
-    e.designation || "—",
-  ],
-  empid: e.empid || "—",
-  image: e.profile_image,
-  isTeamLead: e.isTeamLead === true || e.employeeType === "Team Lead",
-  hay: [e.department, e.designation, e.employeeType],
-  children: [],
-});
-
-const mgrNode = (m) => {
-  const allEmployees = m.employees || [];
-  const isTeamLead = (employee) =>
-    employee.isTeamLead === true || employee.employeeType === "Team Lead";
-  const teamLeadIds = new Set(
-    allEmployees.filter(isTeamLead).map((employee) => String(employee.id)),
-  );
-  const directEmployees = allEmployees.filter(
-    (employee) =>
-      isTeamLead(employee) || !teamLeadIds.has(String(employee.teamLeadId)),
-  );
-
-  return {
-    key: `m-${m.id}`,
-    kind: "mgr",
-    role: m.role || "manager",
-    name: m.name,
-    lines: [m.department ? getDepartmentName(m.department) : "—", m.designation || "—"],
-    empid: m.empid || "—",
-    image: m.profile_image,
-    hay: [m.department, m.designation],
-    children: [
-      ...(m.subManagers || []).map(mgrNode),
-      ...directEmployees.map((employee) => {
-        const node = empNode(employee);
-        if (isTeamLead(employee)) {
-          node.children = allEmployees
-            .filter(
-              (member) =>
-                !isTeamLead(member) &&
-                String(member.teamLeadId) === String(employee.id),
-            )
-            .map(empNode);
-        }
-        return node;
-      }),
-    ],
-  };
-};
-
-function buildAdminTree(data) {
-  if (!data) return null;
-  const managers = (data.managers || []).map(mgrNode);
-  const superAdminManagers = (data.superAdminManagers || []).map(mgrNode);
-  const coAdmins = (data.coAdmins || []).map((co) => ({
-    key: `ca-${co.id}`,
-    kind: "admin",
-    isYou: !!co.isCurrentUser,
-    name: co.name,
-    lines: [
-      co.department ? getDepartmentName(co.department) : "—",
-      co.designation || "—",
-    ],
-    empid: co.empid || "—",
-    image: co.profile_image,
-    hay: [co.department, co.designation],
-    children: (co.managers || []).map(mgrNode),
-  }));
-
-  const admin = data.admin
-    ? {
-        key: "admin",
-        kind: "admin",
-        isYou: !!data.admin.isCurrentUser,
-        name: data.admin.name,
-        lines: [
-          data.admin.department
-            ? getDepartmentName(data.admin.department)
-            : "—",
-          data.admin.designation || "—",
-        ],
-        empid: data.admin.empid || "—",
-        image: data.admin.profile_image,
-        hay: [data.admin.department, data.admin.designation],
-        children: managers,
-      }
-    : null;
-
-  return {
-    key: "org",
-    kind: "sa",
-    name: data.super_admin?.name || "Super Admin",
-    lines: [data.organisation_name || "Organisation"],
-    image: data.super_admin?.profile_image || data.organisation_logo,
-    hay: [data.super_admin?.name, data.organisation_name],
-    children: [...(admin ? [admin] : []), ...coAdmins, ...superAdminManagers],
-  };
-}
-
 function StatCard({ label, text, icon: Icon, accent, delay = 0 }) {
   return (
     <div
@@ -292,15 +180,6 @@ function StatCard({ label, text, icon: Icon, accent, delay = 0 }) {
   );
 }
 
-function countNodes(managers) {
-  let n = 0;
-  for (const mgr of managers) {
-    n += 1 + (mgr.employees?.length || 0);
-    if (mgr.subManagers?.length) n += countNodes(mgr.subManagers);
-  }
-  return n;
-}
-
 export default function OrganizationPageAdmin() {
   const { data, isLoading: loading } = useGetOrgInfo();
 
@@ -317,7 +196,6 @@ export default function OrganizationPageAdmin() {
   const orgName = data?.organisation_name || "Organisation";
 
   // Horizontal bar is pinned to the bottom of the SCREEN (fixed), aligned with the chart block.
-  // If the chart's own bottom is on screen, the bar sits right at the chart's bottom edge instead.
   useEffect(() => {
     const inner = exportRef.current;
     const sc = scrollRef.current;
@@ -335,7 +213,6 @@ export default function OrganizationPageAdmin() {
         };
         return prev.sw === next.sw && prev.show === next.show ? prev : next;
       });
-      // Bar is always pinned to the bottom edge of the screen; only shown while the chart block is on screen
       const visible = r.bottom > 0 && r.top < vh - BAR_H;
       setPos((prev) =>
         prev.left === r.left &&
@@ -370,23 +247,36 @@ export default function OrganizationPageAdmin() {
       to.scrollLeft = from.scrollLeft;
   };
 
-  const root = useMemo(() => buildAdminTree(data), [data]);
+  // The API gives a nested payload; flatten it to reporting fields and build the
+  // tree with the same logic every other role uses. No `onOpen`, so cards are not
+  // clickable here (details panel is SuperAdmin-only).
+  const built = useMemo(() => {
+    if (!data) return null;
+    const flat = flattenNestedOrg(data);
+    const tree = buildHierarchy({
+      ...flat,
+      orgName: data.organisation_name,
+      orgLogo: data.organisation_logo,
+      attachOrphans: true,
+      mark: {
+        admin: (a) => !!a.isCurrentUser,
+        mgr: (m) => !!m.isCurrentUser,
+        emp: (e) => !!e.isCurrentUser,
+      },
+    });
+    return {
+      root: tree.root,
+      totalNodes:
+        1 + flat.admins.length + flat.managers.length + flat.employees.length,
+    };
+  }, [data]);
+
+  const root = built?.root || null;
+  const totalNodes = built?.totalNodes || 0;
+
   const q = norm(searchQuery);
   const matches = useMemo(() => collectMatches(root, q), [root, q]);
   const matchCount = matches.size;
-
-  const totalNodes = useMemo(() => {
-    if (!data) return 0;
-    let n = 1;
-    if (data.admin) n++;
-    n += (data.coAdmins || []).length;
-    n += countNodes(data.managers || []);
-    n += countNodes(data.superAdminManagers || []);
-    (data.coAdmins || []).forEach((coAdmin) => {
-      n += countNodes(coAdmin.managers || []);
-    });
-    return n;
-  }, [data]);
 
   const adminInfo = data?.admin || null;
 
@@ -520,7 +410,7 @@ export default function OrganizationPageAdmin() {
           <p className="text-[11px] sm:text-xs text-slate-400 mt-1 mb-0">
             {loading
               ? "Loading…"
-              : `${orgName} · ${totalNodes} nodes · ${(data?.managers || []).length} top-level manager${(data?.managers || []).length !== 1 ? "s" : ""}`}
+              : `${orgName} · ${totalNodes} nodes · your reporting line is highlighted`}
           </p>
         </div>
 
