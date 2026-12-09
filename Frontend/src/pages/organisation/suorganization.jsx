@@ -832,6 +832,7 @@ function buildOrgTree({ superAdmin, admins, managers, employees, open }) {
 
     return type === "teamlead" || employee?.isTeamLead === true;
   };
+  
 
   const teamLeadById = new Map(
     employees
