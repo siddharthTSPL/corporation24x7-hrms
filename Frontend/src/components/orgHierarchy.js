@@ -1,11 +1,11 @@
 /*
-  Shared org-chart hierarchy builder (SuperAdmin / Manager / Employee pages).
+  Shared org-chart hierarchy builder (SuperAdmin / Admin / Manager / Employee pages).
 
   Hierarchy is built ONLY from the real reporting fields in your API data:
 
-    SuperAdmin
-      └─ Admin
-           └─ Co-Admin   (only if an Admin reports to another Admin)
+    SuperAdmin  (shown as "CEO")
+      └─ Admin        (reports directly to the SuperAdmin)
+           └─ Co-Admin   (an Admin that reports to another Admin)
            └─ Manager    (reporting_manager + reporting_manager_model = Admin | SuperAdmin | Manager)
                 └─ Sub-manager (reporting_manager_model = Manager)
                 └─ Team Lead  (Employee with employeeType "Team Lead")
@@ -14,6 +14,8 @@
   A Manager can report to an Admin OR directly to the SuperAdmin - both work.
   No role names / counts are hardcoded and nothing is re-ordered by title.
 */
+
+export const ROOT_TITLE = "CEO";
 
 const DEPT_FULL_FORMS = {
   OPR: "Operations",
@@ -75,8 +77,7 @@ const sortManagers = (list = []) =>
   [...list].sort((a, b) => managerRank(a) - managerRank(b) || byName(a, b));
 const sortEmployees = (list = []) =>
   [...list].sort(
-    (a, b) =>
-      Number(isTeamLead(b)) - Number(isTeamLead(a)) || byName(a, b),
+    (a, b) => Number(isTeamLead(b)) - Number(isTeamLead(a)) || byName(a, b),
   );
 
 /**
@@ -148,7 +149,7 @@ export function buildHierarchy({
   const coAdminsOf = new Map(); // "Admin:<id>"  -> [admins reporting to that admin]
   const managersOf = new Map(); // "<Type>:<id>" -> [managers reporting to that parent]
   const employeesOf = new Map(); // "<managerId>" -> [employees]
-  const topAdmins = [];
+  const topAdmins = []; // admins that report to the SuperAdmin (or have no valid parent)
 
   admins.forEach((a) => {
     const id = idStr(a._id);
@@ -245,6 +246,7 @@ export function buildHierarchy({
     };
   };
 
+  // kind: "admin" (reports to SuperAdmin) | "coadmin" (reports to an Admin)
   const adminNode = (a, kind = "admin") => {
     const id = idStr(a._id);
     if (!id || seenAdmins.has(id)) return null;
@@ -271,7 +273,7 @@ export function buildHierarchy({
     };
   };
 
-  // -------- root: SuperAdmin -> Admins + managers that report straight to SuperAdmin
+  // -------- root: SuperAdmin (CEO) -> Admins + managers that report straight to SuperAdmin
   const rootChildren = [
     ...[...topAdmins].sort(byName).map((a) => adminNode(a, "admin")),
     ...sortManagers(managersOf.get("SuperAdmin:root")).map((m) => mgrNode(m)),
@@ -324,18 +326,22 @@ export function buildHierarchy({
     });
   }
 
-  const saName =
-    fullName(superAdmin) || superAdmin?.name || "Super Admin";
+  const saName = fullName(superAdmin) || superAdmin?.name || ROOT_TITLE;
 
   const root = {
     key: "sa",
     kind: "sa",
+    // The top node is the CEO (not "Organization Head" / "Super Admin").
+    roleLabel: ROOT_TITLE,
+    title: ROOT_TITLE,
     name: saName,
     initials: initialsOf(superAdmin),
-    lines: [orgName || superAdmin?.organisation_name || "Super Admin"],
+    lines: [ROOT_TITLE, orgName || superAdmin?.organisation_name || ""].filter(
+      Boolean,
+    ),
     image: superAdmin?.profile_image || orgLogo,
     isYou: !!mark.sa?.(),
-    hay: [saName, orgName],
+    hay: [saName, orgName, ROOT_TITLE],
     onClick: superAdmin ? opener(superAdmin, "superadmin") : undefined,
     children: rootChildren,
   };
@@ -355,6 +361,10 @@ export function buildHierarchy({
  *   { super_admin, admin, coAdmins:[{managers}], managers:[{subManagers, employees}], superAdminManagers }
  * This turns it into the flat lists buildHierarchy() expects, writing the reporting
  * fields from the nesting, so the Admin page uses the exact same logic as every other role.
+ *
+ * Reporting rules written here (an explicit reporting_manager from the API is always kept):
+ *   - the logged-in Admin           -> reports to the SuperAdmin (CEO)
+ *   - every entry of data.coAdmins  -> reports to the logged-in Admin  => Co-Admin
  */
 export function flattenNestedOrg(data) {
   const admins = [];
@@ -363,6 +373,8 @@ export function flattenNestedOrg(data) {
   const seenAdmins = new Set();
   const seenManagers = new Set();
   const seenEmployees = new Set();
+
+  const saId = idStr(data?.super_admin?.id || data?.super_admin?._id);
 
   const addEmployee = (e, managerId) => {
     const id = idStr(e?.id || e?._id);
@@ -391,24 +403,36 @@ export function flattenNestedOrg(data) {
     (subManagers || []).forEach((sub) => addManager(sub, id, "Manager"));
   };
 
-  const addAdmin = (a) => {
+  const addAdmin = (a, defaultParentId, defaultParentModel) => {
     const id = idStr(a?.id || a?._id);
     if (!id || seenAdmins.has(id)) return null;
     seenAdmins.add(id);
     const { managers: own, ...rest } = a;
-    admins.push({ ...rest, _id: id });
+    const hasOwnParent = !!idStr(rest.reporting_manager);
+    admins.push({
+      ...rest,
+      _id: id,
+      reporting_manager: hasOwnParent
+        ? rest.reporting_manager
+        : defaultParentId || null,
+      reporting_manager_model: hasOwnParent
+        ? rest.reporting_manager_model
+        : defaultParentModel,
+    });
     (own || []).forEach((m) => addManager(m, id, "Admin"));
     return id;
   };
 
-  const myAdminId = addAdmin(data?.admin);
-  (data?.coAdmins || []).forEach(addAdmin);
+  // logged-in admin sits directly under the SuperAdmin (CEO)
+  const myAdminId = addAdmin(data?.admin, saId, "SuperAdmin");
+  // co-admins report to the logged-in admin
+  (data?.coAdmins || []).forEach((a) => addAdmin(a, myAdminId, "Admin"));
 
   // `data.managers` are the logged-in admin's managers
   (data?.managers || []).forEach((m) => addManager(m, myAdminId, "Admin"));
   // managers that report straight to the Super Admin
   (data?.superAdminManagers || []).forEach((m) =>
-    addManager(m, idStr(data?.super_admin?.id || data?.super_admin?._id), "SuperAdmin"),
+    addManager(m, saId, "SuperAdmin"),
   );
 
   return {
