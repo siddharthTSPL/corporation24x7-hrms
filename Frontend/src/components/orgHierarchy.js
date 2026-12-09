@@ -110,19 +110,22 @@ export function buildHierarchy({
   const resolveParent = (p, selfId) => {
     const pid = idStr(p.reporting_manager);
     if (!pid || pid === selfId) return null;
+    const model = modelOf(p.reporting_manager_model);
     const exists = {
       Admin: adminIds.has(pid),
       Manager: managerIds.has(pid),
-      SuperAdmin: !!saId && pid === saId,
+      // there is only ONE SuperAdmin per organisation, so a record that says
+      // "reports to SuperAdmin" belongs to the root even if the id shape differs
+      SuperAdmin: (!!saId && pid === saId) || model === "SuperAdmin",
     };
-    const model = modelOf(p.reporting_manager_model);
     // model given -> must match; model missing -> try to find the id anywhere
     const type = model
       ? exists[model]
         ? model
         : null
       : Object.keys(exists).find((k) => exists[k]) || null;
-    return type ? `${type}:${pid}` : null;
+    if (!type) return null;
+    return type === "SuperAdmin" ? "SuperAdmin:root" : `${type}:${pid}`;
   };
 
   const push = (map, key, value) => {
@@ -260,7 +263,7 @@ export function buildHierarchy({
   // -------- root: SuperAdmin -> Admins + managers that report straight to SuperAdmin
   const rootChildren = [
     ...[...topAdmins].sort(byName).map((a) => adminNode(a, "admin")),
-    ...sortManagers(managersOf.get(`SuperAdmin:${saId}`)).map((m) => mgrNode(m)),
+    ...sortManagers(managersOf.get("SuperAdmin:root")).map((m) => mgrNode(m)),
   ].filter(Boolean);
 
   // admins stuck in an Admin <-> Admin loop are shown under the root instead of vanishing
@@ -277,6 +280,27 @@ export function buildHierarchy({
   const orphanEmployees = employees.filter(
     (e) => idStr(e._id) && !seenEmployees.has(idStr(e._id)),
   );
+
+  // why is each of them unassigned? (shown in the SuperAdmin notice + console)
+  const tail = (id) => `…${String(id).slice(-6)}`;
+  const reasons = {};
+  orphanManagers.forEach((m) => {
+    const pid = idStr(m.reporting_manager);
+    const model = modelOf(m.reporting_manager_model);
+    reasons[idStr(m._id)] = !pid
+      ? "reporting_manager is empty"
+      : managerIds.has(pid) || adminIds.has(pid)
+        ? "its Admin/Manager is itself unplaced (reporting loop)"
+        : `reports to ${model || "unknown model"} ${tail(pid)}, which is not in the loaded list`;
+  });
+  orphanEmployees.forEach((e) => {
+    const mid = idStr(e.Under_manager);
+    reasons[idStr(e._id)] = !mid
+      ? "Under_manager is empty"
+      : managerIds.has(mid)
+        ? "its manager is unplaced"
+        : `manager ${tail(mid)} is not in the loaded managers list`;
+  });
 
   if (attachOrphans) {
     orphanManagers.forEach((m) => {
@@ -307,6 +331,10 @@ export function buildHierarchy({
 
   return {
     root,
-    orphans: { managers: orphanManagers, employees: orphanEmployees },
+    orphans: {
+      managers: orphanManagers,
+      employees: orphanEmployees,
+      reasons,
+    },
   };
 }
