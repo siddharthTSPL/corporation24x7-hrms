@@ -300,7 +300,7 @@ function Navbar({ collapsed, setCollapsed, data = [], onSelect }) {
                 </ul>
               ) : (
                 <div className="px-3 py-3 text-sm text-gray-500">
-                  Koi result nahi mila
+                  Result Not Found
                 </div>
               )}
             </div>
