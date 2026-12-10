@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { useGetMeSuperAdmin } from "../../auth/server-state/superadmin/auth/suauth.hook";
 import {
   useGetAllEmployees,
@@ -13,76 +13,21 @@ import {
   useDemoteTeamLead,
   useAssignEmployeeToTeamLead,
 } from "../../auth/server-state/superadmin/other/suother.hook";
-// Shared collapsible tree (put OrgChartTree.jsx in src/components, or fix this path)
+import OrganisationChartPage from "../../components/OrganisationChartPage";
 import {
-  OrgTreeView,
-  collectMatches,
-  exportOrgChartPng,
-} from "../../components/OrgChartTree";
-// Shared reporting-based hierarchy (SuperAdmin -> Admin -> Co-Admin -> Manager -> Employee)
-import {
-  buildHierarchy,
   fullName,
   getDepartmentName,
+  isWorking,
 } from "../../components/orgHierarchy";
-
-const STYLES = `
-  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
-
-  .su-org *, .su-org { font-family: 'Inter', sans-serif; box-sizing: border-box; }
-
-  /* Never let the chart widen the page: extra width scrolls INSIDE the chart block only. */
-  .su-org { contain: inline-size; }
-  .su-shell { min-height: 0; }
-
-  @keyframes fadeUp    { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
-  @keyframes fadeIn    { from { opacity:0; } to { opacity:1; } }
-  @keyframes slideR    { from { opacity:0; transform:translateX(28px); } to { opacity:1; transform:translateX(0); } }
-
-  /* Chart scroll area: native bars hidden, the fixed bar at the bottom of the screen drives horizontal scroll */
-  .su-scroll {
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-    -webkit-overflow-scrolling: touch;
-  }
-  .su-scroll::-webkit-scrollbar { display: none; width: 0; height: 0; }
-
-  /* Horizontal bar pinned to the bottom of the screen */
-  .su-hbar { scrollbar-width: thin; scrollbar-color: #94a3b8 #e2e8f0; }
-  .su-hbar::-webkit-scrollbar { height: 12px; }
-  .su-hbar::-webkit-scrollbar-track { background: #e2e8f0; border-radius: 8px; }
-  .su-hbar::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 8px; border: 2px solid #e2e8f0; }
-  .su-hbar::-webkit-scrollbar-thumb:hover { background: #64748b; }
-
-  .su-field-row {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px;
-  }
-  .su-field-val {
-    flex: 1 1 auto;
-  }
-`;
 
 const BRAND = "#730042";
 const BRAND_LIGHT = "rgba(115,0,66,0.07)";
 const REFRESH_MS = 1000 * 60 * 2;
 
-const TREE_THEME = {
-  acc: "#730042",
-  ring: "rgba(115,0,66,0.12)",
-  line: "#c9d2e0",
-  pill: "#730042",
-  head: "'Inter',sans-serif",
-  mono: "'JetBrains Mono',monospace",
-};
-
 const NODE_COLOR = {
-  sa: "#0f172a",
-  admin: "#334155",
-  manager: "#475569",
+  sa: "#1a0d14",
+  admin: "#730042",
+  manager: "#CD166E",
   employee: "#64748b",
 };
 
@@ -109,7 +54,6 @@ const fmtDob = (iso) => {
 
 const getInitials = (f = "", l = "") =>
   `${f[0] || ""}${l[0] || ""}`.toUpperCase();
-const normalize = (s = "") => s.toLowerCase().trim();
 
 function Avatar({
   initials,
@@ -151,15 +95,6 @@ function Badge({ children, color = BRAND, bg = BRAND_LIGHT }) {
       style={{ color, background: bg, letterSpacing: "0.02em" }}
     >
       {children}
-    </span>
-  );
-}
-
-function LiveDot() {
-  return (
-    <span className="inline-flex items-center gap-1.5 text-xs text-gray-500 shrink-0">
-      <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
-      Live
     </span>
   );
 }
@@ -289,10 +224,7 @@ function CounterTile({ typeKey, rawValue }) {
       <div className="text-xs text-gray-400 mb-2 truncate">
         {meta?.label || humanizeKey(typeKey)}
       </div>
-      <div
-        className="text-xl sm:text-2xl font-bold text-slate-900"
-        style={{ fontFamily: "'JetBrains Mono',monospace" }}
-      >
+      <div className="text-xl sm:text-2xl font-bold text-slate-900 font-['DM_Mono',monospace]">
         {typeof value === "boolean" ? (value ? "Yes" : "No") : value}
       </div>
     </div>
@@ -339,7 +271,7 @@ function LeaveBalanceTab({ leaveBalance, isLoading, showHeader = true }) {
             Leave Balance
           </h3>
           <p className="text-xs sm:text-sm text-gray-400 mt-0.5">
-            Your current leave entitlements
+            Current leave entitlements
           </p>
         </div>
       )}
@@ -369,8 +301,87 @@ function LeaveBalanceTab({ leaveBalance, isLoading, showHeader = true }) {
   );
 }
 
-// NOTE: This details panel is only used on the SuperAdmin page.
-// Admin / Manager / Employee org-chart pages never open it.
+function ReviewsTab({ uid, role }) {
+  const fetchFn =
+    role === "manager"
+      ? useGetParticularManager
+      : role === "admin"
+        ? useGetParticularAdmin
+        : useGetParticularEmployee;
+  const { data, isLoading } = fetchFn(uid);
+  const reviews = data?.reviews || [];
+
+  if (isLoading)
+    return (
+      <div className="flex justify-center pt-9">
+        <div className="w-6 h-6 rounded-full border-2 border-[#730042]/30 border-t-[#730042] animate-spin" />
+      </div>
+    );
+
+  if (!reviews.length)
+    return (
+      <div className="text-xs sm:text-sm text-gray-400 text-center pt-9">
+        No reviews yet.
+      </div>
+    );
+
+  return (
+    <div className="flex flex-col gap-3 min-w-0">
+      {reviews.map((r) => (
+        <div
+          key={r._id}
+          className="bg-[#fafbfc] rounded-xl border border-gray-100 p-3 sm:p-4 min-w-0"
+        >
+          <div className="flex justify-between items-start mb-2 gap-2 flex-wrap">
+            <div className="flex min-w-0 items-center gap-2">
+              <Avatar
+                initials={getInitials(r.reviewer?.f_name, r.reviewer?.l_name)}
+                image={r.reviewer?.profile_image}
+                sizeClass="w-7 h-7"
+                textClass="text-[9px]"
+              />
+              <span className="text-xs sm:text-sm font-semibold text-slate-900 truncate min-w-0">
+                {r.reviewer?.f_name} {r.reviewer?.l_name}
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span className="text-xs sm:text-sm font-bold text-slate-900">
+                {r.overallScore != null ? r.overallScore.toFixed(1) : "–"}/5
+              </span>
+              {r.overallRating && (
+                <span className="text-[11px] text-gray-400">
+                  · {r.overallRating}
+                </span>
+              )}
+            </div>
+          </div>
+          {(r.taskSubmission || r.behaviourEthics || r.attendance) && (
+            <div className="flex flex-wrap gap-2 mb-1.5 text-[11px] text-gray-500">
+              {r.taskSubmission && (
+                <span>
+                  Task: {r.taskSubmission.percentage}% (
+                  {r.taskSubmission.rating})
+                </span>
+              )}
+              {r.behaviourEthics && (
+                <span>Behaviour: {r.behaviourEthics.score}/5</span>
+              )}
+              {r.attendance && (
+                <span>Attendance: {r.attendance.percentage}%</span>
+              )}
+            </div>
+          )}
+          <p className="text-xs sm:text-sm text-gray-600 m-0 leading-relaxed break-words">
+            {r.comment}
+          </p>
+          <div className="text-[11px] text-gray-400 mt-1.5">{r.monthYear}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// Card-click detail drawer — rendered ONLY on the SuperAdmin page.
 function EmployeeDetailPanel({
   person,
   type,
@@ -382,7 +393,6 @@ function EmployeeDetailPanel({
 
   const promoteMutation = usePromoteEmployeeToTeamLead();
   const demoteMutation = useDemoteTeamLead();
-  // kept for parity with the existing hooks import (assign flow lives elsewhere)
   useAssignEmployeeToTeamLead();
 
   const handleDemoteTeamLead = () => {
@@ -539,22 +549,23 @@ function EmployeeDetailPanel({
   return (
     <>
       <div
-        className="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-sm animate-[fadeIn_0.2s_ease_forwards]"
+        className="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-sm"
         onClick={onClose}
       />
-      <div className="fixed top-0 right-0 bottom-0 w-full sm:max-w-md md:max-w-lg h-full bg-white shadow-2xl z-50 overflow-y-auto flex flex-col animate-[slideR_0.25s_cubic-bezier(0.22,1,0.36,1)_forwards]">
-        <div className="sticky top-0 bg-white border-b border-gray-100 px-4 sm:px-6 py-4 flex items-center justify-between z-10 min-w-0">
+      <div className="fixed top-0 right-0 bottom-0 w-full sm:max-w-md md:max-w-lg h-full bg-white shadow-2xl z-50 overflow-y-auto flex flex-col">
+        <div className="sticky top-0 bg-white border-b border-[#eedde8] px-4 sm:px-6 py-4 flex items-center justify-between z-10 min-w-0">
           <div className="min-w-0">
-            <h2 className="text-base sm:text-lg font-bold text-slate-900 truncate">
+            <h2 className="text-base sm:text-lg font-bold text-[#1a0d14] font-['Syne',sans-serif] truncate">
               Profile details
             </h2>
-            <p className="text-xs text-gray-400 mt-0.5 truncate">
+            <p className="text-xs text-[#9e7e90] mt-0.5 truncate">
               {roleLabel} · {name}
             </p>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="flex items-center justify-center w-10 h-10 sm:w-8 sm:h-8 rounded-lg border border-gray-200 text-gray-500 text-xl hover:bg-gray-50 transition-colors shrink-0"
+            className="flex items-center justify-center w-10 h-10 sm:w-8 sm:h-8 rounded-lg border border-[#eedde8] text-[#6b4e5e] text-xl hover:bg-[#fdf6fa] transition-colors shrink-0"
           >
             ×
           </button>
@@ -568,20 +579,18 @@ function EmployeeDetailPanel({
               borderColor: `${accentColor}20`,
             }}
           >
-            <div
-              className="w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center text-xl sm:text-2xl font-bold text-white shrink-0"
-              style={{
-                background: accentColor,
-                boxShadow: `0 4px 16px ${accentColor}35`,
-              }}
-            >
-              {getInitials(person.f_name, person.l_name)}
-            </div>
+            <Avatar
+              initials={getInitials(person.f_name, person.l_name)}
+              image={person.profile_image}
+              sizeClass="w-14 h-14 sm:w-16 sm:h-16"
+              textClass="text-xl sm:text-2xl"
+              bg={accentColor}
+            />
             <div className="text-center min-w-0 w-full">
-              <div className="text-base font-bold text-slate-900 break-words">
+              <div className="text-base font-bold text-[#1a0d14] font-['Syne',sans-serif] break-words">
                 {name}
               </div>
-              <div className="text-xs text-gray-500 mt-0.5 break-all">
+              <div className="text-xs text-[#8c6d7f] mt-0.5 break-all">
                 {person.work_email || person.email}
               </div>
             </div>
@@ -590,7 +599,7 @@ function EmployeeDetailPanel({
                 {roleLabel}
               </Badge>
               {(person.department || person.designation) && (
-                <Badge color="#374151" bg="#f3f4f6">
+                <Badge color="#4a3542" bg="#f5edf2">
                   {person.department
                     ? getDepartmentName(person.department)
                     : person.designation}
@@ -637,7 +646,12 @@ function EmployeeDetailPanel({
               {["info", "leave", "reviews"].map((t) => (
                 <button
                   key={t}
-                  className={`px-4 py-2 rounded-lg border text-xs font-medium transition-all min-h-[40px] flex items-center shrink-0 ${tab === t ? "bg-[#730042] text-white border-[#730042] shadow-md" : "bg-white text-gray-500 border-gray-200 hover:bg-gray-50"}`}
+                  type="button"
+                  className={`px-4 py-2 rounded-lg border text-xs font-medium transition-all min-h-[40px] flex items-center shrink-0 ${
+                    tab === t
+                      ? "bg-[#730042] text-white border-[#730042] shadow-md"
+                      : "bg-white text-[#6b4e5e] border-[#eedde8] hover:bg-[#fdf6fa]"
+                  }`}
                   onClick={() => setTab(t)}
                 >
                   {t === "info"
@@ -651,15 +665,15 @@ function EmployeeDetailPanel({
           )}
 
           {(tab === "info" || isSA) && (
-            <div className="bg-[#fafbfc] rounded-xl p-4 sm:px-5 border border-gray-100 flex flex-col min-w-0">
+            <div className="bg-[#faf8fa] rounded-xl p-4 sm:px-5 border border-[#eedde8] flex flex-col min-w-0">
               {fields.map(([label, val]) => (
                 <div
                   key={label}
-                  className="su-field-row py-2.5 border-b border-gray-100 last:border-b-0 text-xs sm:text-sm min-w-0"
+                  className="flex items-start justify-between gap-3 py-2.5 border-b border-[#f3e8ef] last:border-b-0 text-xs sm:text-sm min-w-0"
                 >
-                  <span className="text-gray-500 shrink-0">{label}</span>
+                  <span className="text-[#8c6d7f] shrink-0">{label}</span>
                   <span
-                    className="su-field-val text-slate-900 font-medium text-right break-all min-w-0"
+                    className="flex-1 text-[#1a0d14] font-medium text-right break-all min-w-0"
                     style={{ maxWidth: "65%" }}
                   >
                     {val || "—"}
@@ -712,112 +726,6 @@ function EmployeeDetailPanel({
   );
 }
 
-function ReviewsTab({ uid, role }) {
-  const fetchFn =
-    role === "manager"
-      ? useGetParticularManager
-      : role === "admin"
-        ? useGetParticularAdmin
-        : useGetParticularEmployee;
-  const { data, isLoading } = fetchFn(uid);
-  const reviews = data?.reviews || [];
-
-  if (isLoading)
-    return (
-      <div className="flex justify-center pt-9">
-        <div className="w-6 h-6 rounded-full border-2 border-[#730042]/30 border-t-[#730042] animate-spin" />
-      </div>
-    );
-
-  if (!reviews.length)
-    return (
-      <div className="text-xs sm:text-sm text-gray-400 text-center pt-9">
-        No reviews yet.
-      </div>
-    );
-
-  return (
-    <div className="flex flex-col gap-3 min-w-0">
-      {reviews.map((r) => (
-        <div
-          key={r._id}
-          className="bg-[#fafbfc] rounded-xl border border-gray-100 p-3 sm:p-4 min-w-0"
-        >
-          <div className="flex justify-between items-start mb-2 gap-2 flex-wrap">
-            <div className="flex min-w-0 items-center gap-2">
-              <Avatar
-                initials={getInitials(r.reviewer?.f_name, r.reviewer?.l_name)}
-                image={r.reviewer?.profile_image}
-                sizeClass="w-7 h-7"
-                textClass="text-[9px]"
-              />
-              <span className="text-xs sm:text-sm font-semibold text-slate-900 truncate min-w-0">
-                {r.reviewer?.f_name} {r.reviewer?.l_name}
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <span className="text-xs sm:text-sm font-bold text-slate-900">
-                {r.overallScore != null ? r.overallScore.toFixed(1) : "–"}/5
-              </span>
-              {r.overallRating && (
-                <span className="text-[11px] text-gray-400">
-                  · {r.overallRating}
-                </span>
-              )}
-            </div>
-          </div>
-          {(r.taskSubmission || r.behaviourEthics || r.attendance) && (
-            <div className="flex flex-wrap gap-2 mb-1.5 text-[11px] text-gray-500">
-              {r.taskSubmission && (
-                <span>
-                  Task: {r.taskSubmission.percentage}% (
-                  {r.taskSubmission.rating})
-                </span>
-              )}
-              {r.behaviourEthics && (
-                <span>Behaviour: {r.behaviourEthics.score}/5</span>
-              )}
-              {r.attendance && (
-                <span>Attendance: {r.attendance.percentage}%</span>
-              )}
-            </div>
-          )}
-          <p className="text-xs sm:text-sm text-gray-600 m-0 leading-relaxed break-words">
-            {r.comment}
-          </p>
-          <div className="text-[11px] text-gray-400 mt-1.5">{r.monthYear}</div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function OrgTree({ root, loading, q, matches }) {
-  return (
-    <>
-      <OrgTreeView
-        root={root}
-        loading={loading}
-        q={q}
-        matches={matches}
-        theme={TREE_THEME}
-        layout="responsive"
-        expandAllOnLoad
-      />
-
-      {!loading && root && root.children.length === 0 && (
-        <div
-          data-export-ignore
-          className="mt-9 mx-auto w-fit px-6 py-4 rounded-xl border-[1.5px] border-dashed border-gray-200 text-xs sm:text-sm text-gray-300 bg-[#fafbfc] min-w-0"
-        >
-          No admins created yet
-        </div>
-      )}
-
-    </>
-  );
-}
-
 export default function SuperAdminOrgChart() {
   const refetchOpts = {
     staleTime: 1000 * 60 * 5,
@@ -826,512 +734,82 @@ export default function SuperAdminOrgChart() {
   };
 
   const { data: saData, isLoading: loadingSA } = useGetMeSuperAdmin();
+  const { data: orgData, isLoading: loadingOrg } = useGetOrgInfo();
   const { data: admData, isLoading: loadingAdm } = useGetAllAdmins(refetchOpts);
-  const { data: mgrData, isLoading: loadingMgr } =
-    useGetAllManagers(refetchOpts);
-  const { data: empData, isLoading: loadingEmp } =
-    useGetAllEmployees(refetchOpts);
+  const { data: mgrData, isLoading: loadingMgr } = useGetAllManagers(refetchOpts);
+  const { data: empData, isLoading: loadingEmp } = useGetAllEmployees(refetchOpts);
   const removeTLMut = useRemoveEmployeeFromTeamLead();
-  const { data: orgData } = useGetOrgInfo();
 
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
   const [selected, setSelected] = useState(null);
-  const [exporting, setExporting] = useState(false);
-  const [exportDone, setExportDone] = useState(false);
-  const inputRef = useRef(null);
-
-  const treeRef = useRef(null);
-  const exportRef = useRef(null);
-  const barRef = useRef(null);
-  const [bar, setBar] = useState({ sw: 0, show: false });
-  const [pos, setPos] = useState({ left: 0, width: 0, top: 0, visible: false });
-
-  const superAdmin = saData?.superAdmin || saData;
-  const admins = useMemo(() => admData?.admins || [], [admData]);
-  const managers = useMemo(() => {
-    const raw = mgrData?.managers || mgrData || [];
-    return Array.isArray(raw) ? raw : [];
-  }, [mgrData]);
-  const employees = useMemo(() => {
-    const raw = empData?.users || empData || [];
-    const list = Array.isArray(raw) ? raw : [];
-    return list.some((p) => p?.type)
-      ? list.filter((p) => p.type === "employee")
-      : list;
-  }, [empData]);
-
-  const orgName =
-    orgData?.organisation_name ||
-    superAdmin?.organisation_name ||
-    "Organisation";
-  const loading = loadingSA || loadingAdm || loadingMgr || loadingEmp;
-  const totalNodes = 1 + admins.length + managers.length + employees.length;
-
-  // Whole tree is built from real reporting fields (reporting_manager / Under_manager / teamLeadId).
-  // `onOpen` is passed ONLY here, so card-click details exist only for the SuperAdmin.
-  const tree = useMemo(
-    () =>
-      superAdmin
-        ? buildHierarchy({
-            superAdmin,
-            orgName,
-            admins,
-            managers,
-            employees,
-            attachOrphans: true,
-            mark: { sa: () => true },
-            onOpen: (person, type) => setSelected({ person, type }),
-          })
-        : null,
-    [superAdmin, orgName, admins, managers, employees],
-  );
-  const root = tree?.root || null;
-
-  // People without a valid reporting manager are placed under the Super Admin.
-  // Reasons are logged so the data can be fixed at the source.
-  useEffect(() => {
-    const o = tree?.orphans;
-    if (o && (o.managers.length || o.employees.length)) {
-      console.warn("[OrgChart] placed under Super Admin (no valid manager):", o.reasons);
-    }
-  }, [tree]);
-
-  const q = normalize(searchQuery);
-  const matches = useMemo(() => collectMatches(root, q), [root, q]);
-  const matchCount = matches.size;
 
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === "Escape") {
-        setSearchOpen(false);
-        setSearchQuery("");
-        setSelected(null);
-      }
+      if (e.key === "Escape") setSelected(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  useEffect(() => {
-    if (searchOpen) setTimeout(() => inputRef.current?.focus(), 40);
-  }, [searchOpen]);
-
-  useEffect(() => {
-    const inner = exportRef.current;
-    const sc = treeRef.current;
-    if (!inner || !sc) return undefined;
-    const BAR_H = 14;
-    let raf = 0;
-    const measure = () => {
-      raf = 0;
-      const r = sc.getBoundingClientRect();
-      const vh = window.innerHeight;
-      setBar((prev) => {
-        const next = {
-          sw: inner.scrollWidth,
-          show: inner.scrollWidth > sc.clientWidth + 1,
-        };
-        return prev.sw === next.sw && prev.show === next.show ? prev : next;
-      });
-      const visible = r.bottom > 0 && r.top < vh - BAR_H;
-      setPos((prev) =>
-        prev.left === r.left &&
-        prev.width === r.width &&
-        prev.visible === visible
-          ? prev
-          : { left: r.left, width: r.width, top: 0, visible },
-      );
+  const rawSuperAdmin = saData?.superAdmin || saData || null;
+  const superAdmin = useMemo(() => {
+    if (!rawSuperAdmin && !orgData?.super_admin) return null;
+    return {
+      ...(orgData?.super_admin || {}),
+      ...(rawSuperAdmin || {}),
+      organisation_name:
+        orgData?.organisation_name ||
+        rawSuperAdmin?.organisation_name ||
+        "",
     };
-    const schedule = () => {
-      if (!raf) raf = requestAnimationFrame(measure);
-    };
-    measure();
-    const ro =
-      typeof ResizeObserver !== "undefined"
-        ? new ResizeObserver(schedule)
-        : null;
-    ro?.observe(inner);
-    ro?.observe(sc);
-    window.addEventListener("resize", schedule);
-    window.addEventListener("scroll", schedule, true);
-    return () => {
-      ro?.disconnect();
-      window.removeEventListener("resize", schedule);
-      window.removeEventListener("scroll", schedule, true);
-      if (raf) cancelAnimationFrame(raf);
-    };
-  }, []);
+  }, [rawSuperAdmin, orgData]);
 
-  const syncScroll = (from, to) => {
-    if (from && to && to.scrollLeft !== from.scrollLeft)
-      to.scrollLeft = from.scrollLeft;
-  };
+  const admins = useMemo(
+    () => (admData?.admins || []).filter(isWorking),
+    [admData],
+  );
 
-  async function exportPng() {
-    if (exporting) return;
-    setExporting(true);
-    try {
-      await exportOrgChartPng({
-        target: exportRef.current,
-        scroller: treeRef.current,
-        filename: `${normalize(orgName).replace(/\s+/g, "-") || "organisation"}-org-chart-${Date.now()}.png`,
-      });
-      setExportDone(true);
-      setTimeout(() => setExportDone(false), 2600);
-    } catch (err) {
-      window.alert("Could not generate the image export. Please try again.");
-    } finally {
-      setExporting(false);
-    }
-  }
+  const managers = useMemo(() => {
+    const raw = mgrData?.managers || mgrData || [];
+    return (Array.isArray(raw) ? raw : []).filter(isWorking);
+  }, [mgrData]);
 
-  const statItems = [
-    { label: "Admins", value: admins.length, color: "#334155" },
-    { label: "Managers", value: managers.length, color: "#475569" },
-    { label: "Employees", value: employees.length, color: "#64748b" },
-    { label: "Total", value: totalNodes, color: "#0f172a" },
-  ];
+  const employees = useMemo(() => {
+    const raw = empData?.users || empData || [];
+    const list = Array.isArray(raw) ? raw : [];
+    const onlyEmployees = list.some((p) => p?.type)
+      ? list.filter((p) => p.type === "employee")
+      : list;
+    return onlyEmployees.filter(isWorking);
+  }, [empData]);
+
+  const orgName =
+    orgData?.organisation_name ||
+    superAdmin?.organisation_name ||
+    "My Organisation";
+  const orgLogo =
+    orgData?.organisation_logo || superAdmin?.profile_image || null;
+  const loading =
+    loadingSA || loadingOrg || loadingAdm || loadingMgr || loadingEmp;
+  const mark = useMemo(() => ({ sa: () => true }), []);
+  const handleOpen = useCallback(
+    (person, type) => setSelected({ person, type }),
+    [],
+  );
 
   return (
-    <div className="su-org su-shell w-full max-w-full min-w-0 bg-[#f4f7fb] flex flex-col">
-      <style>{STYLES}</style>
-
-      <header className="w-full max-w-full min-w-0 bg-white border-b border-gray-200 shadow-sm overflow-hidden">
-        <div className="w-full max-w-[1600px] 2xl:max-w-[1800px] mx-auto px-3 sm:px-6 lg:px-8 xl:px-10 h-14 sm:h-16 flex items-center justify-between gap-4 min-w-0">
-          <div
-            className={`flex items-center gap-2 sm:gap-3 min-w-0 flex-1 ${searchOpen ? "hidden sm:flex" : "flex"}`}
-          >
-            <div className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-[#730042] shrink-0 shadow-[0_0_0_3px_rgba(115,0,66,0.15)]"></div>
-            <span className="hidden md:inline text-sm text-gray-400 font-medium truncate min-w-0">
-              {orgName}
-            </span>
-            <svg
-              className="hidden md:block w-3 h-3 shrink-0"
-              viewBox="0 0 13 13"
-              fill="none"
-            >
-              <path
-                d="M5 3l3 3.5L5 10"
-                stroke="#d1d5db"
-                strokeWidth="1.4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-            <h1 className="text-sm sm:text-base lg:text-lg font-bold text-slate-900 tracking-tight truncate min-w-0">
-              Org Chart
-            </h1>
-            <span className="hidden xs:inline-block px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10.5px] font-bold text-[#730042] bg-[#730042]/10 rounded-full shrink-0">
-              Super Admin
-            </span>
-            {!loading && (
-              <div className="hidden sm:block shrink-0">
-                <LiveDot />
-              </div>
-            )}
-          </div>
-
-          <div
-            className={`flex items-center gap-2 min-w-0 ${searchOpen ? "w-full sm:w-auto sm:flex-none sm:ml-auto" : "flex-none ml-auto"}`}
-          >
-            {searchOpen ? (
-              <div className="flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto min-w-0">
-                <div className="flex items-center gap-2 border-[1.5px] border-[#730042] rounded-lg px-3 h-10 sm:h-9 flex-1 sm:w-72 shadow-[0_0_0_4px_rgba(115,0,66,0.08)] min-w-0">
-                  <svg
-                    className="w-3 h-3 shrink-0"
-                    viewBox="0 0 13 13"
-                    fill="none"
-                  >
-                    <circle
-                      cx="5.5"
-                      cy="5.5"
-                      r="4"
-                      stroke="#9ca3af"
-                      strokeWidth="1.3"
-                    />
-                    <path
-                      d="M9 9l2.5 2.5"
-                      stroke="#9ca3af"
-                      strokeWidth="1.3"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                  <input
-                    ref={inputRef}
-                    className="flex-1 min-w-0 bg-transparent border-none outline-none text-sm text-slate-900 placeholder:text-gray-400"
-                    placeholder="Name, role, department…"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                  />
-                  {searchQuery && (
-                    <button
-                      onClick={() => setSearchQuery("")}
-                      className="flex items-center justify-center h-full px-2 -mr-2 text-gray-400 shrink-0"
-                    >
-                      <svg className="w-3 h-3" viewBox="0 0 13 13" fill="none">
-                        <path
-                          d="M2 2l9 9M11 2l-9 9"
-                          stroke="currentColor"
-                          strokeWidth="1.3"
-                          strokeLinecap="round"
-                        />
-                      </svg>
-                    </button>
-                  )}
-                </div>
-                {searchQuery && (
-                  <span className="hidden sm:inline-block text-xs font-semibold text-[#730042] bg-[#730042]/10 px-2.5 py-1 rounded-full whitespace-nowrap shrink-0">
-                    {matchCount} match{matchCount !== 1 ? "es" : ""}
-                  </span>
-                )}
-                <button
-                  className="flex items-center justify-center gap-1.5 px-3 sm:px-4 h-10 sm:h-9 rounded-lg border border-gray-200 bg-white text-gray-600 text-xs font-medium hover:bg-gray-50 shrink-0 min-w-[40px] sm:min-w-[44px]"
-                  onClick={() => {
-                    setSearchOpen(false);
-                    setSearchQuery("");
-                  }}
-                >
-                  <svg className="w-3 h-3" viewBox="0 0 13 13" fill="none">
-                    <path
-                      d="M2 2l9 9M11 2l-9 9"
-                      stroke="currentColor"
-                      strokeWidth="1.3"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                  <span className="hidden sm:inline">Close</span>
-                </button>
-              </div>
-            ) : (
-              <>
-                <button
-                  className="flex items-center gap-1.5 px-3 sm:px-4 h-10 sm:h-9 rounded-lg border border-gray-200 bg-white text-gray-600 text-xs font-medium hover:bg-gray-50 shrink-0 min-w-[44px]"
-                  onClick={() => setSearchOpen(true)}
-                >
-                  <svg className="w-3 h-3" viewBox="0 0 13 13" fill="none">
-                    <circle
-                      cx="5.5"
-                      cy="5.5"
-                      r="4"
-                      stroke="currentColor"
-                      strokeWidth="1.3"
-                    />
-                    <path
-                      d="M9 9l2.5 2.5"
-                      stroke="currentColor"
-                      strokeWidth="1.3"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                  <span>Search</span>
-                </button>
-                <button
-                  className="flex items-center gap-1.5 px-3 sm:px-4 h-10 sm:h-9 rounded-lg border border-black bg-black/10 text-black text-xs font-medium transition-all duration-300 hover:bg-black hover:text-white hover:border-black shrink-0 min-w-[44px] disabled:opacity-50 disabled:cursor-not-allowed"
-                  onClick={exportPng}
-                  disabled={loading || exporting}
-                >
-                  {exporting ? (
-                    <>
-                      <svg
-                        className="w-3.5 h-3.5 animate-spin"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                      >
-                        <circle
-                          cx="12"
-                          cy="12"
-                          r="10"
-                          stroke="currentColor"
-                          strokeWidth="3"
-                          opacity="0.25"
-                        />
-                        <path
-                          d="M12 2a10 10 0 0 1 10 10"
-                          stroke="currentColor"
-                          strokeWidth="3"
-                          strokeLinecap="round"
-                        />
-                      </svg>
-                      <span className="hidden sm:inline">Exporting…</span>
-                    </>
-                  ) : (
-                    <>
-                      <svg
-                        className="w-3.5 h-3.5"
-                        viewBox="0 0 16 16"
-                        fill="none"
-                      >
-                        <path
-                          d="M8 2v8m0 0L5 7m3 3l3-3M3 12.5h10"
-                          stroke="currentColor"
-                          strokeWidth="1.4"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
-                      <span className="hidden sm:inline">Export PNG</span>
-                    </>
-                  )}
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-      </header>
-
-      <main className="w-full max-w-[1600px] 2xl:max-w-[1800px] mx-auto px-3 sm:px-6 lg:px-8 xl:px-10 py-5 sm:py-6 lg:py-8 min-w-0 flex-1">
-        <div className="mb-5 sm:mb-6 lg:mb-8 min-w-0">
-          <h2 className="text-lg sm:text-2xl lg:text-3xl font-bold text-slate-900 tracking-tight truncate">
-            Organisation Chart
-          </h2>
-          <p className="text-xs sm:text-sm text-gray-400 mt-1 truncate">
-            {loading
-              ? "Loading…"
-              : `${orgName} · ${totalNodes} nodes · auto-refreshes every 2 min`}
-          </p>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-4 lg:gap-6 xl:gap-8 mb-5 sm:mb-6 lg:mb-8 min-w-0 max-w-full">
-          {statItems.map(({ label, value, color }, i) => (
-            <div
-              key={label}
-              className="relative bg-white border border-gray-200 rounded-xl lg:rounded-2xl p-2.5 sm:p-4 lg:p-5 flex items-center gap-2 sm:gap-4 lg:gap-4 shadow-sm overflow-hidden hover:shadow-md transition-shadow min-w-0"
-              style={{
-                animation: `fadeUp 0.35s ease ${100 + i * 55}ms forwards`,
-                opacity: 0,
-              }}
-            >
-              <div
-                className="absolute top-0 left-0 right-0 h-1"
-                style={{ background: color }}
-              ></div>
-              <div
-                className="w-7 h-7 sm:w-12 sm:h-12 rounded-lg lg:rounded-xl flex items-center justify-center shrink-0"
-                style={{ background: `${color}12` }}
-              >
-                <div
-                  className="w-3 h-3 sm:w-5 sm:h-5 rounded-full"
-                  style={{
-                    background: color,
-                    boxShadow: `0 2px 6px ${color}40`,
-                  }}
-                />
-              </div>
-              <div className="min-w-0">
-                <div
-                  className="text-sm sm:text-xl lg:text-2xl font-bold text-slate-900 leading-none truncate"
-                  style={{ fontFamily: "'JetBrains Mono',monospace" }}
-                >
-                  {loading ? "—" : value}
-                </div>
-                <div className="text-[9px] sm:text-xs text-gray-400 mt-1 font-medium truncate">
-                  {label}
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div className="w-full max-w-full min-w-0 bg-white border border-gray-200 rounded-xl lg:rounded-2xl shadow-sm overflow-hidden flex flex-col">
-          <div className="w-full min-w-0 px-3 sm:px-5 py-2.5 sm:py-3 border-b border-gray-100 flex flex-wrap items-center gap-2 bg-gradient-to-br from-gray-50 to-gray-100/50">
-            <span className="text-xs sm:text-sm font-semibold text-slate-700 truncate">
-              Hierarchy
-            </span>
-            <span
-              className="text-[9px] sm:text-[10px] px-2 py-0.5 rounded-full bg-gray-100 text-gray-500 font-semibold shrink-0"
-              style={{ fontFamily: "'JetBrains Mono',monospace" }}
-            >
-              {loading ? "…" : `${totalNodes} nodes`}
-            </span>
-            {searchQuery && matchCount > 0 && (
-              <span className="text-[9px] sm:text-[10px] px-2 py-0.5 rounded-full bg-[#730042]/10 text-[#730042] font-semibold shrink-0">
-                {matchCount} highlighted
-              </span>
-            )}
-            <span className="hidden sm:block ml-auto text-xs text-gray-400 truncate">
-              Click + / − to expand · click any card for details
-            </span>
-          </div>
-
-          {/* The chart stays within the page width; the page itself scrolls vertically. */}
-          <div
-            ref={treeRef}
-            onScroll={() => syncScroll(treeRef.current, barRef.current)}
-            className="su-scroll w-full max-w-full min-w-0 bg-white"
-            style={{ overflowX: "auto", overflowY: "auto" }}
-          >
-            <div
-              ref={exportRef}
-              className="bg-white p-3 sm:p-6 lg:p-8"
-              style={{ width: "max-content", minWidth: "100%" }}
-            >
-              <OrgTree
-                root={root}
-                loading={loading}
-                q={q}
-                matches={matches}
-              />
-            </div>
-          </div>
-        </div>
-
-        {!loading && (
-          <div className="flex gap-2 sm:gap-4 lg:gap-6 mt-4 lg:mt-6 justify-center flex-wrap min-w-0 max-w-full">
-            {[
-              { dot: NODE_COLOR.sa, label: "Super Admin", glow: true },
-              { dot: NODE_COLOR.admin, label: "Admin" },
-              { dot: NODE_COLOR.manager, label: "Manager" },
-              {
-                dot: NODE_COLOR.employee,
-                label: "Employee",
-                border: "#b0b8c8",
-              },
-              {
-                dot: NODE_COLOR.employee,
-                label: "Team Lead",
-                border: "#730042",
-                glow: true,
-              },
-            ].map(({ dot, label, border, glow }) => (
-              <div
-                key={label}
-                className="flex items-center gap-1.5 text-[10px] sm:text-xs text-gray-400 shrink-0"
-              >
-                <span
-                  className="w-2.5 h-2.5 rounded-full shrink-0"
-                  style={{
-                    background: dot,
-                    border: border ? `1.5px solid ${border}` : "none",
-                    boxShadow: glow ? `0 0 0 3px ${dot}28` : "none",
-                  }}
-                />
-                {label}
-              </div>
-            ))}
-          </div>
-        )}
-      </main>
-
-      <div
-        ref={barRef}
-        className="su-hbar"
-        onScroll={() => syncScroll(barRef.current, treeRef.current)}
-        style={{
-          position: "fixed",
-          left: pos.left,
-          bottom: 0,
-          width: pos.width,
-          height: 14,
-          zIndex: 30,
-          overflowX: "auto",
-          overflowY: "hidden",
-          display: bar.show && pos.visible ? "block" : "none",
-          background: "transparent",
-        }}
-      >
-        <div style={{ width: bar.sw, height: 1 }} />
-      </div>
+    <>
+      <OrganisationChartPage
+        orgName={orgName}
+        orgLogo={orgLogo}
+        superAdmin={superAdmin}
+        admins={admins}
+        managers={managers}
+        employees={employees}
+        mark={mark}
+        onOpen={handleOpen}
+        loading={loading}
+        fallbackUserName={fullName(superAdmin)}
+      />
 
       {selected && (
         <EmployeeDetailPanel
@@ -1345,26 +823,6 @@ export default function SuperAdminOrgChart() {
           isRemovingTeamLead={removeTLMut.isPending}
         />
       )}
-
-      {exportDone && (
-        <div
-          className="fixed bottom-4 right-4 left-4 sm:left-auto z-[9999] flex items-center justify-center sm:justify-start gap-2 px-4 py-3 rounded-lg bg-slate-900 text-white text-sm font-medium shadow-2xl"
-          style={{ animation: "fadeIn 0.2s ease forwards" }}
-        >
-          <svg
-            className="w-4 h-4 text-green-400 shrink-0"
-            viewBox="0 0 20 20"
-            fill="currentColor"
-          >
-            <path
-              fillRule="evenodd"
-              d="M16.7 5.3a1 1 0 010 1.4l-8 8a1 1 0 01-1.4 0l-4-4a1 1 0 111.4-1.4L8 12.6l7.3-7.3a1 1 0 011.4 0z"
-              clipRule="evenodd"
-            />
-          </svg>
-          PNG exported!
-        </div>
-      )}
-    </div>
+    </>
   );
 }
