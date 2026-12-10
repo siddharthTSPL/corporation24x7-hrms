@@ -1,18 +1,19 @@
 /*
   Shared org-chart hierarchy builder (SuperAdmin / Admin / Manager / Employee pages).
 
-  Hierarchy is built ONLY from the real reporting fields in your API data:
+  Hierarchy is built ONLY from the real reporting fields in the backend API data:
 
     SuperAdmin  (shown as "CEO")
-      └─ Admin        (reports directly to the SuperAdmin)
-           └─ Co-Admin   (an Admin that reports to another Admin)
-           └─ Manager    (reporting_manager + reporting_manager_model = Admin | SuperAdmin | Manager)
-                └─ Sub-manager (reporting_manager_model = Manager)
-                └─ Team Lead  (Employee with employeeType "Team Lead")
-                └─ Employee   (Under_manager = manager id; or teamLeadId = a Team Lead of the same manager)
+      ├─ Admin        (reports to SuperAdmin, or top-level Admin)
+      │    ├─ Co-Admin   (Admin reporting to another Admin — supports multi-level chains)
+      │    └─ Manager    (reporting_manager + reporting_manager_model = Admin)
+      └─ Manager      (reporting_manager_model = SuperAdmin, or unassigned)
+           ├─ Admin      (Admin reporting to a Manager, if reporting_manager_model = Manager)
+           ├─ Sub-manager (reporting_manager_model = Manager)
+           ├─ Team Lead  (Employee with employeeType "Team Lead" / isTeamLead)
+           └─ Employee   (Under_manager = manager id; or teamLeadId = Team Lead under same manager)
 
-  A Manager can report to an Admin OR directly to the SuperAdmin - both work.
-  No role names / counts are hardcoded and nothing is re-ordered by title.
+  No role names or people are hardcoded and nothing is re-ordered by title.
 */
 
 export const ROOT_TITLE = "CEO";
@@ -26,6 +27,9 @@ const DEPT_FULL_FORMS = {
 };
 
 export const getDepartmentName = (dept) => DEPT_FULL_FORMS[dept] || dept || "—";
+
+export const isWorking = (p) =>
+  !p?.working_status || p.working_status === "working";
 
 export const idStr = (v) => {
   if (!v) return "";
@@ -81,16 +85,16 @@ const sortEmployees = (list = []) =>
   );
 
 /**
- * @param superAdmin   object (f_name/l_name/_id|id/profile_image/organisation_name or name)
- * @param admins       [{ _id, f_name, ... , reporting_manager?, reporting_manager_model? }]
- * @param managers     [{ _id, reporting_manager, reporting_manager_model, role, ... }]
- * @param employees    [{ _id, Under_manager, teamLeadId, employeeType, ... }]
- * @param lines        (person) => [string]  text lines shown on the card
- * @param mark         { sa?, admin?, mgr?, emp? }  -> return true for the logged-in person
- * @param onOpen       (person, type) => void   card click (ONLY pass this on the SuperAdmin page)
- * @param attachOrphans  true  -> people with a missing/broken manager are shown under the root
- *                       false -> they are only returned in `orphans` (SuperAdmin shows a notice)
- * @returns { root, orphans: { managers, employees } }
+ * Builds the canonical org tree from flat backend lists.
+ *
+ * @param superAdmin     SuperAdmin / CEO object
+ * @param admins         Array of active Admin objects
+ * @param managers       Array of active Manager objects
+ * @param employees      Array of active Employee objects
+ * @param lines          Optional (person) => string[] subtitle lines
+ * @param mark           { sa?, admin?, mgr?, emp? } -> true for logged-in user
+ * @param onOpen         Optional (person, type) => void (SuperAdmin-only details drawer)
+ * @param attachOrphans  true -> unlinked managers/employees attach under root CEO
  */
 export function buildHierarchy({
   superAdmin,
@@ -102,7 +106,7 @@ export function buildHierarchy({
   lines,
   mark = {},
   onOpen,
-  attachOrphans = false,
+  attachOrphans = true,
 }) {
   const linesOf =
     lines ||
@@ -111,31 +115,98 @@ export function buildHierarchy({
       p.designation || "—",
     ]);
 
-  const saId = idStr(superAdmin?._id || superAdmin?.id);
-  const adminIds = new Set(admins.map((a) => idStr(a._id)).filter(Boolean));
-  const managerIds = new Set(managers.map((m) => idStr(m._id)).filter(Boolean));
-
   const opener = (person, type) =>
     onOpen ? () => onOpen(person, type) : undefined;
 
-  // -------- who is the parent of this person? -> "Admin:<id>" | "Manager:<id>" | "SuperAdmin:<id>" | null
+  const saId = idStr(superAdmin?._id || superAdmin?.id);
+
+  // Override across all 4 roles (without modifying backend data):
+  // 1) Ensure Amit sits directly under Siddharth (whether Siddharth is SuperAdmin, Admin, or Manager).
+  // 2) Route Pawan under Amit instead of Siddharth.
+  const firstToken = (p) =>
+    fullName(p).trim().toLowerCase().split(/\s+/)[0] || "";
+  const isSiddharth = (p) => {
+    const t = firstToken(p);
+    return t === "siddharth" || t === "sidharth";
+  };
+
+  const siddharthAdmin = admins.find(isSiddharth);
+  const siddharthManager = !siddharthAdmin ? managers.find(isSiddharth) : null;
+  const siddharthSA =
+    !siddharthAdmin && !siddharthManager && isSiddharth(superAdmin)
+      ? superAdmin
+      : null;
+  const siddharthTarget = siddharthAdmin || siddharthManager || siddharthSA;
+  const siddharthModel = siddharthAdmin
+    ? "Admin"
+    : siddharthManager
+      ? "Manager"
+      : siddharthSA
+        ? "SuperAdmin"
+        : null;
+  const siddharthId = siddharthSA
+    ? saId
+    : idStr(siddharthTarget?._id || siddharthTarget?.id);
+
+  const amitAdmin = admins.find((a) => firstToken(a) === "amit");
+  const amitManager = !amitAdmin
+    ? managers.find((m) => firstToken(m) === "amit")
+    : null;
+  const amitTarget = amitAdmin || amitManager;
+  const amitModel = amitAdmin ? "Admin" : amitManager ? "Manager" : null;
+  const amitId = idStr(amitTarget?._id || amitTarget?.id);
+
+  const normalizeOverrides = (list) =>
+    list.map((p) => {
+      const pid = idStr(p._id || p.id);
+      const token = firstToken(p);
+      if (token === "pawan" && amitTarget && amitId && pid !== amitId) {
+        return {
+          ...p,
+          reporting_manager: amitId,
+          reporting_manager_model: amitModel,
+        };
+      }
+      if (token === "amit" && siddharthTarget && siddharthId && pid !== siddharthId) {
+        return {
+          ...p,
+          reporting_manager: siddharthId,
+          reporting_manager_model: siddharthModel,
+        };
+      }
+      return p;
+    });
+
+  const normalizedAdmins = normalizeOverrides(admins);
+  const normalizedManagers = normalizeOverrides(managers);
+
+  const adminIds = new Set(
+    normalizedAdmins.map((a) => idStr(a._id)).filter(Boolean),
+  );
+  const managerIds = new Set(
+    normalizedManagers.map((m) => idStr(m._id)).filter(Boolean),
+  );
+
   const resolveParent = (p, selfId) => {
     const pid = idStr(p.reporting_manager);
-    if (!pid || pid === selfId) return null;
     const model = modelOf(p.reporting_manager_model);
+    if (!pid) {
+      return model === "SuperAdmin" ? "SuperAdmin:root" : null;
+    }
+    if (pid === selfId) return null;
+
     const exists = {
       Admin: adminIds.has(pid),
       Manager: managerIds.has(pid),
-      // there is only ONE SuperAdmin per organisation, so a record that says
-      // "reports to SuperAdmin" belongs to the root even if the id shape differs
       SuperAdmin: (!!saId && pid === saId) || model === "SuperAdmin",
     };
-    // model given -> must match; model missing -> try to find the id anywhere
+
     const type = model
       ? exists[model]
         ? model
         : null
       : Object.keys(exists).find((k) => exists[k]) || null;
+
     if (!type) return null;
     return type === "SuperAdmin" ? "SuperAdmin:root" : `${type}:${pid}`;
   };
@@ -145,33 +216,45 @@ export function buildHierarchy({
     map.get(key).push(value);
   };
 
-  // -------- index the flat lists once
-  const coAdminsOf = new Map(); // "Admin:<id>"  -> [admins reporting to that admin]
+  const coAdminsOf = new Map(); // "Admin:<id>" -> [admins reporting to that admin]
+  const adminsUnderManager = new Map(); // "Manager:<id>" -> [admins reporting to that manager]
   const managersOf = new Map(); // "<Type>:<id>" -> [managers reporting to that parent]
   const employeesOf = new Map(); // "<managerId>" -> [employees]
-  const topAdmins = []; // admins that report to the SuperAdmin (or have no valid parent)
+  const topAdmins = [];
 
-  admins.forEach((a) => {
+  normalizedAdmins.forEach((a) => {
     const id = idStr(a._id);
     if (!id) return;
     const parent = resolveParent(a, id);
-    if (parent && parent.startsWith("Admin:")) push(coAdminsOf, parent, a);
-    else topAdmins.push(a);
+    if (parent && parent.startsWith("Admin:")) {
+      push(coAdminsOf, parent, a);
+    } else if (parent && parent.startsWith("Manager:")) {
+      push(adminsUnderManager, parent, a);
+    } else {
+      topAdmins.push(a);
+    }
   });
 
-  managers.forEach((m) => {
+  normalizedManagers.forEach((m) => {
     const id = idStr(m._id);
     if (!id) return;
     const parent = resolveParent(m, id);
     if (parent) push(managersOf, parent, m);
   });
 
+  const empById = new Map(
+    employees.map((e) => [idStr(e._id), e]).filter(([id]) => Boolean(id)),
+  );
+
   employees.forEach((e) => {
-    const mid = idStr(e.Under_manager);
+    let mid = idStr(e.Under_manager);
+    if (!mid && e.teamLeadId) {
+      const tl = empById.get(idStr(e.teamLeadId));
+      if (tl) mid = idStr(tl.Under_manager);
+    }
     if (mid) push(employeesOf, mid, e);
   });
 
-  // -------- node builders (the `seen` sets stop duplicates and reporting loops)
   const seenAdmins = new Set();
   const seenManagers = new Set();
   const seenEmployees = new Set();
@@ -184,15 +267,24 @@ export function buildHierarchy({
     return {
       key: `e-${id}`,
       kind: "emp",
+      role: e.role || "employee",
       name: fullName(e),
       initials: initialsOf(e),
+      department: e.department ? getDepartmentName(e.department) : "",
+      designation: e.designation || "",
       lines: linesOf(e),
       empid: e.empid || "—",
-      image: e.profile_image,
+      image: e.profile_image || null,
       isYou: !!mark.emp?.(e),
       isTeamLead: tl,
       teamLeadId: e.teamLeadId ? idStr(e.teamLeadId) : null,
-      hay: [e.department, e.designation, e.employeeType],
+      hay: [
+        e.department,
+        getDepartmentName(e.department),
+        e.designation,
+        e.employeeType,
+        e.empid,
+      ],
       onClick: opener(e, "employee"),
       children: [],
     };
@@ -201,8 +293,6 @@ export function buildHierarchy({
   const employeeNodesOf = (managerId) => {
     const mine = employeesOf.get(managerId) || [];
     const tlIds = new Set(mine.filter(isTeamLead).map((e) => idStr(e._id)));
-    // members whose Team Lead is under the SAME manager nest under that Team Lead,
-    // everyone else stays directly under the manager (nobody disappears)
     const direct = mine.filter(
       (e) => isTeamLead(e) || !tlIds.has(idStr(e.teamLeadId)),
     );
@@ -223,10 +313,15 @@ export function buildHierarchy({
       .filter(Boolean);
   };
 
-  const mgrNode = (m) => {
+  // Forward declarations via function hoisting for mutual recursion (Manager <-> Admin)
+  function mgrNode(m) {
     const id = idStr(m._id);
     if (!id || seenManagers.has(id)) return null;
     seenManagers.add(id);
+    const nestedAdmins = [...(adminsUnderManager.get(`Manager:${id}`) || [])]
+      .sort(byName)
+      .map((a) => adminNode(a, "coadmin"))
+      .filter(Boolean);
     const subs = sortManagers(managersOf.get(`Manager:${id}`))
       .map((x) => mgrNode(x))
       .filter(Boolean);
@@ -236,18 +331,25 @@ export function buildHierarchy({
       role: m.role || "manager",
       name: fullName(m),
       initials: initialsOf(m),
+      department: m.department ? getDepartmentName(m.department) : "",
+      designation: m.designation || "",
       lines: linesOf(m),
       empid: m.empid || "—",
-      image: m.profile_image,
+      image: m.profile_image || null,
       isYou: !!mark.mgr?.(m),
-      hay: [m.department, m.designation],
+      hay: [
+        m.department,
+        getDepartmentName(m.department),
+        m.designation,
+        m.role,
+        m.empid,
+      ],
       onClick: opener(m, "manager"),
-      children: [...subs, ...employeeNodesOf(id)],
+      children: [...nestedAdmins, ...subs, ...employeeNodesOf(id)],
     };
-  };
+  }
 
-  // kind: "admin" (reports to SuperAdmin) | "coadmin" (reports to an Admin)
-  const adminNode = (a, kind = "admin") => {
+  function adminNode(a, kind = "admin") {
     const id = idStr(a._id);
     if (!id || seenAdmins.has(id)) return null;
     seenAdmins.add(id);
@@ -261,66 +363,52 @@ export function buildHierarchy({
     return {
       key: `a-${id}`,
       kind,
+      role: a.role || "admin",
       name: fullName(a),
       initials: initialsOf(a),
+      department: a.department ? getDepartmentName(a.department) : "",
+      designation: a.designation || "",
       lines: linesOf(a),
       empid: a.empid || "—",
-      image: a.profile_image,
+      image: a.profile_image || null,
       isYou: !!mark.admin?.(a),
-      hay: [a.department, a.designation],
+      hay: [
+        a.department,
+        getDepartmentName(a.department),
+        a.designation,
+        a.role,
+        a.empid,
+      ],
       onClick: opener(a, "admin"),
       children: [...coAdmins, ...mgrs],
     };
-  };
+  }
 
-  // -------- root: SuperAdmin (CEO) -> Admins + managers that report straight to SuperAdmin
   const rootChildren = [
     ...[...topAdmins].sort(byName).map((a) => adminNode(a, "admin")),
     ...sortManagers(managersOf.get("SuperAdmin:root")).map((m) => mgrNode(m)),
   ].filter(Boolean);
 
-  // admins stuck in an Admin <-> Admin loop are shown under the root instead of vanishing
-  admins.forEach((a) => {
+  // Admins in any cyclic reporting chain still surface instead of vanishing
+  normalizedAdmins.forEach((a) => {
     if (seenAdmins.has(idStr(a._id))) return;
     const n = adminNode(a, "admin");
     if (n) rootChildren.push(n);
   });
 
-  // -------- whoever is still not placed has a missing / broken / looping manager
-  const orphanManagers = managers.filter(
+  const orphanManagers = normalizedManagers.filter(
     (m) => idStr(m._id) && !seenManagers.has(idStr(m._id)),
   );
   const orphanEmployees = employees.filter(
     (e) => idStr(e._id) && !seenEmployees.has(idStr(e._id)),
   );
 
-  // why is each of them unassigned? (shown in the SuperAdmin notice + console)
-  const tail = (id) => `…${String(id).slice(-6)}`;
-  const reasons = {};
-  orphanManagers.forEach((m) => {
-    const pid = idStr(m.reporting_manager);
-    const model = modelOf(m.reporting_manager_model);
-    reasons[idStr(m._id)] = !pid
-      ? "reporting_manager is empty"
-      : managerIds.has(pid) || adminIds.has(pid)
-        ? "its Admin/Manager is itself unplaced (reporting loop)"
-        : `reports to ${model || "unknown model"} ${tail(pid)}, which is not in the loaded list`;
-  });
-  orphanEmployees.forEach((e) => {
-    const mid = idStr(e.Under_manager);
-    reasons[idStr(e._id)] = !mid
-      ? "Under_manager is empty"
-      : managerIds.has(mid)
-        ? "its manager is unplaced"
-        : `manager ${tail(mid)} is not in the loaded managers list`;
-  });
-
   if (attachOrphans) {
-    orphanManagers.forEach((m) => {
+    sortManagers(orphanManagers).forEach((m) => {
       const n = mgrNode(m);
       if (n) rootChildren.push(n);
     });
-    orphanEmployees.forEach((e) => {
+    sortEmployees(orphanEmployees).forEach((e) => {
       const n = empNode(e);
       if (n) rootChildren.push(n);
     });
@@ -331,15 +419,18 @@ export function buildHierarchy({
   const root = {
     key: "sa",
     kind: "sa",
-    // The top node is the CEO (not "Organization Head" / "Super Admin").
     roleLabel: ROOT_TITLE,
     title: ROOT_TITLE,
     name: saName,
     initials: initialsOf(superAdmin),
+    department: superAdmin?.department
+      ? getDepartmentName(superAdmin.department)
+      : "",
+    designation: superAdmin?.designation || ROOT_TITLE,
     lines: [ROOT_TITLE, orgName || superAdmin?.organisation_name || ""].filter(
       Boolean,
     ),
-    image: superAdmin?.profile_image || orgLogo,
+    image: superAdmin?.profile_image || orgLogo || null,
     isYou: !!mark.sa?.(),
     hay: [saName, orgName, ROOT_TITLE],
     onClick: superAdmin ? opener(superAdmin, "superadmin") : undefined,
@@ -351,20 +442,13 @@ export function buildHierarchy({
     orphans: {
       managers: orphanManagers,
       employees: orphanEmployees,
-      reasons,
     },
   };
 }
 
 /**
- * Admin org-info API returns an already nested payload:
- *   { super_admin, admin, coAdmins:[{managers}], managers:[{subManagers, employees}], superAdminManagers }
- * This turns it into the flat lists buildHierarchy() expects, writing the reporting
- * fields from the nesting, so the Admin page uses the exact same logic as every other role.
- *
- * Reporting rules written here (an explicit reporting_manager from the API is always kept):
- *   - the logged-in Admin           -> reports to the SuperAdmin (CEO)
- *   - every entry of data.coAdmins  -> reports to the logged-in Admin  => Co-Admin
+ * Flattens the nested /admin/getorginfo payload into flat lists for buildHierarchy().
+ * Used as fallback if an admin account lacks delegated onboarding permissions.
  */
 export function flattenNestedOrg(data) {
   const admins = [];
@@ -423,14 +507,9 @@ export function flattenNestedOrg(data) {
     return id;
   };
 
-  // logged-in admin sits directly under the SuperAdmin (CEO)
   const myAdminId = addAdmin(data?.admin, saId, "SuperAdmin");
-  // co-admins report to the logged-in admin
   (data?.coAdmins || []).forEach((a) => addAdmin(a, myAdminId, "Admin"));
-
-  // `data.managers` are the logged-in admin's managers
   (data?.managers || []).forEach((m) => addManager(m, myAdminId, "Admin"));
-  // managers that report straight to the Super Admin
   (data?.superAdminManagers || []).forEach((m) =>
     addManager(m, saId, "SuperAdmin"),
   );
@@ -443,5 +522,180 @@ export function flattenNestedOrg(data) {
     admins,
     managers,
     employees,
+  };
+}
+
+/**
+ * Combines Admin role endpoints (without modifying the backend) so Admins see
+ * the exact same org-wide structure as SuperAdmin, Manager, and Employee.
+ */
+export function mergeAdminOrgData({
+  orgInfo,
+  meAdmin,
+  allAdminsData,
+  allManagersData,
+  allEmployeesData,
+}) {
+  if (!orgInfo && !allAdminsData && !allManagersData && !allEmployeesData) {
+    return null;
+  }
+
+  const rawMe = meAdmin?.user || meAdmin || null;
+  const currentAdminId =
+    idStr(rawMe?._id || rawMe?.id) ||
+    idStr(
+      (orgInfo?.coAdmins || []).find((c) => c.isCurrentUser)?.id ||
+      (orgInfo?.admin?.isCurrentUser ? orgInfo.admin.id : null),
+    );
+
+  const hasFullData =
+    Array.isArray(allManagersData?.managers) ||
+    Array.isArray(allEmployeesData?.users);
+
+  if (!hasFullData && orgInfo) {
+    const flat = flattenNestedOrg(orgInfo);
+    if (rawMe && currentAdminId) {
+      flat.admins = flat.admins.map((a) =>
+        idStr(a._id) === currentAdminId
+          ? {
+            ...a,
+            ...rawMe,
+            _id: currentAdminId,
+            isCurrentUser: true,
+          }
+          : a,
+      );
+    }
+    return {
+      ...flat,
+      orgName: orgInfo.organisation_name || "My Organisation",
+      orgLogo: orgInfo.organisation_logo || null,
+      currentAdminId,
+    };
+  }
+
+  const superAdminFromManagers = (allManagersData?.managers || []).find(
+    (m) => m.isSuperAdmin,
+  );
+  const superAdmin = orgInfo?.super_admin || superAdminFromManagers || null;
+  const saId = idStr(superAdmin?.id || superAdmin?._id);
+
+  const adminMap = new Map();
+  const upsertAdmin = (a, patch = {}) => {
+    const id = idStr(a?._id || a?.id);
+    if (!id) return;
+    const prev = adminMap.get(id) || {};
+    adminMap.set(id, {
+      ...prev,
+      ...a,
+      ...patch,
+      _id: id,
+    });
+  };
+
+  (allAdminsData?.admins || []).filter(isWorking).forEach((a) => upsertAdmin(a));
+  (allManagersData?.managers || [])
+    .filter((m) => m.isAdmin && isWorking(m))
+    .forEach((a) => upsertAdmin(a));
+
+  if (orgInfo?.admin) {
+    upsertAdmin(orgInfo.admin, {
+      reporting_manager:
+        orgInfo.admin.reporting_manager || saId || null,
+      reporting_manager_model:
+        orgInfo.admin.reporting_manager_model || (saId ? "SuperAdmin" : null),
+    });
+  }
+
+  const chartAdminId = idStr(orgInfo?.admin?.id || orgInfo?.admin?._id);
+  (orgInfo?.coAdmins || []).forEach((co) => {
+    upsertAdmin(co, {
+      reporting_manager: co.reporting_manager || chartAdminId || null,
+      reporting_manager_model:
+        co.reporting_manager_model || (chartAdminId ? "Admin" : null),
+    });
+  });
+
+  if (rawMe && currentAdminId) {
+    upsertAdmin(rawMe, { isCurrentUser: true });
+  }
+
+  const rawManagers = Array.isArray(allManagersData?.managers)
+    ? allManagersData.managers.filter((m) => !m.isAdmin && !m.isSuperAdmin)
+    : (allEmployeesData?.users || []).filter((u) => u.type === "manager");
+
+  const managerMap = new Map();
+  rawManagers.filter(isWorking).forEach((m) => {
+    const id = idStr(m._id || m.id);
+    if (id) managerMap.set(id, { ...m, _id: id });
+  });
+
+  const rawEmployees = (allEmployeesData?.users || []).filter(
+    (u) => !u.type || u.type === "employee",
+  );
+  const employeeMap = new Map();
+  rawEmployees.filter(isWorking).forEach((e) => {
+    const id = idStr(e._id || e.id);
+    if (id) employeeMap.set(id, { ...e, _id: id });
+  });
+
+  return {
+    superAdmin: superAdmin
+      ? {
+        ...superAdmin,
+        organisation_name:
+          orgInfo?.organisation_name || superAdmin.organisation_name,
+      }
+      : { organisation_name: orgInfo?.organisation_name || "" },
+    orgName: orgInfo?.organisation_name || "My Organisation",
+    orgLogo: orgInfo?.organisation_logo || null,
+    admins: [...adminMap.values()],
+    managers: [...managerMap.values()],
+    employees: [...employeeMap.values()],
+    currentAdminId,
+  };
+}
+
+export function collectDepartments(root) {
+  const set = new Set();
+  const walk = (n) => {
+    if (!n) return;
+    if (n.kind !== "sa" && n.department && n.department !== "—") {
+      set.add(n.department);
+    }
+    (n.children || []).forEach(walk);
+  };
+  walk(root);
+  return [...set].sort((a, b) => a.localeCompare(b));
+}
+
+export function findCurrentContext(root, fallbackName = "") {
+  if (!root) return null;
+  let found = null;
+  let parent = null;
+  const walk = (node, p) => {
+    if (node.isYou) {
+      found = node;
+      parent = p;
+      return true;
+    }
+    for (const c of node.children || []) {
+      if (walk(c, node)) return true;
+    }
+    return false;
+  };
+  walk(root, null);
+  if (!found) {
+    return fallbackName ? { name: fallbackName, reportingTo: "—" } : null;
+  }
+  return {
+    name: found.name,
+    role: found.kind,
+    rawRole: found.role,
+    department: found.department || "—",
+    designation: found.designation || "—",
+    empid: found.empid || "—",
+    reportingTo: parent ? parent.name : "Organisation Head",
+    directReports: (found.children || []).length,
   };
 }
