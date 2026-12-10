@@ -954,7 +954,7 @@ export default function Dashboard() {
   // leaving the page. Kept as an early return (instead of wrapping the huge
   // existing JSX tree below) so the two views stay independent and simple.
   const ViewToggle = () => (
-    <div className="flex gap-1 bg-white border border-[#ede5e0] rounded-full p-1 shadow-sm">
+    <div className="flex w-fit max-w-full gap-1 bg-white border border-[#ede5e0] rounded-full p-1 shadow-sm">
       <button
         onClick={() => setViewMode("overview")}
         className={`flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-semibold rounded-full transition-colors ${
@@ -976,8 +976,8 @@ export default function Dashboard() {
 
   if (viewMode === "analytics") {
     return (
-      <div className="bg-[#f9f8f2] min-h-screen text-[#2a1a16]" style={{ fontFamily: "'DM Sans','Segoe UI',sans-serif" }}>
-        <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7">
+      <div className="w-full min-w-0 max-w-full bg-[#f9f8f2] min-h-screen text-[#2a1a16]" style={{ fontFamily: "'DM Sans','Segoe UI',sans-serif" }}>
+        <div className="w-full min-w-0 max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7">
           <div className="flex justify-between items-center mb-5 flex-wrap gap-3">
             <div>
               <h1 className="text-xl sm:text-2xl font-bold m-0 tracking-tight" style={{ fontFamily: "'Lora',serif" }}>
@@ -1006,7 +1006,7 @@ export default function Dashboard() {
   );
 
   return (
-    <div className="bg-[#f9f8f2] min-h-screen text-[#2a1a16]" style={{ fontFamily:"'DM Sans','Segoe UI',sans-serif" }}>
+    <div className="w-full min-w-0 max-w-full bg-[#f9f8f2] min-h-screen text-[#2a1a16]" style={{ fontFamily:"'DM Sans','Segoe UI',sans-serif" }}>
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Lora:wght@500;600;700&family=DM+Sans:wght@300;400;500;600&display=swap');
         @keyframes fadeUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
@@ -1021,16 +1021,16 @@ export default function Dashboard() {
         .leaflet-popup-content { margin: 12px 16px; }
       `}</style>
 
-      <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7">
+      <div className="w-full min-w-0 max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7">
 
-        <div className="flex justify-between items-center mb-5">
-          <div>
+        <div className="flex min-w-0 flex-col gap-3 mb-5 sm:flex-row sm:justify-between sm:items-center">
+          <div className="min-w-0">
             <h1 className="text-xl sm:text-2xl font-bold m-0 tracking-tight" style={{ fontFamily:"'Lora',serif" }}>Dashboard</h1>
             <p className="text-[12px] text-[#b0948a] mt-0.5 font-sans">
-  {employee?`Welcome back, ${employee.f_name} · ${employee.empid}`:"Welcome back"}
-</p>
+              {employee?`Welcome back, ${employee.f_name} · ${employee.empid}`:"Welcome back"}
+            </p>
           </div>
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-3">
             <ViewToggle />
             {employee?.office_location && (
               <div className="hidden sm:block text-[11px] text-[#b0948a] bg-white border border-[#ede5e0] rounded-full px-3 py-1 font-sans">
