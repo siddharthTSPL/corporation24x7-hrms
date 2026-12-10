@@ -281,7 +281,7 @@ export default function OrganisationChartPage({
       <style>{STYLES}</style>
 
       {/* Top Action Bar */}
-      <div className="bg-white/95 backdrop-blur border-b border-[#eedde8] px-3 sm:px-6 flex flex-col md:flex-row md:items-center justify-between gap-2.5 py-3 md:py-0 md:min-h-[58px] sticky top-0 z-20">
+      <div className="bg-white border-b border-[#eedde8] px-3 sm:px-6 flex flex-col md:flex-row md:items-center justify-between gap-2.5 py-3 md:py-0 md:min-h-[58px]">
         <div className="flex items-center gap-2 shrink-0 min-w-0">
           <div className="w-2.5 h-2.5 rounded-full bg-[#730042] shadow-[0_0_0_3px_rgba(115,0,66,0.14)] shrink-0" />
           <span className="text-xs text-[#9e7e90] font-medium truncate">
