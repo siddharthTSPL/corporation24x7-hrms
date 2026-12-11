@@ -13,6 +13,15 @@ import ConvsLauncher from "./convs/ConvsLauncher";
 
 /* ---------------- search helpers ---------------- */
 
+const LOGOUT_RE = /^(log\s?-?out|sign\s?-?out)$/i;
+
+const LOGOUT_ITEM = {
+  id: "logout",
+  label: "Logout",
+  description: "Sign out from your account",
+  action: "logout",
+};
+
 // Nested object/array se sirf string/number values nikalta hai
 const flattenValues = (value, depth = 0) => {
   if (value == null || depth > 3) return [];
@@ -37,19 +46,21 @@ const getSubLabel = (item) =>
   item?.description || item?.role || item?.category || item?.email || "";
 
 // Fallback: agar parent se data nahi aaya to sidebar/nav ke links collect karo
+// (sidebar ka apna Logout link list me dobara na aaye, isliye use skip karte hain)
 const collectNavLinks = () => {
   const seen = new Set();
   const list = [];
   document.querySelectorAll("aside a, nav a").forEach((el) => {
     const label = (el.textContent || "").replace(/\s+/g, " ").trim();
-    if (!label || seen.has(label.toLowerCase())) return;
+    if (!label || LOGOUT_RE.test(label) || seen.has(label.toLowerCase()))
+      return;
     seen.add(label.toLowerCase());
     list.push({ label, description: "Page", __el: el });
   });
   return list;
 };
 
-function Navbar({ collapsed, setCollapsed, data = [], onSelect }) {
+function Navbar({ collapsed, setCollapsed, data = [], onSelect, onLogout }) {
   const { data: auth } = useAuth();
 
   const employee = auth?.data?.employee;
@@ -115,13 +126,16 @@ function Navbar({ collapsed, setCollapsed, data = [], onSelect }) {
   }, []);
 
   /* ---------- searchable source ---------- */
-  const source = hasExternalData ? data : navLinks;
+  const source = useMemo(
+    () => [...(hasExternalData ? data : navLinks), LOGOUT_ITEM],
+    [hasExternalData, data, navLinks],
+  );
 
   const indexedData = useMemo(
     () =>
       source.map((item) => ({
         item,
-        text: (item.__el
+        text: (item.__el || item.action
           ? `${item.label} ${item.description || ""}`
           : flattenValues(item).join(" ")
         ).toLowerCase(),
@@ -144,18 +158,62 @@ function Navbar({ collapsed, setCollapsed, data = [], onSelect }) {
     if (!hasExternalData) setNavLinks(collectNavLinks());
   }, [hasExternalData]);
 
+  /* ---------- logout ---------- */
+  // Page par "Logout" / "Sign out" likha hua clickable dhundho (is search box ke
+  // apne dropdown ko chhod kar) aur use click karo.
+  const clickPageLogout = useCallback(() => {
+    const matches = Array.from(
+      document.querySelectorAll("button, a, [role='button'], li, div, span, p"),
+    ).filter(
+      (el) =>
+        !(searchRef.current && searchRef.current.contains(el)) &&
+        LOGOUT_RE.test((el.textContent || "").replace(/\s+/g, " ").trim()),
+    );
+    const pick =
+      matches.find((el) =>
+        el.closest("aside, nav, [class*='sidebar' i], [id*='sidebar' i]"),
+      ) || matches[0];
+    if (!pick) return false;
+    const target =
+      pick.closest("button, a, [role='button']") ||
+      pick.querySelector("button, a, [role='button']") ||
+      pick;
+    target.click();
+    return true;
+  }, []);
+
+  const runLogout = useCallback(
+    (item) => {
+      if (typeof onLogout === "function") return onLogout();
+      if (typeof onSelect === "function") return onSelect(item);
+      if (!clickPageLogout()) {
+        console.warn(
+          "[Navbar] Logout: onLogout prop nahi diya aur page par Logout button nahi mila.",
+        );
+      }
+    },
+    [onLogout, onSelect, clickPageLogout],
+  );
+
   const handlePick = useCallback(
     (item) => {
       setOpen(false);
       setSearch("");
       setDebounced("");
+
+      if (item.action === "logout") {
+        // dropdown band hone ke baad chalao, taaki click ke time wo DOM me na ho
+        setTimeout(() => runLogout(item), 0);
+        return;
+      }
+
       if (item.__el) {
-        item.__el.click(); // sidebar link ko hi click kar deta hai
+        item.__el.click();
       } else if (typeof onSelect === "function") {
         onSelect(item);
       }
     },
-    [onSelect],
+    [onSelect, runLogout],
   );
 
   const handleKeyDown = (e) => {
