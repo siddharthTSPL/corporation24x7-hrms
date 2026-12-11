@@ -1,3 +1,4 @@
+import toast from "react-hot-toast";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createProject,
@@ -373,6 +374,8 @@ export const useSubmitTimesheet = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: submitTimesheet,
+    onError: (error) =>
+      toast.error(error?.message || "Could not submit the timesheet"),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tsMyTimesheets"] });
       queryClient.invalidateQueries({ queryKey: ["tsWeekLog"] });
@@ -386,6 +389,8 @@ export const useRecallTimesheet = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: recallTimesheet,
+    onError: (error) =>
+      toast.error(error?.message || "Could not recall the timesheet"),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tsMyTimesheets"] });
       queryClient.invalidateQueries({ queryKey: ["tsWeekLog"] });
@@ -415,6 +420,8 @@ export const useApproveTimesheet = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: approveTimesheet,
+    onError: (error) =>
+      toast.error(error?.message || "Could not approve the timesheet"),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tsPendingApprovals"] });
       queryClient.invalidateQueries({ queryKey: ["tsOrgAllTimesheets"] });
@@ -426,6 +433,8 @@ export const useRejectTimesheet = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: rejectTimesheet,
+    onError: (error) =>
+      toast.error(error?.message || "Could not reject the timesheet"),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tsPendingApprovals"] });
       queryClient.invalidateQueries({ queryKey: ["tsOrgAllTimesheets"] });
@@ -437,6 +446,8 @@ export const useForwardTimesheet = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: forwardTimesheet,
+    onError: (error) =>
+      toast.error(error?.message || "Could not forward the timesheet"),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tsPendingApprovals"] });
       queryClient.invalidateQueries({ queryKey: ["tsOrgAllTimesheets"] });
