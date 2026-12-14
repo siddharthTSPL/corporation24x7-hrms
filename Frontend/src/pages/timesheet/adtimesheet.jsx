@@ -3355,6 +3355,33 @@ export default function AdminTimesheet() {
                           </div>
                         </div>
                         <div className="flex gap-2 flex-wrap shrink-0">
+  {/* Approve */}
+  <Btn
+    variant="success"
+    onClick={() =>
+      approveTS.mutate(
+        {
+          timesheetId: ts._id,
+          remarks: "Approved by Admin",
+        },
+        { onSuccess: refetchApprovals },
+      )
+    }
+    className="flex-1 sm:flex-none"
+  >
+    Approve
+  </Btn>
+
+  {/* Reject */}
+  <Btn
+    variant="danger"
+    onClick={() => setRejectModal({ open: true, ts })}
+    className="flex-1 sm:flex-none"
+  >
+    Reject
+  </Btn>
+</div>
+                        {/* <div className="flex gap-2 flex-wrap shrink-0">
                           <Btn
                             variant="success"
                             onClick={() =>
@@ -3397,7 +3424,7 @@ export default function AdminTimesheet() {
                           >
                             Reject
                           </Btn>
-                        </div>
+                        </div> */}
                       </div>
                     </Card>
                   ))}
