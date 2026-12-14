@@ -1,7 +1,7 @@
 const cron = require("node-cron");
 const TimesheetFixRequest = require("../Models/TimesheetFixRequest.model");
+const { resolveNextEscalationTarget } = require("../utils/reportingChain.utils");
 const {
-  getNextHandler,
   notifyFix,
   AUTO_FORWARD_DAYS,
 } = require("../controllers/Timesheetfix.controller");
@@ -9,18 +9,18 @@ const {
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 // Finds fix requests that have sat with the same approver for AUTO_FORWARD_DAYS
-// and moves each one to the next approver up the chain. At the top of the
-// manager/admin chain the request goes to the organisation's SuperAdmin
-// (organisation_id is the SuperAdmin's _id).
-//
-// run({ requestId }) limits the run to ONE request. It is only used by
-// scripts/Testfixautoforward.js so testing never touches other people's
-// requests. The cron calls run() with no usable options, so it processes all.
+// (7 days) and moves each one to the next non-SuperAdmin reporting manager.
+// Requests NEVER auto-forward into SuperAdmin — only people who directly report
+// to SuperAdmin send requests to SuperAdmin.
 const run = async (opts) => {
   const requestId = opts && opts.requestId ? opts.requestId : null;
   try {
     const cutoff = new Date(Date.now() - AUTO_FORWARD_DAYS * DAY_MS);
-    const filter = { status: "PENDING", handler_assigned_at: { $lte: cutoff } };
+    const filter = {
+      status: "PENDING",
+      currentHandlerModel: { $in: ["Manager", "Admin"] },
+      handler_assigned_at: { $lte: cutoff },
+    };
     if (requestId) filter._id = requestId;
     const overdue = await TimesheetFixRequest.find(filter).lean();
 
@@ -28,14 +28,17 @@ const run = async (opts) => {
 
     for (const r of overdue) {
       try {
-        // Already with the SuperAdmin: nobody left to forward to.
         if (r.currentHandlerModel === "SuperAdmin") continue;
 
-        const next = (await getNextHandler(
-          r.currentHandler,
-          r.currentHandlerModel,
-          r.organisation_id,
-        )) || { handler: r.organisation_id, model: "SuperAdmin" };
+        const visited = (r.history || []).map((h) => h.to).filter(Boolean);
+        const next = await resolveNextEscalationTarget({
+          currentHandlerId: r.currentHandler,
+          currentHandlerModel: r.currentHandlerModel,
+          organisation_id: r.organisation_id,
+          allowSuperAdmin: false,
+          visited,
+        });
+        if (!next) continue;
 
         // Atomic: only succeeds if nobody acted on the request since we read it
         // (an approver approving at the same moment, or another server instance).
@@ -50,7 +53,7 @@ const run = async (opts) => {
             $set: {
               currentHandler: next.handler,
               currentHandlerModel: next.model,
-              handler_assigned_at: new Date(), // new approver gets a fresh clock
+              handler_assigned_at: new Date(), // new approver gets a fresh 7-day clock
             },
             $inc: { escalation_level: 1 },
             $push: {
@@ -83,6 +86,6 @@ const run = async (opts) => {
   }
 };
 
-cron.schedule("0 * * * *", run); // hourly, same as Timesheetescalation
+cron.schedule("0 * * * *", () => run()); // hourly
 
 module.exports = run;

@@ -580,6 +580,9 @@ const applyleave = async (req, res, next) => {
     }
   }
 
+  const directTargetId = customRouting ? customRouting.primary : user.Under_manager;
+  const directTargetModel = customRouting ? "Admin" : "Manager";
+
   const leave = await Leave.create({
     organisation_id,
     employee: req.employee._id,
@@ -594,9 +597,10 @@ const applyleave = async (req, res, next) => {
     reason,
     supportingDocument,
     status: customRouting ? customRouting.status : "pending_manager",
+    directed_to: directTargetId,
+    directed_to_model: directTargetModel,
+    handler_assigned_at: new Date(),
     ...(customRouting && {
-      directed_to: customRouting.primary,
-      directed_to_model: "Admin",
       approverPool: customRouting.pool,
     }),
   });

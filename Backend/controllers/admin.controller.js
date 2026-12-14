@@ -2,6 +2,10 @@ const mongoose = require("mongoose");
 const { assertOrgAccess, findActiveTalentLicense, peekStorageStatus, TRIAL_USER_LIMIT, FREE_USER_LIMIT } = require("../utils/planAccess");
 const Adminmodel = require("../Models/Admin.model");
 const { directedOrPooled, isAdminHandler } = require("../utils/approvalFlow.utils");
+const {
+  resolveDirectReportingManager,
+  resolveNextEscalationTarget,
+} = require("../utils/reportingChain.utils");
 const { invalidateUserCache } = require("../middleware/cache/cache.middleware");
 const Managermodel = require("../Models/manager.model");
 const { parseISTDateOnly } = require("../utils/Istdate.utils");
@@ -2872,14 +2876,20 @@ const showallleaves = async (req, res, next) => {
         .populate("manager", "f_name l_name work_email department designation")
         .sort({ createdAt: -1 })
         .lean(),
-      adminLeaveScopeIds.length > 0
-        ? AdminLeave.find({ organisation_id, admin: { $in: adminLeaveScopeIds } })
-          .populate("admin", "f_name l_name work_email designation")
-          .populate("approvedBy")
-          .populate("rejectedBy")
-          .sort({ createdAt: -1 })
-          .lean()
-        : [],
+      AdminLeave.find({
+        organisation_id,
+        $or: [
+          { directed_to: { $in: adminScopeIds }, directed_to_model: "Admin" },
+          ...(adminLeaveScopeIds.length > 0
+            ? [{ directed_to: null, admin: { $in: adminLeaveScopeIds } }]
+            : []),
+        ],
+      })
+        .populate("admin", "f_name l_name work_email designation")
+        .populate("approvedBy")
+        .populate("rejectedBy")
+        .sort({ createdAt: -1 })
+        .lean(),
     ]);
 
     res.status(200).json({
@@ -2909,15 +2919,14 @@ const forwardAdminLeave = async (req, res, next) => {
     if (!coAdmin || coAdmin.reporting_manager_model !== "Admin" || !coAdmin.reporting_manager)
       return next(Object.assign(new Error("Only a Co-Admin can forward this request to its reporting Admin"), { statusCode: 403 }));
 
-    const parentAdmin = await Adminmodel.findOne({
-      _id: coAdmin.reporting_manager,
+    const nextTarget = await resolveNextEscalationTarget({
+      currentHandlerId: req.admin._id,
+      currentHandlerModel: "Admin",
       organisation_id,
-      working_status: "working",
-    })
-      .select("_id f_name l_name")
-      .lean();
-    if (!parentAdmin)
-      return next(Object.assign(new Error("Reporting Admin is unavailable"), { statusCode: 400 }));
+      allowSuperAdmin: false,
+    });
+    if (!nextTarget)
+      return next(Object.assign(new Error("No non-SuperAdmin reporting manager available to forward leave."), { statusCode: 400 }));
 
     const LeaveModel = leaveFor === "employee" ? Leave : ManagerLeave;
     const leave = await LeaveModel.findOne({
@@ -2932,11 +2941,14 @@ const forwardAdminLeave = async (req, res, next) => {
     if (leave.approverPool?.length)
       return next(Object.assign(new Error("Custom approval flow requests cannot be forwarded"), { statusCode: 403 }));
 
-    leave.directed_to = parentAdmin._id;
-    leave.directed_to_model = "Admin";
-    leave.status = "forwarded_admin";
+    leave.handlerChain = leave.handlerChain || [];
+    leave.handlerChain.push(req.admin._id);
+    leave.directed_to = nextTarget.handler;
+    leave.directed_to_model = nextTarget.model;
+    leave.status = nextTarget.model === "Admin" ? "forwarded_admin" : "forwarded_reporting_manager";
     leave.forwardedBy = req.admin._id;
     leave.forwardedByModel = "Admin";
+    leave.handler_assigned_at = new Date();
     if (req.body.remarks) leave.remarks = req.body.remarks;
     await leave.save();
 
@@ -2947,8 +2959,8 @@ const forwardAdminLeave = async (req, res, next) => {
     notifyLeaveForwarded({
       requesterName: requester ? `${requester.f_name} ${requester.l_name || ""}`.trim() : (leaveFor === "employee" ? "An employee" : "A manager"),
       forwardedByName: `${coAdmin.f_name} ${coAdmin.l_name || ""}`.trim(),
-      handlerModel: "Admin",
-      handlerId: parentAdmin._id,
+      handlerModel: nextTarget.model,
+      handlerId: nextTarget.handler,
       leaveType: leave.leaveType,
       startDate: leave.startDate,
       endDate: leave.endDate,
@@ -3128,9 +3140,10 @@ const acceptLeave = async (req, res, next) => {
       });
       if (!leave)
         return next(Object.assign(new Error("Pending admin leave not found"), { statusCode: 404 }));
-      const adminScopeIds = (await getAdminReportingIds(req.admin._id, organisation_id))
-        .filter((id) => id !== String(req.admin._id));
-      if (!adminScopeIds.includes(String(leave.admin)))
+      const adminScopeIds = await getAdminReportingIds(req.admin._id, organisation_id);
+      const isDirectedHere = leave.directed_to_model === "Admin" && adminScopeIds.includes(String(leave.directed_to));
+      const isLegacySub = !leave.directed_to && adminScopeIds.filter((x) => x !== String(req.admin._id)).includes(String(leave.admin));
+      if (!isDirectedHere && !isLegacySub)
         return next(Object.assign(new Error("This admin leave is not assigned to you"), { statusCode: 403 }));
 
       const leaveBalance = await leavebalanceModel.findOne({ employee: leave.admin, organisation_id });
@@ -3309,9 +3322,10 @@ const rejectLeave = async (req, res, next) => {
       });
       if (!leave)
         return next(Object.assign(new Error("Pending admin leave not found"), { statusCode: 404 }));
-      const adminScopeIds = (await getAdminReportingIds(req.admin._id, organisation_id))
-        .filter((id) => id !== String(req.admin._id));
-      if (!adminScopeIds.includes(String(leave.admin)))
+      const adminScopeIds = await getAdminReportingIds(req.admin._id, organisation_id);
+      const isDirectedHere = leave.directed_to_model === "Admin" && adminScopeIds.includes(String(leave.directed_to));
+      const isLegacySub = !leave.directed_to && adminScopeIds.filter((x) => x !== String(req.admin._id)).includes(String(leave.admin));
+      if (!isDirectedHere && !isLegacySub)
         return next(Object.assign(new Error("This admin leave is not assigned to you"), { statusCode: 403 }));
 
       leave.status = "rejected_reporting_manager";
@@ -3458,6 +3472,13 @@ const applyleave = async (req, res, next) => {
       }
     }
 
+    const directTarget = await resolveDirectReportingManager({
+      actorId: req.admin._id,
+      actorModel: "Admin",
+      organisation_id,
+    });
+    const isDirectSuperAdmin = !directTarget || directTarget.model === "SuperAdmin";
+
     const leave = await AdminLeave.create({
       organisation_id,
       admin: req.admin._id,
@@ -3471,23 +3492,24 @@ const applyleave = async (req, res, next) => {
       days,
       reason: reason.trim(),
       supportingDocument,
-      status: req.admin.reporting_manager_model === "Admin"
-        ? "pending_reporting_manager"
-        : "pending_superadmin",
+      status: isDirectSuperAdmin
+        ? "pending_superadmin"
+        : "pending_reporting_manager",
+      directed_to: isDirectSuperAdmin ? organisation_id : directTarget.handler,
+      directed_to_model: isDirectSuperAdmin ? "SuperAdmin" : directTarget.model,
+      handler_assigned_at: new Date(),
     });
 
-    if (req.admin.reporting_manager_model === "Admin" && req.admin.reporting_manager) {
-      notifyLeaveApplied({
-        requesterName: `${req.admin.f_name} ${req.admin.l_name || ""}`.trim(),
-        handlerModel: "Admin",
-        handlerId: req.admin.reporting_manager,
-        leaveType: normalizedLeaveType,
-        startDate: start,
-        endDate: end,
-        days,
-        reason: reason.trim(),
-      });
-    }
+    notifyLeaveApplied({
+      requesterName: `${req.admin.f_name} ${req.admin.l_name || ""}`.trim(),
+      handlerModel: isDirectSuperAdmin ? "SuperAdmin" : directTarget.model,
+      handlerId: isDirectSuperAdmin ? organisation_id : directTarget.handler,
+      leaveType: normalizedLeaveType,
+      startDate: start,
+      endDate: end,
+      days,
+      reason: reason.trim(),
+    });
 
     return res.status(201).json({
       success: true,

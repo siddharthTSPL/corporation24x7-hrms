@@ -1206,7 +1206,7 @@ const EmployeeLeavesTab = ({ leaves, isLoading, processingId }) => {
   );
 };
 
-const ManagerLeavesTab = ({ leaves, isLoading, processingId }) => {
+const ManagerLeavesTab = ({ leaves, isLoading, processingId, onAction }) => {
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
@@ -1217,9 +1217,12 @@ const ManagerLeavesTab = ({ leaves, isLoading, processingId }) => {
 
   const FILTERS = [
     { key: "all", label: "All" },
+    { key: "pending_superadmin", label: "Pending (Direct to SA)" },
     { key: "pending_reporting_manager", label: "Pending" },
+    { key: "approved_superadmin", label: "Approved (SA)" },
     { key: "approved_reporting_manager", label: "Approved" },
     { key: "approved_admin", label: "Approved by Admin" },
+    { key: "rejected_superadmin", label: "Rejected (SA)" },
     { key: "rejected_reporting_manager", label: "Rejected" },
     { key: "rejected_admin", label: "Rejected by Admin" },
   ];
@@ -1387,7 +1390,11 @@ const ManagerLeavesTab = ({ leaves, isLoading, processingId }) => {
             leave={leave}
             person={leave.manager || {}}
             accentBadge="Manager"
-            actionable={false}
+            actionable={
+              leave.status === "pending_superadmin" &&
+              leave.directed_to_model === "SuperAdmin"
+            }
+            onAction={onAction}
             processingId={processingId}
             idx={idx}
           />
@@ -1794,14 +1801,14 @@ const SuperAdminLeaveWFH = () => {
     setTimeout(() => setToast((p) => ({ ...p, visible: false })), 3400);
   };
 
-  const handleAdminLeaveAction = async (leaveId, action) => {
+  const handleLeaveAction = async (leaveId, action, leaveFor = "admin") => {
     setProcessingId(leaveId);
     try {
       if (action === "accept") {
-        await acceptLeaveMutation.mutateAsync({ id: leaveId });
+        await acceptLeaveMutation.mutateAsync({ id: leaveId, leaveFor });
         showToast("Leave approved successfully", "success");
       } else {
-        await rejectLeaveMutation.mutateAsync({ id: leaveId });
+        await rejectLeaveMutation.mutateAsync({ id: leaveId, leaveFor });
         showToast("Leave rejected", "error");
       }
       refetchLeaves();
@@ -1838,6 +1845,11 @@ const SuperAdminLeaveWFH = () => {
 
   const totalPending =
     adminLeaves.filter((l) => l.status === "pending_superadmin").length +
+    managerLeaves.filter(
+      (l) =>
+        l.status === "pending_superadmin" &&
+        l.directed_to_model === "SuperAdmin",
+    ).length +
     wfhList.filter((w) => w.status === "pending_superadmin").length;
 
   const TABS = [
@@ -2002,6 +2014,9 @@ const SuperAdminLeaveWFH = () => {
               leaves={managerLeaves}
               isLoading={leaveLoading}
               processingId={processingId}
+              onAction={(id, action) =>
+                handleLeaveAction(id, action, "manager")
+              }
             />
           )}
           {tab === "admin" && (
@@ -2009,7 +2024,7 @@ const SuperAdminLeaveWFH = () => {
               leaves={adminLeaves}
               isLoading={leaveLoading}
               processingId={processingId}
-              onAction={handleAdminLeaveAction}
+              onAction={(id, action) => handleLeaveAction(id, action, "admin")}
             />
           )}
           {tab === "wfh" && (

@@ -33,6 +33,9 @@ const wfhSchema = new mongoose.Schema(
         type: mongoose.Schema.Types.ObjectId,
       },
     ],
+    handler_assigned_at: { type: Date, default: Date.now },
+    escalation_level: { type: Number, default: 0 },
+    last_escalated_at: { type: Date, default: null },
     // Custom approval flow: admins allowed to act on this request (any one).
     approverPool: [{ type: mongoose.Schema.Types.ObjectId, ref: "Admin" }],
     superadmin: {

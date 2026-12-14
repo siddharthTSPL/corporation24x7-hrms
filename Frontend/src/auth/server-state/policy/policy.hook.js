@@ -16,6 +16,7 @@ import {
   viewPolicy,
   acknowledgePolicy,
   getMyAcknowledgementHistory,
+  exportAcknowledgementReportCsv,
 } from "../../api/policy/policy.api";
 
 // ── Management ───────────────────────────────────────────────────────────────
@@ -179,4 +180,9 @@ export const useMyAcknowledgementHistory = () =>
     queryFn: getMyAcknowledgementHistory,
     staleTime: 0,
     refetchOnMount: true,
+  });
+
+export const useExportAcknowledgementCsv = () =>
+  useMutation({
+    mutationFn: exportAcknowledgementReportCsv,
   });

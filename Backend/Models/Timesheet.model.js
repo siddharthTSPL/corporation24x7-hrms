@@ -51,15 +51,20 @@ const timesheetSchema = new mongoose.Schema(
       refPath: "currentHandlerModel",
       default: null,
     },
-    // BUG FIX: removed enum validator from currentHandlerModel.
-    // When a timesheet is approved/rejected, currentHandlerModel is set to null.
-    // Mongoose enum validation rejects null on a field that has an enum list,
-    // causing a ValidationError on every approve/reject save.
+    // The enum list includes null on purpose: when a timesheet is
+    // approved/rejected, currentHandlerModel is set to null and Mongoose would
+    // otherwise reject the save.
     currentHandlerModel: {
       type: String,
       enum: ["Manager", "Admin", "SuperAdmin", null],
       default: null,
     },
+
+    // When the current approver received this timesheet. Set automatically by
+    // the pre-save hook below whenever currentHandler changes. The 5-day
+    // escalation to SuperAdmin (automatic/Timesheetescalation.js) counts from
+    // this date.
+    handler_assigned_at: { type: Date, default: null },
 
     handlerChain: [
       {
@@ -108,7 +113,6 @@ const timesheetSchema = new mongoose.Schema(
     },
 
     remarks: { type: String, trim: true, maxlength: 500, default: "" },
-    remarks: { type: String, trim: true, maxlength: 500, default: "" },
 
     escalation_level: { type: Number, default: 0 },
     last_escalated_at: { type: Date, default: null },
@@ -118,14 +122,21 @@ const timesheetSchema = new mongoose.Schema(
 
 timesheetSchema.index(
   { organisation_id: 1, owner: 1, week_start: 1 },
-  { unique: true }
+  { unique: true },
 );
 timesheetSchema.index({ organisation_id: 1, currentHandler: 1, status: 1 });
 timesheetSchema.index({ organisation_id: 1, status: 1 });
 timesheetSchema.index({ organisation_id: 1, approverPool: 1, status: 1 });
 timesheetSchema.index({ status: 1, last_escalated_at: 1 });
 
+// Start the 5-day clock whenever a (new) approver is assigned: on submit, when
+// a manager approves/forwards to the next approver, and on escalation.
+timesheetSchema.pre("save", function () {
+  if (this.isModified("currentHandler") && this.currentHandler) {
+    this.handler_assigned_at = new Date();
+  }
+});
+
 timesheetSchema.plugin(require("../utils/gamification/hooks").timesheetPlugin); // gamification
 module.exports =
-  mongoose.models.Timesheet ||
-  mongoose.model("Timesheet", timesheetSchema);
+  mongoose.models.Timesheet || mongoose.model("Timesheet", timesheetSchema);

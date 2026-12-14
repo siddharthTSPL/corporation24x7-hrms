@@ -4,6 +4,8 @@ const {
   resolveCustomRouting,
   isInPool,
 } = require("../utils/approvalFlow.utils");
+const { resolveDirectReportingManager } = require("../utils/reportingChain.utils");
+const { createNotification } = require("../utils/Notification.utils");
 
 const ALLOWED_TYPES = [
   "Travel",
@@ -80,13 +82,45 @@ const resolveApproverPool = async (actor, model) => {
   return routing?.pool || [];
 };
 
-// Claims with no pool (default routing / submitted before the flow was
-// switched on) stay visible to every Admin; pooled claims only to pool members.
-const visibleToAdmin = (adminId) => ({
+const resolveInitialClaimRoute = async ({ actor, model, approverPool }) => {
+  const organisation_id = getOrganisationId(actor, model);
+  if (approverPool && approverPool.length > 0) {
+    return {
+      currentHandler: approverPool[0],
+      currentHandlerModel: "Admin",
+      approverModel: "Admin",
+    };
+  }
+  const direct = await resolveDirectReportingManager({
+    actorId: actor._id,
+    actorModel: model,
+    organisation_id,
+  });
+  if (direct) {
+    return {
+      currentHandler: direct.handler,
+      currentHandlerModel: direct.model,
+      approverModel: direct.model,
+    };
+  }
+  const fallbackModel =
+    model === "Admin" || model === "SuperAdmin" ? "SuperAdmin" : "Admin";
+  return {
+    currentHandler: fallbackModel === "SuperAdmin" ? organisation_id : null,
+    currentHandlerModel: fallbackModel,
+    approverModel: fallbackModel,
+  };
+};
+
+// Legacy unrouted claims (no currentHandler) stay visible to Admin/SuperAdmin;
+// claims routed via reporting chain go strictly to their assigned currentHandler.
+const visibleToHandler = (handlerId, handlerModel, legacyModel) => ({
   $or: [
-    { approverPool: { $exists: false } },
-    { approverPool: { $size: 0 } },
-    { approverPool: adminId },
+    { currentHandler: handlerId, currentHandlerModel: handlerModel },
+    ...(handlerModel === "Admin" ? [{ approverPool: handlerId }] : []),
+    ...(legacyModel
+      ? [{ currentHandler: null, approverModel: legacyModel, $or: [{ approverPool: { $exists: false } }, { approverPool: { $size: 0 } }] }]
+      : []),
   ],
 });
 
@@ -165,10 +199,20 @@ const createClaim = async ({ actor, model, body, files, asDraft }) => {
   }
 
   const approverPool = asDraft ? [] : await resolveApproverPool(actor, model);
+  const route = asDraft
+    ? { currentHandler: null, currentHandlerModel: null, approverModel: model === "Admin" || model === "SuperAdmin" ? "SuperAdmin" : "Admin" }
+    : await resolveInitialClaimRoute({ actor, model, approverPool });
 
   const claim = await Reimbursement.create({
     ...buildActorSnapshot(actor, model),
     approverPool,
+    currentHandler: route.currentHandler,
+    currentHandlerModel: route.currentHandlerModel,
+    approverModel: route.approverModel,
+    ...(route.currentHandlerModel === "Manager" && route.currentHandler
+      ? { reportingManager: route.currentHandler }
+      : {}),
+    handler_assigned_at: asDraft ? null : new Date(),
     reimbursementType: body.reimbursementType,
     expenseDate: body.expenseDate,
     amountClaimed: body.amountClaimed,
@@ -183,6 +227,19 @@ const createClaim = async ({ actor, model, body, files, asDraft }) => {
     supportingDocuments,
     status: asDraft ? "draft" : "submitted",
   });
+
+  if (!asDraft && route.currentHandler && route.currentHandlerModel) {
+    createNotification({
+      recipientModel: route.currentHandlerModel,
+      recipientId: route.currentHandler,
+      organisation_id: organisationId,
+      type: "reimbursement",
+      title: "New reimbursement claim",
+      message: `${claim.employeeName} submitted a reimbursement claim (${claim.claimNumber}) for your approval.`,
+      createdBy: actor._id,
+      createdByModel: model,
+    });
+  }
 
   return claim;
 };
@@ -252,7 +309,33 @@ const updateClaim = async ({ actor, model, id, body, files }) => {
     claim.status = "submitted";
     // Pool is fixed the moment a draft is submitted; an already-submitted
     // claim keeps the flow it started with.
-    if (wasDraft) claim.approverPool = await resolveApproverPool(actor, model);
+    if (wasDraft) {
+      claim.approverPool = await resolveApproverPool(actor, model);
+      const route = await resolveInitialClaimRoute({
+        actor,
+        model,
+        approverPool: claim.approverPool,
+      });
+      claim.currentHandler = route.currentHandler;
+      claim.currentHandlerModel = route.currentHandlerModel;
+      claim.approverModel = route.approverModel;
+      if (route.currentHandlerModel === "Manager" && route.currentHandler) {
+        claim.reportingManager = route.currentHandler;
+      }
+      claim.handler_assigned_at = new Date();
+      if (route.currentHandler && route.currentHandlerModel) {
+        createNotification({
+          recipientModel: route.currentHandlerModel,
+          recipientId: route.currentHandler,
+          organisation_id: claim.organisation_id,
+          type: "reimbursement",
+          title: "New reimbursement claim",
+          message: `${claim.employeeName} submitted a reimbursement claim (${claim.claimNumber}) for your approval.`,
+          createdBy: actor._id,
+          createdByModel: model,
+        });
+      }
+    }
   }
 
   await claim.save();
@@ -284,23 +367,34 @@ const listMyClaims = async ({ actor, model }) => {
     .lean();
 };
 
-// Admin reviews claims raised by User/Manager. SuperAdmin can review claims
-// raised by Admin, Manager, Employee or SuperAdmin — i.e. everything org-wide.
-// `approverModel` may be a single role string or an array of roles.
-// Pass `adminId` for an Admin's queue so pooled claims are limited to the
-// admins chosen in the approval flow. SuperAdmin omits it and sees everything.
+// Queue filtered to claims currently handled by the requesting approver
+// (or legacy unrouted claims for Admin / SuperAdmin).
 const listQueueForApprover = async ({
   organisation_id,
   approverModel,
   status,
-  adminId,
+  handlerId,
+  handlerModel,
 }) => {
   const query = { organisation_id, isDeleted: false };
-  query.approverModel = Array.isArray(approverModel)
-    ? { $in: approverModel }
-    : approverModel;
+  if (handlerId && handlerModel) {
+    Object.assign(
+      query,
+      visibleToHandler(
+        handlerId,
+        handlerModel,
+        handlerModel === "Manager" ? null : handlerModel,
+      ),
+    );
+    if (status === "submitted") {
+      query.$nor = [{ submittedBy: handlerId, submitterModel: handlerModel }];
+    }
+  } else {
+    query.approverModel = Array.isArray(approverModel)
+      ? { $in: approverModel }
+      : approverModel;
+  }
   if (status) query.status = status;
-  if (adminId) Object.assign(query, visibleToAdmin(adminId));
   return Reimbursement.find(query)
     .sort({ createdAt: -1 })
     .populate("reportingManager", "f_name l_name work_email personal_contact")
@@ -321,12 +415,29 @@ const decideClaim = async ({
   if (!claim) throw err("Reimbursement claim not found", 404);
   if (!allowedApproverModels.includes(claim.approverModel))
     throw err("You are not authorized to act on this claim", 403);
+
   if (
+    claim.submittedBy.toString() === actorId.toString() &&
+    claim.submitterModel === actorModel
+  ) {
+    throw err("You cannot review your own claim", 403);
+  }
+
+  if (claim.currentHandler) {
+    const isCurrentHandler =
+      claim.currentHandler.toString() === actorId.toString() &&
+      claim.currentHandlerModel === actorModel;
+    const isPoolAdmin = actorModel === "Admin" && isInPool(claim, actorId);
+    if (!isCurrentHandler && !isPoolAdmin) {
+      throw err("This reimbursement claim is not in your queue", 403);
+    }
+  } else if (
     actorModel === "Admin" &&
     claim.approverPool?.length &&
     !isInPool(claim, actorId)
-  )
+  ) {
     throw err("This claim is assigned to other approving admins", 403);
+  }
   if (claim.status !== "submitted")
     throw err(`Cannot ${decision} a claim that is not pending review`, 400);
 
@@ -500,6 +611,77 @@ const managerGetMy = async (req, res) => {
     .json({ success: true, count: reimbursements.length, reimbursements });
 };
 
+const managerGetPending = async (req, res) => {
+  const reimbursements = await listQueueForApprover({
+    organisation_id: req.manager.organisation_id,
+    status: "submitted",
+    handlerId: req.manager._id,
+    handlerModel: "Manager",
+  });
+  res
+    .status(200)
+    .json({ success: true, count: reimbursements.length, reimbursements });
+};
+
+const managerGetAll = async (req, res) => {
+  const query = {
+    organisation_id: req.manager.organisation_id,
+    isDeleted: false,
+    $or: [
+      { currentHandler: req.manager._id, currentHandlerModel: "Manager" },
+      { handlerChain: req.manager._id },
+      { approvedBy: req.manager._id, approvedByModel: "Manager" },
+      { rejectedBy: req.manager._id, rejectedByModel: "Manager" },
+    ],
+  };
+  if (req.query.status) query.status = req.query.status;
+  const reimbursements = await Reimbursement.find(query)
+    .sort({ createdAt: -1 })
+    .populate("reportingManager", "f_name l_name work_email personal_contact")
+    .lean();
+  res
+    .status(200)
+    .json({ success: true, count: reimbursements.length, reimbursements });
+};
+
+const managerApprove = async (req, res) => {
+  const claim = await decideClaim({
+    organisation_id: req.manager.organisation_id,
+    id: req.body.id,
+    decision: "approve",
+    actorId: req.manager._id,
+    actorModel: "Manager",
+    comments: req.body.comments,
+    allowedApproverModels: ["Manager"],
+  });
+  res
+    .status(200)
+    .json({
+      success: true,
+      message: "Reimbursement claim approved",
+      reimbursement: claim,
+    });
+};
+
+const managerReject = async (req, res) => {
+  const claim = await decideClaim({
+    organisation_id: req.manager.organisation_id,
+    id: req.body.id,
+    decision: "reject",
+    actorId: req.manager._id,
+    actorModel: "Manager",
+    reason: req.body.reason,
+    allowedApproverModels: ["Manager"],
+  });
+  res
+    .status(200)
+    .json({
+      success: true,
+      message: "Reimbursement claim rejected",
+      reimbursement: claim,
+    });
+};
+
 // ---------------------------------------------------------------------------
 // Admin handlers
 //   - Admin's own claims escalate to SuperAdmin (apply/update/delete/getMy)
@@ -562,21 +744,33 @@ const adminGetPending = async (req, res) => {
     organisation_id: req.admin.organisation_id,
     approverModel: "Admin",
     status: "submitted",
-    adminId: req.admin._id,
+    handlerId: req.admin._id,
+    handlerModel: "Admin",
   });
   res
     .status(200)
     .json({ success: true, count: reimbursements.length, reimbursements });
 };
 
-// Every Employee/Manager claim regardless of status — admin's full ledger.
+// Every claim assigned to or processed by Admin — admin's review ledger.
 const adminGetAll = async (req, res) => {
-  const reimbursements = await listQueueForApprover({
+  const query = {
     organisation_id: req.admin.organisation_id,
-    approverModel: "Admin",
-    status: req.query.status,
-    adminId: req.admin._id,
-  });
+    isDeleted: false,
+    $or: [
+      { currentHandler: req.admin._id, currentHandlerModel: "Admin" },
+      { approverPool: req.admin._id },
+      { handlerChain: req.admin._id },
+      { approvedBy: req.admin._id, approvedByModel: "Admin" },
+      { rejectedBy: req.admin._id, rejectedByModel: "Admin" },
+      { currentHandler: null, approverModel: "Admin" },
+    ],
+  };
+  if (req.query.status) query.status = req.query.status;
+  const reimbursements = await Reimbursement.find(query)
+    .sort({ createdAt: -1 })
+    .populate("reportingManager", "f_name l_name work_email personal_contact")
+    .lean();
   res
     .status(200)
     .json({ success: true, count: reimbursements.length, reimbursements });
@@ -704,10 +898,11 @@ const superadminGetMy = async (req, res) => {
 const superadminGetPending = async (req, res) => {
   const reimbursements = await listQueueForApprover({
     organisation_id: req.superAdmin._id,
-    // SuperAdmin can act on every claim in the org, not just claims raised
-    // by Admins — so the pending queue spans both approver buckets.
-    approverModel: ["SuperAdmin", "Admin"],
+    // SuperAdmin pending queue shows ONLY claims routed directly to SuperAdmin.
+    approverModel: "SuperAdmin",
     status: "submitted",
+    handlerId: req.superAdmin._id,
+    handlerModel: "SuperAdmin",
   });
   res
     .status(200)
@@ -737,12 +932,7 @@ const superadminApprove = async (req, res) => {
     actorId: req.superAdmin._id,
     actorModel: "SuperAdmin",
     comments: req.body.comments,
-    // SuperAdmin is the org-wide override approver: can act on Admin's own
-    // claims (approverModel "SuperAdmin") as well as Manager/Employee
-    // claims that normally go to an Admin (approverModel "Admin"). Admin
-    // itself stays restricted to only ["Admin"] — never Admin-submitted
-    // claims — see adminApprove/adminReject/adminMarkPaid above.
-    allowedApproverModels: ["SuperAdmin", "Admin"],
+    allowedApproverModels: ["SuperAdmin"],
   });
   res
     .status(200)
@@ -761,7 +951,7 @@ const superadminReject = async (req, res) => {
     actorId: req.superAdmin._id,
     actorModel: "SuperAdmin",
     reason: req.body.reason,
-    allowedApproverModels: ["SuperAdmin", "Admin"],
+    allowedApproverModels: ["SuperAdmin"],
   });
   res
     .status(200)
@@ -841,7 +1031,7 @@ const superadminBulkDecide = async (req, res, decision) =>
       organisation_id: req.superAdmin._id,
       model: "SuperAdmin",
     },
-    allowedApproverModels: ["SuperAdmin", "Admin"],
+    allowedApproverModels: ["SuperAdmin"],
   });
 
 const adminBulkApprove = async (req, res) =>
@@ -880,6 +1070,10 @@ module.exports = {
   managerUpdate,
   managerDelete,
   managerGetMy,
+  managerGetPending,
+  managerGetAll,
+  managerApprove,
+  managerReject,
   adminApply,
   adminUpdate,
   adminDelete,
