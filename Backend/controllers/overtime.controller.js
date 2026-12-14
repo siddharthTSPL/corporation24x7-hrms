@@ -10,6 +10,7 @@ const { createNotification, createBulkNotifications } = require("../utils/Notifi
 const { parseISTDateOnly, getISTDateParts, startOfISTDay } = require("../utils/Istdate.utils");
 const { getOvertimeRates } = require("../utils/Overtimerequest.utils");
 const { round2 } = require("../utils/payroll.utils");
+const { resolveDirectReportingManager } = require("../utils/reportingChain.utils");
 
 const MODEL_MAP = { User: Usermodel, Manager: Managermodel, Admin: AdminModel };
 const MIN_MINUTES = 15;
@@ -33,11 +34,15 @@ const actorOf = (req) => ({
 const hasDesignatedHR = async (organisation_id) =>
   (await AdminModel.countDocuments({ organisation_id, isHR: true, working_status: "working" })) > 0;
 
-const canReviewOvertime = async (actor) => {
-  if (actor.model === "SuperAdmin") return true;
+const isHRAdmin = async (actor) => {
   if (actor.model !== "Admin") return false;
   if (actor.doc?.isHR === true) return true;
   return !(await hasDesignatedHR(actor.organisation_id));
+};
+
+const canReviewOvertime = async (actor) => {
+  if (["SuperAdmin", "Admin", "Manager"].includes(actor.model)) return true;
+  return false;
 };
 
 const displayName = (doc) =>
@@ -163,6 +168,15 @@ const applyOvertime = async (req, res) => {
   if (duplicate)
     throw httpError(`You already have a ${duplicate.status} overtime request for this date.`, 409);
 
+  const directTarget = await resolveDirectReportingManager({
+    actorId: actor.id,
+    actorModel: actor.model,
+    organisation_id: actor.organisation_id,
+  });
+  if (!directTarget) {
+    throw httpError("No reporting manager assigned. Cannot apply overtime.");
+  }
+
   const doc = actor.doc;
   const created = await Overtime.create({
     organisation_id: actor.organisation_id,
@@ -175,6 +189,9 @@ const applyOvertime = async (req, res) => {
       designation: doc.designation || "",
       role: actor.model === "User" ? "Employee" : actor.model,
     },
+    currentHandler: directTarget.handler,
+    currentHandlerModel: directTarget.model,
+    handler_assigned_at: new Date(),
     date: day,
     month,
     year,
@@ -185,16 +202,26 @@ const applyOvertime = async (req, res) => {
     reason: cleanReason,
   });
 
-  await notifyHRs({
+  await createNotification({
+    recipientModel: directTarget.model,
+    recipientId: directTarget.handler,
     organisation_id: actor.organisation_id,
+    type: "overtime",
     title: "New overtime request",
     message: `${displayName(doc) || "A team member"} filed ${fmtHours(minutes)} overtime for review.`,
+    link: "/overtime",
     createdBy: actor.id,
     createdByModel: actor.model,
-    excludeId: actor.id,
   });
 
-  res.status(201).json({ success: true, message: "Overtime request sent to HR.", overtime: created });
+  res.status(201).json({
+    success: true,
+    message:
+      directTarget.model === "SuperAdmin"
+        ? "Overtime request sent to Super Admin."
+        : "Overtime request sent to your reporting manager.",
+    overtime: created,
+  });
 };
 
 // -------------------------------------------------------------- my records
@@ -286,16 +313,34 @@ const getOvertimeAccess = async (req, res) => {
 
 const listOvertimeForReview = async (req, res) => {
   const actor = actorOf(req);
-  if (!(await canReviewOvertime(actor))) throw httpError("Only HR can review overtime requests.", 403);
+  if (!(await canReviewOvertime(actor))) throw httpError("Not authorized to review overtime requests.", 403);
 
   const { status, month, year, search } = req.query;
-  const filter = { organisation_id: actor.organisation_id };
+  const scopeFilter = { organisation_id: actor.organisation_id };
+  if (actor.model === "Admin" && (await isHRAdmin(actor))) {
+    scopeFilter.$or = [
+      { currentHandler: actor.id, currentHandlerModel: "Admin" },
+      { currentHandler: null },
+      { reviewedBy: actor.id, reviewedByModel: "Admin" },
+    ];
+  } else {
+    scopeFilter.$or = [
+      { currentHandler: actor.id, currentHandlerModel: actor.model },
+      { reviewedBy: actor.id, reviewedByModel: actor.model },
+    ];
+  }
+
+  const filter = { ...scopeFilter };
   if (["pending", "approved", "rejected"].includes(status)) filter.status = status;
   if (month) filter.month = Number(month);
   if (year) filter.year = Number(year);
   if (search && String(search).trim()) {
     const rx = new RegExp(String(search).trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
-    filter.$or = [{ "requesterSnapshot.name": rx }, { "requesterSnapshot.employeeId": rx }, { "requesterSnapshot.department": rx }];
+    filter.$and = [
+      { $or: scopeFilter.$or },
+      { $or: [{ "requesterSnapshot.name": rx }, { "requesterSnapshot.employeeId": rx }, { "requesterSnapshot.department": rx }] },
+    ];
+    delete filter.$or;
   }
 
   const rows = await Overtime.find(filter).sort({ status: 1, createdAt: -1 }).limit(1000).lean();
@@ -304,7 +349,7 @@ const listOvertimeForReview = async (req, res) => {
   const estimates = await estimateAmounts(rows, actor.organisation_id);
 
   const counts = await Overtime.aggregate([
-    { $match: { organisation_id: actor.organisation_id } },
+    { $match: scopeFilter },
     { $group: { _id: "$status", count: { $sum: 1 } } },
   ]);
   const countMap = Object.fromEntries(counts.map((c) => [c._id, c.count]));
@@ -318,13 +363,24 @@ const listOvertimeForReview = async (req, res) => {
 
 const decide = async (req, decision) => {
   const actor = actorOf(req);
-  if (!(await canReviewOvertime(actor))) throw httpError("Only HR can review overtime requests.", 403);
+  if (!(await canReviewOvertime(actor))) throw httpError("Not authorized to review overtime requests.", 403);
 
   const row = await Overtime.findOne({ _id: req.params.id, organisation_id: actor.organisation_id });
   if (!row) throw httpError("Overtime request not found.", 404);
   if (row.status !== "pending") throw httpError(`This request is already ${row.status}.`, 409);
   if (String(row.requester) === String(actor.id) && row.requesterModel === actor.model)
-    throw httpError("You cannot review your own overtime request. Another HR or the SuperAdmin must do it.", 403);
+    throw httpError("You cannot review your own overtime request.", 403);
+
+  if (row.currentHandler) {
+    if (
+      String(row.currentHandler) !== String(actor.id) ||
+      row.currentHandlerModel !== actor.model
+    ) {
+      throw httpError("This overtime request is not in your queue.", 403);
+    }
+  } else if (!(await isHRAdmin(actor)) && actor.model !== "SuperAdmin") {
+    throw httpError("Only HR can review legacy unrouted overtime requests.", 403);
+  }
 
   const remarks = String(req.body?.remarks || "").trim().slice(0, 500);
   if (decision === "rejected" && !remarks) throw httpError("Please add a remark when rejecting.");
@@ -334,7 +390,7 @@ const decide = async (req, decision) => {
 
   row.status = decision;
   row.reviewedBy = actor.id;
-  row.reviewedByModel = actor.model === "SuperAdmin" ? "SuperAdmin" : "Admin";
+  row.reviewedByModel = actor.model;
   row.reviewerName = displayName(actor.doc);
   row.reviewedAt = new Date();
   row.remarks = remarks;

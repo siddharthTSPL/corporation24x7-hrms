@@ -35,3 +35,25 @@ export const getMyReimbursements = async () => {
   const res = await api.get("reimbursement/manager/my");
   return res.data;
 };
+
+export const getManagerPendingReimbursements = async () => {
+  const res = await api.get("reimbursement/manager/pending");
+  return res.data;
+};
+
+export const getManagerAllReimbursements = async (status) => {
+  const res = await api.get("reimbursement/manager/all", {
+    params: status ? { status } : {},
+  });
+  return res.data;
+};
+
+export const approveManagerReimbursement = async (payload) => {
+  const res = await api.post("reimbursement/manager/approve", payload);
+  return res.data;
+};
+
+export const rejectManagerReimbursement = async (payload) => {
+  const res = await api.post("reimbursement/manager/reject", payload);
+  return res.data;
+};

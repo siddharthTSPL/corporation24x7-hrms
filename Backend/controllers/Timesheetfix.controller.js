@@ -10,6 +10,11 @@ const {
   resolveOrgId,
   httpError,
 } = require("../utils/heirarchy.utils");
+const {
+  ESCALATION_DAYS,
+  resolveDirectReportingManager,
+  resolveNextEscalationTarget,
+} = require("../utils/reportingChain.utils");
 const { endOfISTDay } = require("../utils/Istdate.utils");
 const { createNotification } = require("../utils/Notification.utils");
 const {
@@ -22,7 +27,7 @@ const {
 
 // A request that sits with one approver for this long is auto-forwarded
 // (see automatic/Timesheetfixautoforward.js).
-const AUTO_FORWARD_DAYS = 5;
+const AUTO_FORWARD_DAYS = ESCALATION_DAYS;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const PERSON_MODELS = { Manager, Admin, User, SuperAdmin };
@@ -36,28 +41,25 @@ const PAGE_BY_MODEL = {
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
-// Next person up the chain from a Manager/Admin. Returns null at the top of
-// the chain (SuperAdmin) or when no reporting manager is set.
-const getNextHandler = async (handlerId, handlerModel, organisation_id) => {
-  const Model =
-    handlerModel === "Manager"
-      ? Manager
-      : handlerModel === "Admin"
-        ? Admin
-        : null;
-  if (!Model) return null; // SuperAdmin = top of chain
-  const h = await Model.findOne({ _id: handlerId, organisation_id })
-    .select("reporting_manager reporting_manager_model")
-    .lean();
-  if (!h?.reporting_manager) return null;
-  return { handler: h.reporting_manager, model: h.reporting_manager_model };
-};
+// Next person up the chain from a Manager/Admin. By default escalations/forwards
+// never climb into SuperAdmin.
+const getNextHandler = async (
+  handlerId,
+  handlerModel,
+  organisation_id,
+  { allowSuperAdmin = false } = {},
+) =>
+  resolveNextEscalationTarget({
+    currentHandlerId: handlerId,
+    currentHandlerModel: handlerModel,
+    organisation_id,
+    allowSuperAdmin,
+  });
 
-// Who may act on a pending request: the current handler, or the SuperAdmin
-// (org owner) as a safety net so a request is never stranded.
+// Only the current assigned handler may act on a pending fix request.
+// SuperAdmin sees/acts ONLY when the request is directly addressed to SuperAdmin.
 const canActOnFix = (fix, actor) => {
   if (fix.status !== "PENDING") return false;
-  if (actor.model === "SuperAdmin") return true;
   return (
     fix.currentHandler?.toString() === actor.id.toString() &&
     fix.currentHandlerModel === actor.model
@@ -328,17 +330,12 @@ const createFixRequest = async (req, res, next) => {
       httpError("Requested time is the same as the current time", 400),
     );
 
-  // first approver: employee -> Under_manager, manager/admin -> reporting_manager
-  let first = null;
-  if (actor.model === "User") {
-    const u = await User.findOne({ _id: actor.id, organisation_id })
-      .select("Under_manager")
-      .lean();
-    if (u?.Under_manager)
-      first = { handler: u.Under_manager, model: "Manager" };
-  } else {
-    first = await getNextHandler(actor.id, actor.model, organisation_id);
-  }
+  // first approver: direct reporting manager (Admin/Manager/SuperAdmin if direct)
+  const first = await resolveDirectReportingManager({
+    actorId: actor.id,
+    actorModel: actor.model,
+    organisation_id,
+  });
   if (!first)
     return next(httpError("No manager assigned to route this request", 400));
 
@@ -414,11 +411,12 @@ const getPendingFixRequests = async (req, res) => {
   const actor = resolveActor(req);
   const organisation_id = resolveOrgId(req);
 
-  const filter = { organisation_id, status: "PENDING" };
-  if (actor.model !== "SuperAdmin") {
-    filter.currentHandler = actor.id;
-    filter.currentHandlerModel = actor.model;
-  }
+  const filter = {
+    organisation_id,
+    status: "PENDING",
+    currentHandler: actor.id,
+    currentHandlerModel: actor.model,
+  };
 
   const requests = await TimesheetFixRequest.find(filter)
     .sort({ handler_assigned_at: 1 })
@@ -619,10 +617,15 @@ const forwardFixRequest = async (req, res, next) => {
   if (!canActOnFix(fix, actor))
     return next(httpError("This request is not in your queue", 403));
 
-  const next_ = await getNextHandler(actor.id, actor.model, organisation_id);
+  const next_ = await getNextHandler(actor.id, actor.model, organisation_id, {
+    allowSuperAdmin: false,
+  });
   if (!next_)
     return next(
-      httpError("No reporting manager assigned. Cannot forward.", 400),
+      httpError(
+        "No non-SuperAdmin reporting manager available to forward this request.",
+        400,
+      ),
     );
 
   const updated = await transitionFix(fix, {

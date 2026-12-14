@@ -64,11 +64,14 @@ const managerLeaveSchema = new mongoose.Schema({
       "pending_reporting_manager",
       "pending_admin",
       "pending_coadmin",
+      "pending_superadmin",
       "forwarded_admin",
       "approved_reporting_manager",
       "approved_admin",
+      "approved_superadmin",
       "rejected_reporting_manager",
       "rejected_admin",
+      "rejected_superadmin",
     ],
     default: "pending_reporting_manager",
   },
@@ -81,9 +84,14 @@ const managerLeaveSchema = new mongoose.Schema({
 
   directed_to_model: {
     type: String,
-    enum: ["Manager", "Admin"],
+    enum: ["Manager", "Admin", "SuperAdmin"],
     default: null,
   },
+
+  handlerChain: [{ type: mongoose.Schema.Types.ObjectId }],
+  handler_assigned_at: { type: Date, default: Date.now },
+  escalation_level: { type: Number, default: 0 },
+  last_escalated_at: { type: Date, default: null },
 
   forwardedBy: { type: mongoose.Schema.Types.ObjectId, ref: "Admin", default: null },
   forwardedByModel: { type: String, enum: ["Admin"], default: null },
@@ -95,7 +103,7 @@ const managerLeaveSchema = new mongoose.Schema({
 
   approvedByModel: {
     type: String,
-    enum: ["Manager", "Admin"],
+    enum: ["Manager", "Admin", "SuperAdmin"],
     default: null,
   },
 
@@ -106,7 +114,7 @@ const managerLeaveSchema = new mongoose.Schema({
 
   rejectedByModel: {
     type: String,
-    enum: ["Manager", "Admin"],
+    enum: ["Manager", "Admin", "SuperAdmin"],
     default: null,
   },
 

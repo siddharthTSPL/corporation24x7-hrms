@@ -103,6 +103,23 @@ const adminLeaveSchema = new mongoose.Schema(
       index: true,
     },
 
+    directed_to: {
+      type: mongoose.Schema.Types.ObjectId,
+      refPath: "directed_to_model",
+      default: null,
+    },
+
+    directed_to_model: {
+      type: String,
+      enum: ["Manager", "Admin", "SuperAdmin"],
+      default: null,
+    },
+
+    handlerChain: [{ type: mongoose.Schema.Types.ObjectId }],
+    handler_assigned_at: { type: Date, default: Date.now },
+    escalation_level: { type: Number, default: 0 },
+    last_escalated_at: { type: Date, default: null },
+
     approvedBy: {
       type: mongoose.Schema.Types.ObjectId,
       refPath: "approvedByModel",
@@ -111,7 +128,7 @@ const adminLeaveSchema = new mongoose.Schema(
 
     approvedByModel: {
       type: String,
-      enum: ["SuperAdmin", "Admin"],
+      enum: ["SuperAdmin", "Admin", "Manager"],
       default: "SuperAdmin",
     },
 
@@ -123,7 +140,7 @@ const adminLeaveSchema = new mongoose.Schema(
 
     rejectedByModel: {
       type: String,
-      enum: ["SuperAdmin", "Admin"],
+      enum: ["SuperAdmin", "Admin", "Manager"],
       default: "SuperAdmin",
     },
 
