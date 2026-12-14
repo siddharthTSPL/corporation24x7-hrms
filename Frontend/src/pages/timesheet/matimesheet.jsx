@@ -1536,7 +1536,7 @@ export default function ManagerTimesheet() {
                   <span className="text-[11px]">{t.icon}</span>
                   <span className="hidden sm:inline">{t.label}</span>
                   {t.id === "approvals" && approvals.length > 0 && (
-                    <span className="absolute -top-1 -right-2 w-4 h-4 bg-red-500 text-white rounded-full text-[9px] font-black flex items-center justify-center">
+                    <span className="absolute top-1.5 -right-2.5 w-4 h-4 bg-red-500 text-white rounded-full text-[9px] font-black flex items-center justify-center">
                       {approvals.length}
                     </span>
                   )}
