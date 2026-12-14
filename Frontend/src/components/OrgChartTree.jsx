@@ -389,8 +389,25 @@ const TREE_STYLES = `
   }
   .ot-exporting .ot-sub { font-size: 10.5px; line-height: 1.35; }
   .ot-exporting .ot-details { display: none !important; }
-  .ot-h2c .ot-av, .ot-h2c .ot-you, .ot-h2c .ot-id { color: transparent !important; }
-  .ot-h2c div.ot-av, .ot-h2c .ot-you { background: transparent !important; box-shadow: none !important; }
+  // .ot-h2c .ot-av, .ot-h2c .ot-you, .ot-h2c .ot-id { color: transparent !important; }
+  // .ot-h2c div.ot-av, .ot-h2c .ot-you { background: transparent !important; box-shadow: none !important; }
+  /* Export: Avatar ko original position aur style mein render karo */
+.ot-h2c .ot-av {
+  color: #ffffff !important;
+  background: #7e5a6f !important;
+  box-shadow: 0 0 0 3px #ffffff, 0 0 0 4px #efe4eb !important;
+}
+
+/* You aur ID ka text helper canvas par redraw karega */
+.ot-h2c .ot-you,
+.ot-h2c .ot-id {
+  color: transparent !important;
+}
+
+.ot-h2c .ot-you {
+  background: transparent !important;
+  box-shadow: none !important;
+}
   .ot-exporting .ot-card.is-hl { outline: 0; }
   .ot-exporting .ot-card.is-dim { opacity: 1 !important; }
   .ot-exporting .ot-chart-scroll { overflow: visible !important; }

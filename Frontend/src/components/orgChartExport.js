@@ -83,7 +83,8 @@ function collectCenteredTexts(target, badSrc) {
     });
   };
 
-  target.querySelectorAll(".ot-av").forEach((el) => {
+  // target.querySelectorAll(".ot-av").forEach((el) => {
+    target.querySelectorAll(".ot-you, .ot-id").forEach((el) => {
     if (el.tagName === "IMG") {
       if (!badSrc.has(el.getAttribute("src"))) return;
       const w = el.getBoundingClientRect().width;
