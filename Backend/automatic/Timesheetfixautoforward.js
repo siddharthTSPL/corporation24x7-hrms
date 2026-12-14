@@ -31,11 +31,26 @@ const run = async (opts) => {
         // Already with the SuperAdmin: nobody left to forward to.
         if (r.currentHandlerModel === "SuperAdmin") continue;
 
-        const next = (await getNextHandler(
+        let next = await getNextHandler(
           r.currentHandler,
           r.currentHandlerModel,
           r.organisation_id,
-        )) || { handler: r.organisation_id, model: "SuperAdmin" };
+        );
+
+        // Safety: use the SuperAdmin when there is no reporting manager, when
+        // the stored role is not one we can route to, or when the next person
+        // would be the requester themselves (they cannot approve their own
+        // request, so it would be stuck).
+        const validModel = ["Manager", "Admin", "SuperAdmin"].includes(
+          next?.model,
+        );
+        const isRequester =
+          next &&
+          String(next.handler) === String(r.requester) &&
+          next.model === r.requester_model;
+        if (!next || !validModel || isRequester) {
+          next = { handler: r.organisation_id, model: "SuperAdmin" };
+        }
 
         // Atomic: only succeeds if nobody acted on the request since we read it
         // (an approver approving at the same moment, or another server instance).
@@ -83,6 +98,6 @@ const run = async (opts) => {
   }
 };
 
-cron.schedule("0 * * * *", run); // hourly, same as Timesheetescalation
+cron.schedule("0 * * * *", () => run()); // hourly
 
 module.exports = run;

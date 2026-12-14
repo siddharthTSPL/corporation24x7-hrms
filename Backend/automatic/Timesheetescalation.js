@@ -1,113 +1,90 @@
 const cron = require("node-cron");
 const Timesheet = require("../Models/Timesheet.model");
-const Manager = require("../Models/manager.model");
-const Admin = require("../Models/Admin.model");
-const { resolveDefaultAdminHandler } = require("../utils/approvalFlow.utils");
+const SuperAdmin = require("../Models/superadmin.model");
 const { notifyTimesheetPending } = require("../utils/Timesheetnotify.utils");
 
-const ESCALATION_HOURS_THRESHOLD = 48;
-const MAX_ESCALATION_LEVEL = 3;
-const PENDING_STATUSES = [
+// Rule: if a Manager or an Admin has not approved / rejected / forwarded a
+// pending timesheet within 5 days, it moves to the SuperAdmin of the
+// organisation. (This replaces the old 48-hour "one step up the chain" job.)
+const ESCALATION_DAYS = 5;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// SuperAdmin is not escalated again: it is the last level.
+const ESCALATABLE_STATUSES = [
   "pending_manager",
   "pending_reporting_manager",
   "pending_coadmin",
   "pending_admin",
-  "pending_superadmin",
 ];
 
-const resolveAdminStage = async (adminId, organisation_id) => {
-  const handler = await resolveDefaultAdminHandler(adminId, organisation_id);
-  const targetAdmin = await Admin.findOne({ _id: handler, organisation_id })
-    .select("reporting_manager_model")
-    .lean();
-  return {
-    handler,
-    status: targetAdmin?.reporting_manager_model === "Admin"
-      ? "pending_coadmin"
-      : "pending_admin",
-  };
+// When did the current handler receive this timesheet?
+// handler_assigned_at is set automatically (see the pre-save hook in
+// Timesheet.model.js). Older records fall back to the last escalation or
+// the submit time.
+const waitingSince = (ts) =>
+  ts.handler_assigned_at || ts.last_escalated_at || ts.submitted_at || null;
+
+// Moves ONE timesheet to the SuperAdmin. Returns true when it was moved.
+const escalateToSuperAdmin = async (timesheet) => {
+  // In this app the SuperAdmin's _id is the organisation id.
+  const superAdminId = timesheet.organisation_id;
+  const exists = await SuperAdmin.exists({ _id: superAdminId });
+  if (!exists) {
+    console.warn(
+      `[Timesheet Escalation] No SuperAdmin found for org ${superAdminId} (timesheet ${timesheet._id}). Skipping.`,
+    );
+    return false;
+  }
+
+  if (timesheet.currentHandler)
+    timesheet.handlerChain.push(timesheet.currentHandler);
+  timesheet.currentHandler = superAdminId;
+  timesheet.currentHandlerModel = "SuperAdmin";
+  timesheet.status = "pending_superadmin";
+  timesheet.approverPool = []; // custom admin pool no longer applies
+  timesheet.escalation_level = (timesheet.escalation_level || 0) + 1;
+  timesheet.last_escalated_at = new Date();
+  timesheet.handler_assigned_at = new Date();
+  await timesheet.save();
+
+  // escalated:true adds "escalated to you because the previous approver did
+  // not review it in time" to the notification.
+  await notifyTimesheetPending({ timesheetId: timesheet._id, escalated: true });
+  return true;
 };
 
-const escalateStuckTimesheets = async () => {
+// onlyId is only used by the test script; the cron calls it with no argument.
+const escalateStuckTimesheets = async ({ onlyId } = {}) => {
   try {
-    const cutoff = new Date(Date.now() - ESCALATION_HOURS_THRESHOLD * 60 * 60 * 1000);
+    const cutoff = new Date(Date.now() - ESCALATION_DAYS * DAY_MS);
 
-    const stuckTimesheets = await Timesheet.find({
-      status: { $in: PENDING_STATUSES },
-      escalation_level: { $lt: MAX_ESCALATION_LEVEL },
-      $or: [
-        { last_escalated_at: null, submitted_at: { $lte: cutoff } },
-        { last_escalated_at: { $lte: cutoff } },
-      ],
+    const candidates = await Timesheet.find({
+      status: { $in: ESCALATABLE_STATUSES },
+      currentHandlerModel: { $in: ["Manager", "Admin"] },
+      ...(onlyId ? { _id: onlyId } : {}),
     });
 
     let escalatedCount = 0;
+    for (const timesheet of candidates) {
+      const since = waitingSince(timesheet);
+      if (!since || new Date(since) > cutoff) continue; // not waiting 5 days yet
 
-    for (const timesheet of stuckTimesheets) {
-      if (timesheet.currentHandlerModel === "Manager") {
-        const manager = await Manager.findOne({ _id: timesheet.currentHandler })
-          .select("reporting_manager reporting_manager_model")
-          .lean();
-
-        if (!manager?.reporting_manager) {
-          console.warn(`[Timesheet Escalation] No reporting_manager for Manager on ${timesheet._id}. Skipping.`);
-          continue;
-        }
-
-        timesheet.handlerChain.push(timesheet.currentHandler);
-        if (manager.reporting_manager_model === "Admin") {
-          const adminStage = await resolveAdminStage(
-            manager.reporting_manager,
-            timesheet.organisation_id,
-          );
-          timesheet.currentHandler = adminStage.handler;
-          timesheet.currentHandlerModel = "Admin";
-          timesheet.status = adminStage.status;
-        } else {
-          timesheet.currentHandler = manager.reporting_manager;
-          timesheet.currentHandlerModel = manager.reporting_manager_model;
-          timesheet.status = "pending_reporting_manager";
-        }
-
-      } else if (timesheet.currentHandlerModel === "Admin") {
-        const admin = await Admin.findOne({ _id: timesheet.currentHandler })
-          .select("reporting_manager reporting_manager_model")
-          .lean();
-
-        if (!admin?.reporting_manager) {
-          console.warn(`[Timesheet Escalation] No reporting_manager for Admin on ${timesheet._id}. Skipping.`);
-          continue;
-        }
-
-        timesheet.handlerChain.push(timesheet.currentHandler);
-        timesheet.currentHandler = admin.reporting_manager;
-        timesheet.currentHandlerModel = admin.reporting_manager_model;
-        timesheet.status = admin.reporting_manager_model === "Admin"
-          ? "pending_admin"
-          : admin.reporting_manager_model === "Manager"
-            ? "pending_reporting_manager"
-            : "pending_superadmin";
-
-      } else {
-        continue;
-      }
-
-      timesheet.approverPool = [];
-      timesheet.escalation_level += 1;
-      timesheet.last_escalated_at = new Date();
-      await timesheet.save();
-      await notifyTimesheetPending({ timesheetId: timesheet._id, escalated: true });
-      escalatedCount += 1;
+      if (await escalateToSuperAdmin(timesheet)) escalatedCount += 1;
     }
 
     if (escalatedCount) {
-      console.log(`[Timesheet Escalation] Escalated ${escalatedCount} timesheet(s)`);
+      console.log(
+        `[Timesheet Escalation] Escalated ${escalatedCount} timesheet(s) to SuperAdmin`,
+      );
     }
+    return escalatedCount;
   } catch (error) {
     console.error("[Timesheet Escalation] Error:", error.message);
+    return 0;
   }
 };
 
-cron.schedule("0 * * * *", escalateStuckTimesheets);
+cron.schedule("0 * * * *", () => escalateStuckTimesheets());
 
 module.exports = escalateStuckTimesheets;
+module.exports.ESCALATION_DAYS = ESCALATION_DAYS;
