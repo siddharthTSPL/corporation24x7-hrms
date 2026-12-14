@@ -331,7 +331,7 @@ const getPendingApprovals = async (req, res, next) => {
 };
 
 // ─── approveTimesheet ─────────────────────────────────────────────────────────
-// Manager approvals may advance the chain; a Co-Admin can approve finally or forward manually.
+// Manager (or current approver) approval is final — no forwarding to Admin.
 
 const approveTimesheet = async (req, res, next) => {
   const actor = resolveActor(req);
@@ -346,32 +346,8 @@ const approveTimesheet = async (req, res, next) => {
     return next(httpError("You cannot approve your own timesheet", 403));
   }
 
-  if (!(await canActOnTimesheet(timesheet, actor))) return next(httpError("This timesheet is not in your queue", 403));
-
-  const isCustomAdminApproval = actor.model === "Admin" && timesheet.approverPool?.length > 0;
-  let nextHandler = null;
-  if (!isCustomAdminApproval && actor.model === "Manager") {
-    nextHandler = await getManagerNextHandler(
-      actor.id,
-      organisation_id,
-      timesheet.handlerChain || [],
-    );
-  }
-
-  if (nextHandler) {
-    timesheet.handlerChain.push(actor.id);
-    timesheet.currentHandler = nextHandler.handler;
-    timesheet.currentHandlerModel = nextHandler.handlerModel;
-    timesheet.approverPool = [];
-    timesheet.status = nextHandler.status;
-    timesheet.remarks = remarks || "Approved and sent to the next approver";
-    await timesheet.save();
-    notifyTimesheetPending({ timesheetId: timesheet._id, forwarded: true });
-    return res.status(200).json({
-      success: true,
-      message: "Timesheet approved and sent to the next approver",
-      timesheet,
-    });
+  if (!(await canActOnTimesheet(timesheet, actor))) {
+    return next(httpError("This timesheet is not in your queue", 403));
   }
 
   timesheet.status = "approved";
