@@ -21,6 +21,10 @@ const {
   managerUpdate,
   managerDelete,
   managerGetMy,
+  managerGetPending,
+  managerGetAll,
+  managerApprove,
+  managerReject,
   adminApply,
   adminUpdate,
   adminDelete,
@@ -96,6 +100,10 @@ reimbursementRouter.delete(
   asyncHandler(managerDelete),
 );
 reimbursementRouter.get("/manager/my", managermiddleware, checkPermission("reimbursement.can_submit_claim"), asyncHandler(managerGetMy));
+reimbursementRouter.get("/manager/pending", managermiddleware, asyncHandler(managerGetPending));
+reimbursementRouter.get("/manager/all", managermiddleware, asyncHandler(managerGetAll));
+reimbursementRouter.post("/manager/approve", managermiddleware, asyncHandler(managerApprove));
+reimbursementRouter.post("/manager/reject", managermiddleware, asyncHandler(managerReject));
 
 // ---- Admin ---------------------------------------------------------------
 // Own claims (escalate to SuperAdmin)

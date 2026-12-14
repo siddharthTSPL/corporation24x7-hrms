@@ -24,10 +24,11 @@ const {
 const imagekit = require("../utils/imagekit.utils");
 const jwt = require("jsonwebtoken");
 const managerLeaveModel = require("../Models/maleave.model");
+const { resolveCustomRouting } = require("../utils/approvalFlow.utils");
 const {
-  resolveCustomRouting,
-  resolveDefaultAdminRoute,
-} = require("../utils/approvalFlow.utils");
+  resolveDirectReportingManager,
+  resolveNextEscalationTarget,
+} = require("../utils/reportingChain.utils");
 const { parseISTDateOnly } = require("../utils/Istdate.utils");
 const { revokeSession } = require("../utils/singleSignIn.utils");
 const Attendance = require("../Models/attendance.model");
@@ -479,34 +480,44 @@ const forwardedtoreportingmanager = async (req, res, next) => {
         }),
       );
 
-    const currentManager = await managermodel
-      .findById(req.manager._id)
-      .select("reporting_manager reporting_manager_model")
-      .lean();
+    const nextTarget = await resolveNextEscalationTarget({
+      currentHandlerId: req.manager._id,
+      currentHandlerModel: "Manager",
+      organisation_id: req.manager.organisation_id,
+      allowSuperAdmin: false,
+      visited: leave.handlerChain || [],
+    });
 
-    if (!currentManager.reporting_manager)
+    if (!nextTarget)
       return next(
         Object.assign(
           new Error(
-            "You have no reporting manager assigned. Cannot forward leave.",
+            "No non-SuperAdmin reporting manager available. Only direct Super Admin reports route to Super Admin.",
           ),
           { statusCode: 400 },
         ),
       );
 
-    const adminRoute =
-      currentManager.reporting_manager_model === "Admin"
-        ? await resolveDefaultAdminRoute(
-            currentManager.reporting_manager,
-            req.manager.organisation_id,
-          )
-        : null;
-    const nextHandlerId =
-      adminRoute?.handler || currentManager.reporting_manager;
+    let nextStatus = "forwarded_reporting_manager";
+    if (nextTarget.model === "Admin") {
+      const targetAdmin = await AdminModel.findOne({
+        _id: nextTarget.handler,
+        organisation_id: req.manager.organisation_id,
+      })
+        .select("reporting_manager_model")
+        .lean();
+      nextStatus =
+        targetAdmin?.reporting_manager_model === "Admin"
+          ? "pending_coadmin"
+          : "pending_admin";
+    }
 
-    leave.directed_to = nextHandlerId;
-    leave.directed_to_model = currentManager.reporting_manager_model;
-    leave.status = adminRoute?.status || "forwarded_reporting_manager";
+    leave.handlerChain = leave.handlerChain || [];
+    leave.handlerChain.push(req.manager._id);
+    leave.directed_to = nextTarget.handler;
+    leave.directed_to_model = nextTarget.model;
+    leave.status = nextStatus;
+    leave.handler_assigned_at = new Date();
 
     await leave.save();
 
@@ -520,8 +531,8 @@ const forwardedtoreportingmanager = async (req, res, next) => {
         : "An employee",
       forwardedByName:
         `${req.manager.f_name} ${req.manager.l_name || ""}`.trim(),
-      handlerModel: currentManager.reporting_manager_model,
-      handlerId: nextHandlerId,
+      handlerModel: nextTarget.model,
+      handlerId: nextTarget.handler,
       leaveType: leave.leaveType,
       startDate: leave.startDate,
       endDate: leave.endDate,
@@ -575,33 +586,44 @@ const forwardEmployeeLeaveUpChain = async (req, res, next) => {
       }),
     );
 
-  const currentManager = await managermodel
-    .findById(req.manager._id)
-    .select("reporting_manager reporting_manager_model")
-    .lean();
+  const nextTarget = await resolveNextEscalationTarget({
+    currentHandlerId: req.manager._id,
+    currentHandlerModel: "Manager",
+    organisation_id,
+    allowSuperAdmin: false,
+    visited: leave.handlerChain || [],
+  });
 
-  if (!currentManager.reporting_manager)
+  if (!nextTarget)
     return next(
       Object.assign(
         new Error(
-          "You have no reporting manager assigned. Cannot forward leave.",
+          "No non-SuperAdmin reporting manager available. Only direct Super Admin reports route to Super Admin.",
         ),
         { statusCode: 400 },
       ),
     );
 
-  const adminRoute =
-    currentManager.reporting_manager_model === "Admin"
-      ? await resolveDefaultAdminRoute(
-          currentManager.reporting_manager,
-          organisation_id,
-        )
-      : null;
-  const nextHandlerId = adminRoute?.handler || currentManager.reporting_manager;
+  let nextStatus = "forwarded_reporting_manager";
+  if (nextTarget.model === "Admin") {
+    const targetAdmin = await AdminModel.findOne({
+      _id: nextTarget.handler,
+      organisation_id,
+    })
+      .select("reporting_manager_model")
+      .lean();
+    nextStatus =
+      targetAdmin?.reporting_manager_model === "Admin"
+        ? "pending_coadmin"
+        : "pending_admin";
+  }
 
-  leave.directed_to = nextHandlerId;
-  leave.directed_to_model = currentManager.reporting_manager_model;
-  leave.status = adminRoute?.status || "forwarded_reporting_manager";
+  leave.handlerChain = leave.handlerChain || [];
+  leave.handlerChain.push(req.manager._id);
+  leave.directed_to = nextTarget.handler;
+  leave.directed_to_model = nextTarget.model;
+  leave.status = nextStatus;
+  leave.handler_assigned_at = new Date();
 
   await leave.save();
 
@@ -614,8 +636,8 @@ const forwardEmployeeLeaveUpChain = async (req, res, next) => {
       ? `${employeeDocUpChain.f_name} ${employeeDocUpChain.l_name}`
       : "An employee",
     forwardedByName: `${req.manager.f_name} ${req.manager.l_name || ""}`.trim(),
-    handlerModel: currentManager.reporting_manager_model,
-    handlerId: nextHandlerId,
+    handlerModel: nextTarget.model,
+    handlerId: nextTarget.handler,
     leaveType: leave.leaveType,
     startDate: leave.startDate,
     endDate: leave.endDate,
@@ -666,35 +688,25 @@ const applyleavem = async (req, res, next) => {
       ),
     );
 
-  const managerData = await managermodel
-    .findById(managerId)
-    .select("reporting_manager reporting_manager_model")
-    .lean();
-
   const customRouting = await resolveCustomRouting({
     organisation_id,
     module: "leave",
     requesterRole: "Manager",
   });
 
-  if (!managerData.reporting_manager && !customRouting)
+  const directTarget = customRouting
+    ? null
+    : await resolveDirectReportingManager({
+        actorId: managerId,
+        actorModel: "Manager",
+        organisation_id,
+      });
+
+  if (!directTarget && !customRouting)
     return next(
       Object.assign(
         new Error(
           "You have no reporting manager assigned. Cannot apply leave.",
-        ),
-        { statusCode: 400 },
-      ),
-    );
-
-  if (
-    !customRouting &&
-    !["Manager", "Admin"].includes(managerData.reporting_manager_model)
-  )
-    return next(
-      Object.assign(
-        new Error(
-          "Invalid reporting manager configuration. Contact administrator.",
         ),
         { statusCode: 400 },
       ),
@@ -705,7 +717,11 @@ const applyleavem = async (req, res, next) => {
       manager: managerId,
       organisation_id,
       status: {
-        $nin: ["rejected_reporting_manager", "rejected_admin"],
+        $nin: [
+          "rejected_reporting_manager",
+          "rejected_admin",
+          "rejected_superadmin",
+        ],
       },
       startDate: { $lte: end },
       endDate: { $gte: start },
@@ -750,19 +766,28 @@ const applyleavem = async (req, res, next) => {
     }
   }
 
-  const adminRoute =
-    !customRouting && managerData.reporting_manager_model === "Admin"
-      ? await resolveDefaultAdminRoute(
-          managerData.reporting_manager,
-          organisation_id,
-        )
-      : null;
-  const initialStatus = customRouting
-    ? customRouting.status
-    : adminRoute?.status || "pending_reporting_manager";
-  const initialHandlerId = customRouting
-    ? customRouting.primary
-    : adminRoute?.handler || managerData.reporting_manager;
+  let initialStatus = "pending_reporting_manager";
+  let initialHandlerId = directTarget?.handler;
+  let initialHandlerModel = directTarget?.model;
+
+  if (customRouting) {
+    initialStatus = customRouting.status;
+    initialHandlerId = customRouting.primary;
+    initialHandlerModel = "Admin";
+  } else if (directTarget.model === "SuperAdmin") {
+    initialStatus = "pending_superadmin";
+  } else if (directTarget.model === "Admin") {
+    const targetAdmin = await AdminModel.findOne({
+      _id: directTarget.handler,
+      organisation_id,
+    })
+      .select("reporting_manager_model")
+      .lean();
+    initialStatus =
+      targetAdmin?.reporting_manager_model === "Admin"
+        ? "pending_coadmin"
+        : "pending_admin";
+  }
 
   const leave = await managerLeaveModel.create({
     organisation_id,
@@ -778,15 +803,14 @@ const applyleavem = async (req, res, next) => {
     supportingDocument,
     status: initialStatus,
     directed_to: initialHandlerId,
-    directed_to_model: customRouting
-      ? "Admin"
-      : managerData.reporting_manager_model,
+    directed_to_model: initialHandlerModel,
+    handler_assigned_at: new Date(),
     ...(customRouting && { approverPool: customRouting.pool }),
   });
 
   const mgrLeaveHandlers = customRouting
     ? customRouting.pool.map((id) => ({ model: "Admin", id }))
-    : [{ model: managerData.reporting_manager_model, id: initialHandlerId }];
+    : [{ model: initialHandlerModel, id: initialHandlerId }];
   for (const h of mgrLeaveHandlers) {
     notifyLeaveApplied({
       requesterName: `${req.manager.f_name} ${req.manager.l_name || ""}`.trim(),
@@ -801,7 +825,10 @@ const applyleavem = async (req, res, next) => {
   }
 
   res.status(200).json({
-    message: "Leave request submitted to your reporting manager",
+    message:
+      initialHandlerModel === "SuperAdmin"
+        ? "Leave request submitted to Super Admin"
+        : "Leave request submitted to your reporting manager",
     leave,
   });
 };
@@ -1025,33 +1052,44 @@ const forwardLeaveUpChain = async (req, res, next) => {
       }),
     );
 
-  const currentManager = await managermodel
-    .findById(req.manager._id)
-    .select("reporting_manager reporting_manager_model")
-    .lean();
+  const nextTarget = await resolveNextEscalationTarget({
+    currentHandlerId: req.manager._id,
+    currentHandlerModel: "Manager",
+    organisation_id,
+    allowSuperAdmin: false,
+    visited: leave.handlerChain || [],
+  });
 
-  if (!currentManager.reporting_manager)
+  if (!nextTarget)
     return next(
       Object.assign(
         new Error(
-          "You have no reporting manager assigned. Cannot forward leave.",
+          "No non-SuperAdmin reporting manager available. Only direct Super Admin reports route to Super Admin.",
         ),
         { statusCode: 400 },
       ),
     );
 
-  const adminRoute =
-    currentManager.reporting_manager_model === "Admin"
-      ? await resolveDefaultAdminRoute(
-          currentManager.reporting_manager,
-          organisation_id,
-        )
-      : null;
-  const nextHandlerId = adminRoute?.handler || currentManager.reporting_manager;
+  let nextStatus = "pending_reporting_manager";
+  if (nextTarget.model === "Admin") {
+    const targetAdmin = await AdminModel.findOne({
+      _id: nextTarget.handler,
+      organisation_id,
+    })
+      .select("reporting_manager_model")
+      .lean();
+    nextStatus =
+      targetAdmin?.reporting_manager_model === "Admin"
+        ? "pending_coadmin"
+        : "pending_admin";
+  }
 
-  leave.directed_to = nextHandlerId;
-  leave.directed_to_model = currentManager.reporting_manager_model;
-  leave.status = adminRoute?.status || "pending_reporting_manager";
+  leave.handlerChain = leave.handlerChain || [];
+  leave.handlerChain.push(req.manager._id);
+  leave.directed_to = nextTarget.handler;
+  leave.directed_to_model = nextTarget.model;
+  leave.status = nextStatus;
+  leave.handler_assigned_at = new Date();
 
   await leave.save();
 
@@ -1064,8 +1102,8 @@ const forwardLeaveUpChain = async (req, res, next) => {
       ? `${originalManagerDoc.f_name} ${originalManagerDoc.l_name}`
       : "A manager",
     forwardedByName: `${req.manager.f_name} ${req.manager.l_name || ""}`.trim(),
-    handlerModel: currentManager.reporting_manager_model,
-    handlerId: nextHandlerId,
+    handlerModel: nextTarget.model,
+    handlerId: nextTarget.handler,
     leaveType: leave.leaveType,
     startDate: leave.startDate,
     endDate: leave.endDate,

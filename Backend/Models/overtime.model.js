@@ -52,8 +52,23 @@ const overtimeSchema = new mongoose.Schema(
       index: true,
     },
 
+    currentHandler: {
+      type: mongoose.Schema.Types.ObjectId,
+      refPath: "currentHandlerModel",
+      default: null,
+    },
+    currentHandlerModel: {
+      type: String,
+      enum: ["Manager", "Admin", "SuperAdmin", null],
+      default: null,
+    },
+    handlerChain: [{ type: mongoose.Schema.Types.ObjectId }],
+    handler_assigned_at: { type: Date, default: null },
+    escalation_level: { type: Number, default: 0 },
+    last_escalated_at: { type: Date, default: null },
+
     reviewedBy: { type: mongoose.Schema.Types.ObjectId, refPath: "reviewedByModel", default: null },
-    reviewedByModel: { type: String, enum: ["Admin", "SuperAdmin"], default: null },
+    reviewedByModel: { type: String, enum: ["Manager", "Admin", "SuperAdmin"], default: null },
     reviewerName: { type: String, default: "" },
     reviewedAt: { type: Date, default: null },
     remarks: { type: String, trim: true, maxlength: 500, default: "" },
