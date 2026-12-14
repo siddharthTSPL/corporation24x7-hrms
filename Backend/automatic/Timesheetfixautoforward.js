@@ -30,28 +30,6 @@ const run = async (opts) => {
       try {
         if (r.currentHandlerModel === "SuperAdmin") continue;
 
-<<<<<<< HEAD
-        let next = await getNextHandler(
-          r.currentHandler,
-          r.currentHandlerModel,
-          r.organisation_id,
-        );
-
-        // Safety: use the SuperAdmin when there is no reporting manager, when
-        // the stored role is not one we can route to, or when the next person
-        // would be the requester themselves (they cannot approve their own
-        // request, so it would be stuck).
-        const validModel = ["Manager", "Admin", "SuperAdmin"].includes(
-          next?.model,
-        );
-        const isRequester =
-          next &&
-          String(next.handler) === String(r.requester) &&
-          next.model === r.requester_model;
-        if (!next || !validModel || isRequester) {
-          next = { handler: r.organisation_id, model: "SuperAdmin" };
-        }
-=======
         const visited = (r.history || []).map((h) => h.to).filter(Boolean);
         const next = await resolveNextEscalationTarget({
           currentHandlerId: r.currentHandler,
@@ -61,7 +39,6 @@ const run = async (opts) => {
           visited,
         });
         if (!next) continue;
->>>>>>> 61e1f6eb73824b7f9d9c88a7ca3daf9d9ed7534c
 
         // Atomic: only succeeds if nobody acted on the request since we read it
         // (an approver approving at the same moment, or another server instance).
