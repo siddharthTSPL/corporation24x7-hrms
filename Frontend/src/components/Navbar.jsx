@@ -85,6 +85,10 @@ function Navbar({ collapsed, setCollapsed, data = [], onSelect, onLogout }) {
   const [avatarFailed, setAvatarFailed] = useState(false);
 
   const searchRef = useRef(null);
+  const inputRef = useRef(null);
+  const isMac =
+    typeof navigator !== "undefined" &&
+    /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent || "");
 
   const hasExternalData = Array.isArray(data) && data.length > 0;
 
@@ -113,6 +117,26 @@ function Navbar({ collapsed, setCollapsed, data = [], onSelect, onLogout }) {
     const t = setTimeout(() => setDebounced(search), 200);
     return () => clearTimeout(t);
   }, [search]);
+
+  /* ---------- Ctrl/Cmd + K : search bar par seedha jao ---------- */
+  useEffect(() => {
+    const onShortcut = (e) => {
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        !e.altKey &&
+        e.key.toLowerCase() === "k"
+      ) {
+        e.preventDefault(); // browser ka default (address/search bar) rok do
+        const el = inputRef.current;
+        if (!el) return;
+        el.focus();
+        el.select(); // purana text select ho jaye, seedha naya type karo
+        setOpen(true);
+      }
+    };
+    document.addEventListener("keydown", onShortcut);
+    return () => document.removeEventListener("keydown", onShortcut);
+  }, []);
 
   /* ---------- bahar click par dropdown band ---------- */
   useEffect(() => {
@@ -219,6 +243,7 @@ function Navbar({ collapsed, setCollapsed, data = [], onSelect, onLogout }) {
   const handleKeyDown = (e) => {
     if (e.key === "Escape") {
       setOpen(false);
+      e.currentTarget.blur();
       return;
     }
     if (!open || results.length === 0) return;
@@ -294,8 +319,10 @@ function Navbar({ collapsed, setCollapsed, data = [], onSelect, onLogout }) {
           className="relative w-full sm:w-60 md:w-72 md:shrink-0"
         >
           <input
+            ref={inputRef}
             type="text"
             placeholder="Search..."
+            aria-keyshortcuts="Control+K Meta+K"
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
@@ -309,6 +336,12 @@ function Navbar({ collapsed, setCollapsed, data = [], onSelect, onLogout }) {
             className="w-full pl-9 pr-8 py-2 rounded-lg border text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#730042]"
           />
           <FaSearch className="absolute left-3 top-3 text-gray-400 text-sm pointer-events-none" />
+
+          {!search && (
+            <kbd className="hidden md:inline-flex absolute right-2 top-2 items-center gap-0.5 px-1.5 py-0.5 rounded border bg-gray-50 text-[10px] font-medium text-gray-400 pointer-events-none select-none">
+              {isMac ? "⌘" : "Ctrl"} K
+            </kbd>
+          )}
 
           {search && (
             <button
