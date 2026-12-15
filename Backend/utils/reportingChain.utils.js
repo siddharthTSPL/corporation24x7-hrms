@@ -1,10 +1,13 @@
 const Admin = require("../Models/Admin.model");
 const Manager = require("../Models/manager.model");
+const SuperAdmin = require("../Models/superadmin.model");
 const User = require("../Models/user.model");
 
 const ESCALATION_DAYS = 7;
 const ESCALATION_HOURS = ESCALATION_DAYS * 24;
+const HOP_ESCALATION_HOURS = 48;
 const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
 const ESCALATION_MS = ESCALATION_DAYS * DAY_MS;
 
 const isWorkingStatus = (doc) =>
@@ -16,12 +19,14 @@ const inferParentModel = async ({ parentId, rawModel, organisation_id }) => {
   if (organisation_id && String(parentId) === String(organisation_id)) {
     return "SuperAdmin";
   }
-  const [isAdmin, isMgr] = await Promise.all([
+  const [isAdmin, isMgr, isSuperAdmin] = await Promise.all([
     Admin.exists({ _id: parentId, organisation_id }),
     Manager.exists({ _id: parentId, organisation_id }),
+    SuperAdmin.exists({ _id: parentId }),
   ]);
   if (isAdmin) return "Admin";
   if (isMgr) return "Manager";
+  if (isSuperAdmin) return "SuperAdmin";
   return null;
 };
 
@@ -57,7 +62,15 @@ const resolveNextEscalationTarget = async ({
       .select("reporting_manager reporting_manager_model")
       .lean();
 
-    if (!currentDoc?.reporting_manager) return null;
+    if (!currentDoc?.reporting_manager) {
+      if (!allowSuperAdmin) return null;
+      const fallbackSuperAdmin = await SuperAdmin.findById(organisation_id)
+        .select("_id")
+        .lean();
+      return fallbackSuperAdmin
+        ? { handler: fallbackSuperAdmin._id, model: "SuperAdmin" }
+        : null;
+    }
 
     const nextId = currentDoc.reporting_manager;
     const nextModel = await inferParentModel({
@@ -244,7 +257,9 @@ const getEscalationCutoff = (days = ESCALATION_DAYS) =>
 module.exports = {
   ESCALATION_DAYS,
   ESCALATION_HOURS,
+  HOP_ESCALATION_HOURS,
   DAY_MS,
+  HOUR_MS,
   ESCALATION_MS,
   isWorkingStatus,
   resolveDirectReportingManager,
