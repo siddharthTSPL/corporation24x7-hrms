@@ -96,13 +96,28 @@ const reimbursementSchema = new mongoose.Schema(
 
     approverModel: {
       type: String,
-      enum: ["Admin", "SuperAdmin"],
+      enum: ["Manager", "Admin", "SuperAdmin"],
       required: true,
     },
 
+    currentHandler: {
+      type: mongoose.Schema.Types.ObjectId,
+      refPath: "currentHandlerModel",
+      default: null,
+    },
+    currentHandlerModel: {
+      type: String,
+      enum: ["Manager", "Admin", "SuperAdmin", null],
+      default: null,
+    },
+    handlerChain: [{ type: mongoose.Schema.Types.ObjectId }],
+    handler_assigned_at: { type: Date, default: null },
+    escalation_level: { type: Number, default: 0 },
+    last_escalated_at: { type: Date, default: null },
+
     // Set only when the org has an active custom approval flow for
     // reimbursements (see utils/approvalFlow.utils.js). Empty = default
-    // routing: every Admin in the org can review the claim.
+    // routing through reporting manager chain.
     approverPool: [{ type: mongoose.Schema.Types.ObjectId, ref: "Admin" }],
 
     status: {
@@ -117,12 +132,12 @@ const reimbursementSchema = new mongoose.Schema(
     employeeSignature: { type: String, default: "" },
 
     approvedBy: { type: mongoose.Schema.Types.ObjectId, default: null },
-    approvedByModel: { type: String, enum: ["Admin", "SuperAdmin", null], default: null },
+    approvedByModel: { type: String, enum: ["Manager", "Admin", "SuperAdmin", null], default: null },
     approvedAt: { type: Date, default: null },
     approverComments: { type: String, default: "" },
 
     rejectedBy: { type: mongoose.Schema.Types.ObjectId, default: null },
-    rejectedByModel: { type: String, enum: ["Admin", "SuperAdmin", null], default: null },
+    rejectedByModel: { type: String, enum: ["Manager", "Admin", "SuperAdmin", null], default: null },
     rejectedAt: { type: Date, default: null },
     rejectionReason: { type: String, default: "" },
 
@@ -141,8 +156,14 @@ reimbursementSchema.virtual("isEditable").get(function () {
 });
 
 reimbursementSchema.pre("validate", function () {
-  this.approverModel = this.submitterModel === "Admin" || this.submitterModel === "SuperAdmin"
-    ? "SuperAdmin" : "Admin";
+  if (this.currentHandlerModel) {
+    this.approverModel = this.currentHandlerModel;
+    return;
+  }
+  this.approverModel =
+    this.submitterModel === "Admin" || this.submitterModel === "SuperAdmin"
+      ? "SuperAdmin"
+      : "Admin";
 });
 
 reimbursementSchema.pre("save", async function () {
@@ -168,6 +189,7 @@ reimbursementSchema.pre("save", async function () {
 
 reimbursementSchema.index({ organisation_id: 1, submitterModel: 1, status: 1 });
 reimbursementSchema.index({ organisation_id: 1, approverModel: 1, status: 1 });
+reimbursementSchema.index({ currentHandler: 1, currentHandlerModel: 1, status: 1 });
 reimbursementSchema.index({ approverPool: 1, status: 1 });
 reimbursementSchema.index({ submittedBy: 1, submitterModel: 1 });
 reimbursementSchema.index({ createdAt: -1 });

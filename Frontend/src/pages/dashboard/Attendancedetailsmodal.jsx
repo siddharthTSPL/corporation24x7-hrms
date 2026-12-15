@@ -331,9 +331,12 @@ export default function AttendanceDetailsModal({ open, onClose, useOverviewHook,
     { value: "live", label: "📍 System" },
   ];
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return rows.filter((p) => {
+  
+const filtered = useMemo(() => {
+  const q = search.trim().toLowerCase();
+
+  return rows
+    .filter((p) => {
       if (q) {
         const matches =
           p.name?.toLowerCase().includes(q) ||
@@ -341,17 +344,48 @@ export default function AttendanceDetailsModal({ open, onClose, useOverviewHook,
           p.email?.toLowerCase().includes(q) ||
           p.office_location?.toLowerCase().includes(q) ||
           p.reportingManager?.toLowerCase().includes(q);
+
         if (!matches) return false;
       }
-      if (roleFilter !== "all" && p.role !== roleFilter) return false;
-      if (deptFilter !== "all" && p.department !== deptFilter) return false;
-      if (tab === "today") {
-        if (statusFilter !== "all" && resolveTodayStatusKey(p) !== statusFilter) return false;
-        if (sourceFilter !== "all" && p.source !== sourceFilter) return false;
+
+      if (roleFilter !== "all" && p.role !== roleFilter) {
+        return false;
       }
+
+      if (deptFilter !== "all" && p.department !== deptFilter) {
+        return false;
+      }
+
+      if (tab === "today") {
+        if (
+          statusFilter !== "all" &&
+          resolveTodayStatusKey(p) !== statusFilter
+        ) {
+          return false;
+        }
+
+        if (sourceFilter !== "all" && p.source !== sourceFilter) {
+          return false;
+        }
+      }
+
       return true;
-    });
-  }, [rows, search, roleFilter, deptFilter, statusFilter, sourceFilter, tab]);
+    })
+    .sort((a, b) =>
+      (a.name || "").localeCompare(b.name || "", undefined, {
+        sensitivity: "base",
+      })
+    );
+}, [
+  rows,
+  search,
+  roleFilter,
+  deptFilter,
+  statusFilter,
+  sourceFilter,
+  tab,
+]);
+
 
   // Quick counts for the stat strip — always computed off the currently
   // filtered set so the numbers match what's actually visible below.

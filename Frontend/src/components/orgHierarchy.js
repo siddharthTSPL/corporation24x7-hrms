@@ -63,6 +63,17 @@ export const isTeamLead = (e) => {
   return type === "teamlead" || e?.isTeamLead === true;
 };
 
+const normTitle = (v) =>
+  String(v || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+
+const isOfficeBoy = (e) => normTitle(e?.designation) === "office boy";
+
+const isAdminJuniorCoordinator = (e) =>
+  normTitle(e?.designation) === "junior coordinator of administration";
+
 // "admin" / "Admin" / "co_admin" -> "Admin", "super-admin" -> "SuperAdmin", etc.
 const modelOf = (v) => {
   const k = String(v || "")
@@ -167,7 +178,12 @@ export function buildHierarchy({
           reporting_manager_model: amitModel,
         };
       }
-      if (token === "amit" && siddharthTarget && siddharthId && pid !== siddharthId) {
+      if (
+        token === "amit" &&
+        siddharthTarget &&
+        siddharthId &&
+        pid !== siddharthId
+      ) {
         return {
           ...p,
           reporting_manager: siddharthId,
@@ -293,21 +309,52 @@ export function buildHierarchy({
   const employeeNodesOf = (managerId) => {
     const mine = employeesOf.get(managerId) || [];
     const tlIds = new Set(mine.filter(isTeamLead).map((e) => idStr(e._id)));
+    const coordinators = mine.filter(isAdminJuniorCoordinator);
+    const primaryCoordinatorId = coordinators.length
+      ? idStr(coordinators[0]._id)
+      : null;
+
+    const isNestedUnderCoordinator = (e) =>
+      !isTeamLead(e) &&
+      !tlIds.has(idStr(e.teamLeadId)) &&
+      isOfficeBoy(e) &&
+      !!primaryCoordinatorId &&
+      idStr(e._id) !== primaryCoordinatorId &&
+      (!e.teamLeadId || idStr(e.teamLeadId) === primaryCoordinatorId);
+
     const direct = mine.filter(
-      (e) => isTeamLead(e) || !tlIds.has(idStr(e.teamLeadId)),
+      (e) =>
+        isTeamLead(e) ||
+        (!tlIds.has(idStr(e.teamLeadId)) && !isNestedUnderCoordinator(e)),
     );
+
     return sortEmployees(direct)
       .map((e) => {
         const node = empNode(e);
-        if (node && isTeamLead(e)) {
-          node.children = sortEmployees(
-            mine.filter(
-              (x) => !isTeamLead(x) && idStr(x.teamLeadId) === idStr(e._id),
-            ),
+        if (!node) return null;
+
+        const eid = idStr(e._id);
+        const nested = [];
+
+        if (isTeamLead(e)) {
+          const tlMembers = sortEmployees(
+            mine.filter((x) => !isTeamLead(x) && idStr(x.teamLeadId) === eid),
           )
             .map((x) => empNode(x))
             .filter(Boolean);
+          nested.push(...tlMembers);
         }
+
+        if (primaryCoordinatorId && eid === primaryCoordinatorId) {
+          const coordMembers = sortEmployees(
+            mine.filter((x) => isNestedUnderCoordinator(x)),
+          )
+            .map((x) => empNode(x))
+            .filter(Boolean);
+          nested.push(...coordMembers);
+        }
+
+        node.children = nested;
         return node;
       })
       .filter(Boolean);
@@ -545,7 +592,7 @@ export function mergeAdminOrgData({
     idStr(rawMe?._id || rawMe?.id) ||
     idStr(
       (orgInfo?.coAdmins || []).find((c) => c.isCurrentUser)?.id ||
-      (orgInfo?.admin?.isCurrentUser ? orgInfo.admin.id : null),
+        (orgInfo?.admin?.isCurrentUser ? orgInfo.admin.id : null),
     );
 
   const hasFullData =
@@ -558,11 +605,11 @@ export function mergeAdminOrgData({
       flat.admins = flat.admins.map((a) =>
         idStr(a._id) === currentAdminId
           ? {
-            ...a,
-            ...rawMe,
-            _id: currentAdminId,
-            isCurrentUser: true,
-          }
+              ...a,
+              ...rawMe,
+              _id: currentAdminId,
+              isCurrentUser: true,
+            }
           : a,
       );
     }
@@ -593,15 +640,16 @@ export function mergeAdminOrgData({
     });
   };
 
-  (allAdminsData?.admins || []).filter(isWorking).forEach((a) => upsertAdmin(a));
+  (allAdminsData?.admins || [])
+    .filter(isWorking)
+    .forEach((a) => upsertAdmin(a));
   (allManagersData?.managers || [])
     .filter((m) => m.isAdmin && isWorking(m))
     .forEach((a) => upsertAdmin(a));
 
   if (orgInfo?.admin) {
     upsertAdmin(orgInfo.admin, {
-      reporting_manager:
-        orgInfo.admin.reporting_manager || saId || null,
+      reporting_manager: orgInfo.admin.reporting_manager || saId || null,
       reporting_manager_model:
         orgInfo.admin.reporting_manager_model || (saId ? "SuperAdmin" : null),
     });
@@ -642,10 +690,10 @@ export function mergeAdminOrgData({
   return {
     superAdmin: superAdmin
       ? {
-        ...superAdmin,
-        organisation_name:
-          orgInfo?.organisation_name || superAdmin.organisation_name,
-      }
+          ...superAdmin,
+          organisation_name:
+            orgInfo?.organisation_name || superAdmin.organisation_name,
+        }
       : { organisation_name: orgInfo?.organisation_name || "" },
     orgName: orgInfo?.organisation_name || "My Organisation",
     orgLogo: orgInfo?.organisation_logo || null,

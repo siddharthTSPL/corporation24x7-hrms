@@ -3,9 +3,12 @@ const TimeLog = require("../Models/Timelog.model");
 const Manager = require("../Models/manager.model");
 const {
   resolveCustomRouting,
-  resolveDefaultAdminHandler,
   isInPool,
 } = require("../utils/approvalFlow.utils");
+const {
+  resolveDirectReportingManager,
+  resolveNextEscalationTarget,
+} = require("../utils/reportingChain.utils");
 const Admin = require("../Models/Admin.model");
 const User = require("../Models/user.model");
 const TSJob = require("../Models/Tsjob.model");
@@ -37,29 +40,33 @@ const getWeekBounds = (anyDateInWeek) => {
 };
 
 const resolveAdminApproval = async (adminId, organisation_id) => {
-  const handler = await resolveDefaultAdminHandler(adminId, organisation_id);
-  const targetAdmin = await Admin.findOne({ _id: handler, organisation_id })
+  const targetAdmin = await Admin.findOne({ _id: adminId, organisation_id })
     .select("reporting_manager_model")
     .lean();
   return {
-    handler,
+    handler: adminId,
     status: targetAdmin?.reporting_manager_model === "Admin"
       ? "pending_coadmin"
       : "pending_admin",
   };
 };
 
-const getManagerNextHandler = async (managerId, organisation_id) => {
-  const manager = await Manager.findOne({ _id: managerId, organisation_id })
-    .select("reporting_manager reporting_manager_model")
-    .lean();
-  if (!manager?.reporting_manager) return null;
-  const adminRoute = manager.reporting_manager_model === "Admin"
-    ? await resolveAdminApproval(manager.reporting_manager, organisation_id)
+// Escalation / forwarding from a Manager or Admin NEVER ascends into SuperAdmin.
+const getManagerNextHandler = async (managerId, organisation_id, visited = []) => {
+  const next = await resolveNextEscalationTarget({
+    currentHandlerId: managerId,
+    currentHandlerModel: "Manager",
+    organisation_id,
+    allowSuperAdmin: false,
+    visited,
+  });
+  if (!next) return null;
+  const adminRoute = next.model === "Admin"
+    ? await resolveAdminApproval(next.handler, organisation_id)
     : null;
   return {
-    handler: adminRoute?.handler || manager.reporting_manager,
-    handlerModel: manager.reporting_manager_model,
+    handler: adminRoute?.handler || next.handler,
+    handlerModel: next.model,
     status: adminRoute?.status || "pending_reporting_manager",
   };
 };
@@ -73,17 +80,14 @@ const PENDING_TIMESHEET_STATUSES = [
 ];
 
 // Who may act on a pending timesheet: the current handler, an admin in the
-// custom approver pool, or the SuperAdmin (org owner) as a safety net so a
-// timesheet can never be stranded in a queue nobody can see.
+// custom approver pool, or a parent Admin acting for a direct Co-Admin.
+// SuperAdmin acts ONLY on timesheets routed directly to SuperAdmin.
 const canActOnTimesheet = async (timesheet, actor) => {
   if (
     timesheet.currentHandler?.toString() === actor.id.toString() &&
     timesheet.currentHandlerModel === actor.model
   ) return true;
   if (actor.model === "Admin" && isInPool(timesheet, actor.id)) return true;
-  if (actor.model === "SuperAdmin" && PENDING_TIMESHEET_STATUSES.includes(timesheet.status)) return true;
-  // The main Admin (e.g. the manager's real reporting manager) can also act on
-  // timesheets that were routed to one of their Co-Admins.
   if (
     actor.model === "Admin" &&
     timesheet.currentHandlerModel === "Admin" &&
@@ -104,13 +108,8 @@ const isTimesheetOwner = (timesheet, actor) =>
   timesheet.owner_model === actor.model;
 
 // Resolve the first handler in the approval chain for the given actor.
-// Rules:
-//   Employee  → their Under_manager (Manager)
-//   Manager   → their reporting_manager (Manager or Admin)
-//   Co-Admin  → their reporting Admin
-//   Admin     → their reporting SuperAdmin
+// Only requesters who report directly to SuperAdmin ever go to SuperAdmin.
 const resolveFirstHandler = async ({ actor, organisation_id }) => {
-  // Org-configured custom flow (admin pool) takes priority; null => default rules below.
   const customRole =
     actor.model === "User" ? "Employee" : actor.model === "Manager" ? "Manager" : null;
   if (customRole) {
@@ -129,61 +128,43 @@ const resolveFirstHandler = async ({ actor, organisation_id }) => {
     }
   }
 
+  const direct = await resolveDirectReportingManager({
+    actorId: actor.id,
+    actorModel: actor.model,
+    organisation_id,
+  });
+  if (!direct) return null;
+
   if (actor.model === "User") {
-    const user = await User.findOne({ _id: actor.id, organisation_id })
-      .select("Under_manager")
-      .lean();
-    if (!user?.Under_manager) return null; // no manager — auto-approve
     return {
-      handler: user.Under_manager,
-      handlerModel: "Manager",
+      handler: direct.handler,
+      handlerModel: direct.model,
       status: "pending_manager",
     };
   }
 
-  if (actor.model === "Manager") {
-    const manager = await Manager.findOne({ _id: actor.id, organisation_id })
-      .select("reporting_manager reporting_manager_model")
-      .lean();
-    if (!manager?.reporting_manager) return null; // no reporting manager — auto-approve
-    const handlerModel = manager.reporting_manager_model; // "Admin" or "Manager"
-    const adminRoute = handlerModel === "Admin"
-      ? await resolveAdminApproval(manager.reporting_manager, organisation_id)
-      : null;
+  if (direct.model === "Admin") {
+    const adminRoute = await resolveAdminApproval(direct.handler, organisation_id);
     return {
-      handler: adminRoute?.handler || manager.reporting_manager,
-      handlerModel,
-      status: adminRoute?.status || "pending_reporting_manager",
+      handler: adminRoute.handler,
+      handlerModel: "Admin",
+      status: adminRoute.status,
     };
   }
 
-  if (actor.model === "Admin") {
-    const admin = await Admin.findOne({ _id: actor.id, organisation_id })
-      .select("reporting_manager reporting_manager_model")
-      .lean();
-    if (!admin?.reporting_manager) return null; // no reporting manager — auto-approve
-    if (admin.reporting_manager_model === "Admin") {
-      return {
-        handler: admin.reporting_manager,
-        handlerModel: "Admin",
-        status: "pending_admin",
-      };
-    }
-    if (admin.reporting_manager_model === "Manager") {
-      return {
-        handler: admin.reporting_manager,
-        handlerModel: "Manager",
-        status: "pending_reporting_manager",
-      };
-    }
+  if (direct.model === "SuperAdmin") {
     return {
-      handler: admin.reporting_manager,
+      handler: direct.handler,
       handlerModel: "SuperAdmin",
       status: "pending_superadmin",
     };
   }
 
-  return null;
+  return {
+    handler: direct.handler,
+    handlerModel: "Manager",
+    status: "pending_reporting_manager",
+  };
 };
 
 // ─── submitTimesheet ──────────────────────────────────────────────────────────
@@ -336,8 +317,6 @@ const getPendingApprovals = async (req, res, next) => {
             ...(coAdminIds.length ? [{ currentHandler: { $in: coAdminIds }, currentHandlerModel: "Admin" }] : []),
           ],
         }
-      : actor.model === "SuperAdmin"
-        ? {}
         : { currentHandler: actor.id, currentHandlerModel: actor.model }),
     $nor: [{ owner: actor.id, owner_model: actor.model }],
     status: {
@@ -352,7 +331,7 @@ const getPendingApprovals = async (req, res, next) => {
 };
 
 // ─── approveTimesheet ─────────────────────────────────────────────────────────
-// Manager approvals may advance the chain; a Co-Admin can approve finally or forward manually.
+// Manager (or current approver) approval is final — no forwarding to Admin.
 
 const approveTimesheet = async (req, res, next) => {
   const actor = resolveActor(req);
@@ -367,28 +346,8 @@ const approveTimesheet = async (req, res, next) => {
     return next(httpError("You cannot approve your own timesheet", 403));
   }
 
-  if (!(await canActOnTimesheet(timesheet, actor))) return next(httpError("This timesheet is not in your queue", 403));
-
-  const isCustomAdminApproval = actor.model === "Admin" && timesheet.approverPool?.length > 0;
-  let nextHandler = null;
-  if (!isCustomAdminApproval && actor.model === "Manager") {
-    nextHandler = await getManagerNextHandler(actor.id, organisation_id);
-  }
-
-  if (nextHandler) {
-    timesheet.handlerChain.push(actor.id);
-    timesheet.currentHandler = nextHandler.handler;
-    timesheet.currentHandlerModel = nextHandler.handlerModel;
-    timesheet.approverPool = [];
-    timesheet.status = nextHandler.status;
-    timesheet.remarks = remarks || "Approved and sent to the next approver";
-    await timesheet.save();
-    notifyTimesheetPending({ timesheetId: timesheet._id, forwarded: true });
-    return res.status(200).json({
-      success: true,
-      message: "Timesheet approved and sent to the next approver",
-      timesheet,
-    });
+  if (!(await canActOnTimesheet(timesheet, actor))) {
+    return next(httpError("This timesheet is not in your queue", 403));
   }
 
   timesheet.status = "approved";
@@ -483,42 +442,29 @@ const forwardTimesheet = async (req, res, next) => {
 
   if (!(await canActOnTimesheet(timesheet, actor))) return next(httpError("This timesheet is not in your queue", 403));
 
-  let nextHandler = null;
-  let nextHandlerModel = null;
-  let nextStatus = null;
-
-  if (actor.model === "Manager") {
-    const manager = await Manager.findOne({ _id: actor.id, organisation_id })
-      .select("reporting_manager reporting_manager_model")
-      .lean();
-    if (!manager?.reporting_manager) {
-      return next(httpError("No reporting manager assigned. Cannot forward.", 400));
-    }
-    nextHandler = manager.reporting_manager;
-    nextHandlerModel = manager.reporting_manager_model; // "Admin" or "Manager"
-    if (nextHandlerModel === "Admin") {
-      const adminRoute = await resolveAdminApproval(nextHandler, organisation_id);
-      nextHandler = adminRoute.handler;
-      nextStatus = adminRoute.status;
-    } else {
-      nextStatus = "pending_reporting_manager";
-    }
+  const target = await resolveNextEscalationTarget({
+    currentHandlerId: actor.id,
+    currentHandlerModel: actor.model,
+    organisation_id,
+    allowSuperAdmin: false,
+    visited: timesheet.handlerChain || [],
+  });
+  if (!target) {
+    return next(
+      httpError(
+        "No non-SuperAdmin reporting manager available to forward this timesheet.",
+        400,
+      ),
+    );
   }
 
-  if (actor.model === "Admin") {
-    const admin = await Admin.findOne({ _id: actor.id, organisation_id })
-      .select("reporting_manager reporting_manager_model")
-      .lean();
-    if (!admin?.reporting_manager) {
-      return next(httpError("No reporting manager linked to this Admin. Cannot forward.", 400));
-    }
-    nextHandler = admin.reporting_manager;
-    nextHandlerModel = admin.reporting_manager_model;
-    nextStatus = nextHandlerModel === "Admin"
-      ? "pending_admin"
-      : nextHandlerModel === "Manager"
-        ? "pending_reporting_manager"
-        : "pending_superadmin";
+  let nextHandler = target.handler;
+  const nextHandlerModel = target.model;
+  let nextStatus = "pending_reporting_manager";
+  if (nextHandlerModel === "Admin") {
+    const adminRoute = await resolveAdminApproval(nextHandler, organisation_id);
+    nextHandler = adminRoute.handler;
+    nextStatus = adminRoute.status;
   }
 
   timesheet.handlerChain.push(actor.id);
@@ -527,6 +473,8 @@ const forwardTimesheet = async (req, res, next) => {
   timesheet.approverPool = [];
   timesheet.status = nextStatus;
   timesheet.remarks = remarks || "";
+  timesheet.submitted_at = timesheet.submitted_at || new Date();
+  timesheet.last_escalated_at = new Date();
 
   await timesheet.save();
 

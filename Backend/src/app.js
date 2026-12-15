@@ -11,7 +11,8 @@ const requestMonitor = require("../middleware/errorhandling/requestmonitor.middl
 require("../automatic/autoelcredit");
 require("../automatic/timerautopause");
 require("../automatic/Timesheetescalation");
-require("../automatic/Timesheetfixautoforward"); // timesheet fix requests: auto-forward after 5 days
+require("../automatic/Timesheetfixautoforward"); // timesheet fix requests: auto-forward after 7 days
+require("../automatic/Requestescalation"); // leave, WFH, reimbursement & overtime auto-escalation after 7 days (never into SuperAdmin)
 require("../automatic/Timesheetreminders");
 require("../automatic/Birthdaynotify");
 require("../automatic/Noticeperiodautoexit");

@@ -2621,7 +2621,48 @@ const showallleaves = async (req, res, next) => {
 
 const acceptleavebyadmin = async (req, res, next) => {
   const { id } = req.params;
+  const { leaveFor } = req.query;
   const organisation_id = req.superAdmin._id;
+
+  // Direct-to-SuperAdmin Managers can submit leaves directly to SuperAdmin.
+  if (leaveFor === "manager") {
+    const leave = await ManagerLeave.findOne({
+      _id: id,
+      organisation_id,
+      status: "pending_superadmin",
+      directed_to_model: "SuperAdmin",
+    });
+    if (!leave)
+      return next(
+        Object.assign(new Error("Pending direct manager leave not found"), {
+          statusCode: 404,
+        }),
+      );
+
+    await processLeaveDeduction(leave);
+
+    leave.status = "approved_superadmin";
+    leave.approvedBy = req.superAdmin._id;
+    leave.approvedByModel = "SuperAdmin";
+    leave.remarks = req.body?.remarks || "Approved by SuperAdmin";
+    await leave.save();
+
+    notifyLeaveDecision({
+      recipientModel: "Manager",
+      recipientId: leave.manager,
+      leaveType: leave.leaveType,
+      startDate: leave.startDate,
+      endDate: leave.endDate,
+      days: leave.days,
+      decision: "approved",
+      decidedByName:
+        `${req.superAdmin.f_name || ""} ${req.superAdmin.l_name || ""}`.trim() ||
+        "SuperAdmin",
+      remarks: leave.remarks,
+    });
+
+    return res.status(200).json({ message: "Manager leave approved", leave });
+  }
 
   const leave = await AdminLeave.findOne({
     _id: id,
@@ -2688,7 +2729,48 @@ const acceptleavebyadmin = async (req, res, next) => {
 
 const rejectleavebyadmin = async (req, res, next) => {
   const { id } = req.params;
+  const { leaveFor } = req.query;
   const organisation_id = req.superAdmin._id;
+
+  if (leaveFor === "manager") {
+    const leave = await ManagerLeave.findOne({
+      _id: id,
+      organisation_id,
+      status: "pending_superadmin",
+      directed_to_model: "SuperAdmin",
+    });
+    if (!leave)
+      return next(
+        Object.assign(new Error("Pending direct manager leave not found"), {
+          statusCode: 404,
+        }),
+      );
+
+    leave.status = "rejected_superadmin";
+    leave.rejectedBy = req.superAdmin._id;
+    leave.rejectedByModel = "SuperAdmin";
+    leave.remarks = req.body?.remarks || "Rejected by SuperAdmin";
+    leave.deleteAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    await leave.save();
+
+    notifyLeaveDecision({
+      recipientModel: "Manager",
+      recipientId: leave.manager,
+      leaveType: leave.leaveType,
+      startDate: leave.startDate,
+      endDate: leave.endDate,
+      days: leave.days,
+      decision: "rejected",
+      decidedByName:
+        `${req.superAdmin.f_name || ""} ${req.superAdmin.l_name || ""}`.trim() ||
+        "SuperAdmin",
+      remarks: leave.remarks,
+    });
+
+    return res
+      .status(200)
+      .json({ message: "Manager leave rejected successfully", leave });
+  }
 
   const leave = await AdminLeave.findOne({
     _id: id,

@@ -1,7 +1,14 @@
 const WFH = require("../Models/wfh.model");
 const Manager = require("../Models/manager.model");
 const Admin = require("../Models/Admin.model");
-const { resolveCustomRouting, resolveDefaultAdminHandler, isAdminHandlerCurrent } = require("../utils/approvalFlow.utils");
+const {
+  resolveCustomRouting,
+  isAdminHandlerCurrent,
+} = require("../utils/approvalFlow.utils");
+const {
+  resolveDirectReportingManager,
+  resolveNextEscalationTarget,
+} = require("../utils/reportingChain.utils");
 const { parseISTDateOnly } = require("../utils/Istdate.utils");
 const {
   notifyWFHApplied,
@@ -76,6 +83,7 @@ const applyWFH = async (req, res, next) => {
     requesterModel: "User",
     currentHandler: customRouting ? customRouting.primary : employee.Under_manager,
     currentHandlerModel: customRouting ? "Admin" : "Manager",
+    handler_assigned_at: new Date(),
     ...(customRouting && { approverPool: customRouting.pool }),
     startDate: start,
     endDate: end,
@@ -248,24 +256,25 @@ const forwardWFH = async (req, res, next) => {
   if (!["pending_manager", "pending_reporting_manager"].includes(wfh.status))
     return next(Object.assign(new Error("WFH request is not awaiting your action"), { statusCode: 400 }));
 
-  const currentManager = await Manager.findOne({ _id: req.manager._id, organisation_id: req.manager.organisation_id })
-    .select("reporting_manager reporting_manager_model")
-    .lean();
+  const nextTarget = await resolveNextEscalationTarget({
+    currentHandlerId: req.manager._id,
+    currentHandlerModel: "Manager",
+    organisation_id: req.manager.organisation_id,
+    allowSuperAdmin: false,
+    visited: wfh.handlerChain || [],
+  });
 
-  if (!currentManager.reporting_manager)
-    return next(Object.assign(new Error("No reporting manager assigned. Cannot forward."), { statusCode: 400 }));
-
-  const nextHandlerId = currentManager.reporting_manager_model === "Admin"
-    ? await resolveDefaultAdminHandler(currentManager.reporting_manager, req.manager.organisation_id)
-    : currentManager.reporting_manager;
+  if (!nextTarget)
+    return next(Object.assign(new Error("No non-SuperAdmin reporting manager available to forward WFH."), { statusCode: 400 }));
 
   wfh.handlerChain = wfh.handlerChain || [];
   wfh.handlerChain.push(req.manager._id);
-  wfh.currentHandler = nextHandlerId;
-  wfh.currentHandlerModel = currentManager.reporting_manager_model;
+  wfh.currentHandler = nextTarget.handler;
+  wfh.currentHandlerModel = nextTarget.model;
   wfh.forwardedBy = req.manager._id;
   wfh.remarks = remarks || "";
-  wfh.status = currentManager.reporting_manager_model === "Admin" ? "pending_admin" : "pending_reporting_manager";
+  wfh.handler_assigned_at = new Date();
+  wfh.status = nextTarget.model === "Admin" ? "pending_admin" : "pending_reporting_manager";
 
   await wfh.save();
 
@@ -273,8 +282,8 @@ const forwardWFH = async (req, res, next) => {
   notifyWFHForwarded({
     requesterName: wfhRequesterDoc ? wfhRequesterDoc.name : "An employee",
     forwardedByName: `${req.manager.f_name} ${req.manager.l_name || ""}`.trim(),
-    handlerModel: currentManager.reporting_manager_model,
-    handlerId: nextHandlerId,
+    handlerModel: nextTarget.model,
+    handlerId: nextTarget.handler,
     startDate: wfh.startDate,
     endDate: wfh.endDate,
     days: wfh.days,
@@ -292,17 +301,19 @@ const managerApplyWFH = async (req, res, next) => {
   const managerId = req.manager._id;
   const organisation_id = req.manager.organisation_id;
 
-  const currentManager = await Manager.findOne({ _id: managerId, organisation_id })
-    .select("reporting_manager reporting_manager_model")
-    .lean();
-  if (!currentManager)
-    return next(Object.assign(new Error("Manager not found"), { statusCode: 404 }));
   const customRouting = await resolveCustomRouting({
     organisation_id,
     module: "wfh",
     requesterRole: "Manager",
   });
-  if (!currentManager.reporting_manager && !customRouting)
+  const directTarget = customRouting
+    ? null
+    : await resolveDirectReportingManager({
+        actorId: managerId,
+        actorModel: "Manager",
+        organisation_id,
+      });
+  if (!directTarget && !customRouting)
     return next(Object.assign(new Error("No reporting manager assigned. Cannot apply WFH."), { statusCode: 400 }));
 
   const start = parseISTDateOnly(startDate);
@@ -316,28 +327,31 @@ const managerApplyWFH = async (req, res, next) => {
     requester: managerId,
     requesterModel: "Manager",
     organisation_id,
-    status: { $nin: ["rejected_manager", "rejected_reporting_manager", "rejected_admin"] },
+    status: { $nin: ["rejected_manager", "rejected_reporting_manager", "rejected_admin", "rejected_superadmin"] },
     startDate: { $lte: end },
     endDate: { $gte: start },
   }).select("_id").lean();
   if (overlapping)
     return next(Object.assign(new Error("You already have a WFH request for overlapping dates"), { statusCode: 409 }));
 
+  const initialModel = customRouting ? "Admin" : directTarget.model;
+  const initialHandlerId = customRouting ? customRouting.primary : directTarget.handler;
   const initialStatus = customRouting
     ? customRouting.status
-    : currentManager.reporting_manager_model === "Admin" ? "pending_admin" : "pending_reporting_manager";
-  const initialHandlerId = customRouting
-    ? customRouting.primary
-    : currentManager.reporting_manager_model === "Admin"
-      ? await resolveDefaultAdminHandler(currentManager.reporting_manager, organisation_id)
-      : currentManager.reporting_manager;
+    : initialModel === "SuperAdmin"
+      ? "pending_superadmin"
+      : initialModel === "Admin"
+        ? "pending_admin"
+        : "pending_reporting_manager";
 
   const wfh = await WFH.create({
     organisation_id,
     requester: managerId,
     requesterModel: "Manager",
     currentHandler: initialHandlerId,
-    currentHandlerModel: customRouting ? "Admin" : currentManager.reporting_manager_model,
+    currentHandlerModel: initialModel,
+    ...(initialModel === "SuperAdmin" && { superadmin: organisation_id }),
+    handler_assigned_at: new Date(),
     ...(customRouting && { approverPool: customRouting.pool }),
     startDate: start,
     endDate: end,
@@ -348,7 +362,7 @@ const managerApplyWFH = async (req, res, next) => {
 
   const mgrWfhHandlers = customRouting
     ? customRouting.pool.map((id) => ({ model: "Admin", id }))
-    : [{ model: currentManager.reporting_manager_model, id: initialHandlerId }];
+    : [{ model: initialModel, id: initialHandlerId }];
   for (const h of mgrWfhHandlers) {
     notifyWFHApplied({
       requesterName: `${req.manager.f_name} ${req.manager.l_name || ""}`.trim(),
@@ -500,15 +514,14 @@ const adminForwardWFH = async (req, res, next) => {
   if (!coAdmin || coAdmin.reporting_manager_model !== "Admin" || !coAdmin.reporting_manager)
     return next(Object.assign(new Error("Only a Co-Admin can forward this request to its reporting Admin"), { statusCode: 403 }));
 
-  const parentAdmin = await Admin.findOne({
-    _id: coAdmin.reporting_manager,
+  const nextTarget = await resolveNextEscalationTarget({
+    currentHandlerId: req.admin._id,
+    currentHandlerModel: "Admin",
     organisation_id,
-    working_status: "working",
-  })
-    .select("_id f_name l_name")
-    .lean();
-  if (!parentAdmin)
-    return next(Object.assign(new Error("Reporting Admin is unavailable"), { statusCode: 400 }));
+    allowSuperAdmin: false,
+  });
+  if (!nextTarget)
+    return next(Object.assign(new Error("No non-SuperAdmin reporting manager available to forward WFH."), { statusCode: 400 }));
 
   const wfh = await WFH.findOne({
     _id: wfhId,
@@ -522,11 +535,14 @@ const adminForwardWFH = async (req, res, next) => {
   if (wfh.approverPool?.length)
     return next(Object.assign(new Error("Custom approval flow requests cannot be forwarded"), { statusCode: 403 }));
 
-  wfh.currentHandler = parentAdmin._id;
-  wfh.currentHandlerModel = "Admin";
-  wfh.status = "forwarded_admin";
+  wfh.handlerChain = wfh.handlerChain || [];
+  wfh.handlerChain.push(req.admin._id);
+  wfh.currentHandler = nextTarget.handler;
+  wfh.currentHandlerModel = nextTarget.model;
+  wfh.status = nextTarget.model === "Admin" ? "forwarded_admin" : "pending_reporting_manager";
   wfh.forwardedBy = req.admin._id;
   wfh.forwardedByModel = "Admin";
+  wfh.handler_assigned_at = new Date();
   if (remarks) wfh.remarks = remarks;
   await wfh.save();
 
@@ -534,8 +550,8 @@ const adminForwardWFH = async (req, res, next) => {
   notifyWFHForwarded({
     requesterName: requester?.name || "A team member",
     forwardedByName: `${coAdmin.f_name} ${coAdmin.l_name || ""}`.trim(),
-    handlerModel: "Admin",
-    handlerId: parentAdmin._id,
+    handlerModel: nextTarget.model,
+    handlerId: nextTarget.handler,
     startDate: wfh.startDate,
     endDate: wfh.endDate,
     days: wfh.days,
@@ -565,16 +581,25 @@ const adminApplyWFH = async (req, res, next) => {
 
   const days = Math.round((end - start) / (1000 * 60 * 60 * 24)) + 1;
 
-  const reportsToAdmin = admin.reporting_manager_model === "Admin" && admin.reporting_manager;
-  const currentHandler = reportsToAdmin ? admin.reporting_manager : organisation_id;
-  const currentHandlerModel = reportsToAdmin ? "Admin" : "SuperAdmin";
-  const pendingStatus = reportsToAdmin ? "pending_admin" : "pending_superadmin";
+  const directTarget = await resolveDirectReportingManager({
+    actorId: admin._id,
+    actorModel: "Admin",
+    organisation_id,
+  });
+  const currentHandler = directTarget?.handler || organisation_id;
+  const currentHandlerModel = directTarget?.model || "SuperAdmin";
+  const pendingStatus =
+    currentHandlerModel === "SuperAdmin"
+      ? "pending_superadmin"
+      : currentHandlerModel === "Manager"
+        ? "pending_reporting_manager"
+        : "pending_admin";
 
   const overlapping = await WFH.findOne({
     requester: admin._id,
     requesterModel: "Admin",
     organisation_id,
-    status: { $nin: ["rejected_superadmin", "rejected_reporting_manager"] },
+    status: { $nin: ["rejected_superadmin", "rejected_reporting_manager", "rejected_admin"] },
     startDate: { $lte: end },
     endDate: { $gte: start },
   }).select("_id").lean();
@@ -587,7 +612,8 @@ const adminApplyWFH = async (req, res, next) => {
     requesterModel: "Admin",
     currentHandler,
     currentHandlerModel,
-    superadmin: organisation_id,
+    ...(currentHandlerModel === "SuperAdmin" && { superadmin: organisation_id }),
+    handler_assigned_at: new Date(),
     startDate: start,
     endDate: end,
     days,
@@ -628,11 +654,13 @@ const superadminGetPendingWFH = async (req, res, next) => {
     return next(Object.assign(new Error("Unauthorized"), { statusCode: 401 }));
 
   const wfhList = await WFH.find({
-    superadmin: req.superAdmin._id,
     organisation_id: req.superAdmin._id,
-    requesterModel: "Admin",
+    $or: [
+      { currentHandler: req.superAdmin._id, currentHandlerModel: "SuperAdmin" },
+      { superadmin: req.superAdmin._id, requesterModel: "Admin", currentHandlerModel: { $in: ["SuperAdmin", null] } },
+    ],
   })
-    .populate("requester", "f_name l_name work_email")
+    .populate("requester", "f_name l_name work_email department designation")
     .sort({ createdAt: -1 })
     .lean();
   res.status(200).json({ success: true, count: wfhList.length, wfhList });
@@ -646,7 +674,14 @@ const superadminApproveWFH = async (req, res, next) => {
   if (!wfhId)
     return next(Object.assign(new Error("wfhId is required"), { statusCode: 400 }));
 
-  const wfh = await WFH.findOne({ _id: wfhId, organisation_id: req.superAdmin._id, superadmin: req.superAdmin._id });
+  const wfh = await WFH.findOne({
+    _id: wfhId,
+    organisation_id: req.superAdmin._id,
+    $or: [
+      { currentHandler: req.superAdmin._id, currentHandlerModel: "SuperAdmin" },
+      { superadmin: req.superAdmin._id, requesterModel: "Admin" },
+    ],
+  });
   if (!wfh)
     return next(Object.assign(new Error("WFH request not found"), { statusCode: 404 }));
   if (wfh.status !== "pending_superadmin")
@@ -679,7 +714,14 @@ const superadminRejectWFH = async (req, res, next) => {
   if (!wfhId)
     return next(Object.assign(new Error("wfhId is required"), { statusCode: 400 }));
 
-  const wfh = await WFH.findOne({ _id: wfhId, organisation_id: req.superAdmin._id, superadmin: req.superAdmin._id });
+  const wfh = await WFH.findOne({
+    _id: wfhId,
+    organisation_id: req.superAdmin._id,
+    $or: [
+      { currentHandler: req.superAdmin._id, currentHandlerModel: "SuperAdmin" },
+      { superadmin: req.superAdmin._id, requesterModel: "Admin" },
+    ],
+  });
   if (!wfh)
     return next(Object.assign(new Error("WFH request not found"), { statusCode: 404 }));
   if (wfh.status !== "pending_superadmin")

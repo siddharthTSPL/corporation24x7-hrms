@@ -1,19 +1,22 @@
-import axios from 'axios';
+import axios from "axios";
+
+const RAW_API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const NORMALIZED_BASE_URL = `${RAW_API_URL.replace(/\/+$/, "")}/`;
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/',
+  baseURL: NORMALIZED_BASE_URL,
   withCredentials: true,
 });
 
 // ── Management (SuperAdmin / Admin) ─────────────────────────────────────────
 
 export const getDashboardSummary = async () => {
-  const res = await api.get('policy/manage/dashboard');
+  const res = await api.get("policy/manage/dashboard");
   return res.data;
 };
 
 export const listPolicies = async (params) => {
-  const res = await api.get('policy/manage', { params });
+  const res = await api.get("policy/manage", { params });
   return res.data;
 };
 
@@ -28,16 +31,16 @@ const buildPolicyFormData = (payload) => {
   const form = new FormData();
   Object.entries(payload).forEach(([key, value]) => {
     if (value === undefined || value === null) return;
-    if (key === 'pdfFile') {
-      if (value) form.append('pdf', value);
+    if (key === "pdfFile") {
+      if (value) form.append("pdf", value);
       return;
     }
-    if (key === 'imageFiles') {
-      (value || []).forEach((file) => form.append('images', file));
+    if (key === "imageFiles") {
+      (value || []).forEach((file) => form.append("images", file));
       return;
     }
-    if (key === 'assignment') {
-      form.append('assignment', JSON.stringify(value));
+    if (key === "assignment") {
+      form.append("assignment", JSON.stringify(value));
       return;
     }
     form.append(key, value);
@@ -46,16 +49,20 @@ const buildPolicyFormData = (payload) => {
 };
 
 export const createPolicy = async (payload) => {
-  const res = await api.post('policy/manage', buildPolicyFormData(payload), {
-    headers: { 'Content-Type': 'multipart/form-data' },
+  const res = await api.post("policy/manage", buildPolicyFormData(payload), {
+    headers: { "Content-Type": "multipart/form-data" },
   });
   return res.data;
 };
 
 export const addPolicyVersion = async ({ id, ...payload }) => {
-  const res = await api.post(`policy/manage/${id}/versions`, buildPolicyFormData(payload), {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  });
+  const res = await api.post(
+    `policy/manage/${id}/versions`,
+    buildPolicyFormData(payload),
+    {
+      headers: { "Content-Type": "multipart/form-data" },
+    },
+  );
   return res.data;
 };
 
@@ -85,22 +92,29 @@ export const getAcknowledgementReport = async (id) => {
 };
 
 export const exportAcknowledgementReportUrl = (id) =>
-  `${import.meta.env.VITE_API_URL || 'http://localhost:5000/'}policy/manage/${id}/report/export`;
+  `${NORMALIZED_BASE_URL}policy/manage/${id}/report/export`;
+
+export const exportAcknowledgementReportCsv = async (id) => {
+  const res = await api.get(`policy/manage/${id}/report/export`, {
+    responseType: "blob",
+  });
+  return res.data;
+};
 
 // ── Viewer (any role: employee, manager, admin, superadmin) ────────────────
 
 export const getGateStatus = async () => {
-  const res = await api.get('policy/me/gate-status');
+  const res = await api.get("policy/me/gate-status");
   return res.data;
 };
 
 export const getMyPolicies = async () => {
-  const res = await api.get('policy/me/list');
+  const res = await api.get("policy/me/list");
   return res.data;
 };
 
 export const getMyPendingPolicies = async () => {
-  const res = await api.get('policy/me/pending');
+  const res = await api.get("policy/me/pending");
   return res.data;
 };
 
@@ -115,9 +129,9 @@ export const acknowledgePolicy = async ({ policyId, confirm }) => {
 };
 
 export const getMyAcknowledgementHistory = async () => {
-  const res = await api.get('policy/me/acknowledgements');
+  const res = await api.get("policy/me/acknowledgements");
   return res.data;
 };
 
 export const getCertificateUrl = (policyId) =>
-  `${import.meta.env.VITE_API_URL || 'http://localhost:5000/'}policy/me/${policyId}/certificate`;
+  `${NORMALIZED_BASE_URL}policy/me/${policyId}/certificate`;
