@@ -12,16 +12,18 @@ const { getRecent, fmtLines } = require("./Logbuffer.utils");
 //   KYA HUA -> KAHAN HUA (route + code line) -> REQUEST -> ERROR MESSAGE ->
 //   KYA KAREIN -> DETAILS -> LOGS of that request -> LAST SERVER LOGS -> STACK
 //
-// - Recipients: ALERT_EMAILS env (comma separated), else the two defaults.
+// - Recipients: ALERT_EMAILS env (comma separated), else the default recipient.
 // - Same `key` is mailed at most once per cooldown (critical 15 min, others
 //   ALERT_COOLDOWN_MIN, default 60); max ALERT_MAX_PER_HOUR mails/hour.
 // - Never throws. Secrets (DB URIs, tokens, passwords) are redacted.
 // ---------------------------------------------------------------------------
-const DEFAULT_RECIPIENTS = ["ashishgangwar009@gmail.com", "muzeemsaifi88@gmail.com"];
+const DEFAULT_RECIPIENTS = ["ashishgangwar009@gmail.com"];
+const EXCLUDED_RECIPIENTS = new Set(["muzeemsaifi88@gmail.com"]);
 
 const recipients = () => {
   const raw = (process.env.ALERT_EMAILS || "").split(",").map((s) => s.trim()).filter(Boolean);
-  return raw.length ? raw : DEFAULT_RECIPIENTS;
+  const configured = raw.length ? raw : DEFAULT_RECIPIENTS;
+  return configured.filter((email) => !EXCLUDED_RECIPIENTS.has(email.toLowerCase()));
 };
 
 const cooldownMs = (severity) =>
