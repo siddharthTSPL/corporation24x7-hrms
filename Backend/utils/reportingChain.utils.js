@@ -1,10 +1,13 @@
 const Admin = require("../Models/Admin.model");
 const Manager = require("../Models/manager.model");
+const SuperAdmin = require("../Models/superadmin.model");
 const User = require("../Models/user.model");
 
 const ESCALATION_DAYS = 7;
 const ESCALATION_HOURS = ESCALATION_DAYS * 24;
+const HOP_ESCALATION_HOURS = 48;
 const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
 const ESCALATION_MS = ESCALATION_DAYS * DAY_MS;
 
 // ── Leave auto-forward schedule ──────────────────────────────────────────────
@@ -26,12 +29,14 @@ const inferParentModel = async ({ parentId, rawModel, organisation_id }) => {
   if (organisation_id && String(parentId) === String(organisation_id)) {
     return "SuperAdmin";
   }
-  const [isAdmin, isMgr] = await Promise.all([
+  const [isAdmin, isMgr, isSuperAdmin] = await Promise.all([
     Admin.exists({ _id: parentId, organisation_id }),
     Manager.exists({ _id: parentId, organisation_id }),
+    SuperAdmin.exists({ _id: parentId }),
   ]);
   if (isAdmin) return "Admin";
   if (isMgr) return "Manager";
+  if (isSuperAdmin) return "SuperAdmin";
   return null;
 };
 
@@ -67,14 +72,7 @@ const resolveNextEscalationTarget = async ({
       .select("reporting_manager reporting_manager_model")
       .lean();
 
-    if (!currentDoc) return null;
-
-    if (!currentDoc.reporting_manager) {
-      // A top-level Admin has no parent: they report straight to SuperAdmin.
-      return allowSuperAdmin && curModel === "Admin"
-        ? { handler: organisation_id, model: "SuperAdmin" }
-        : null;
-    }
+    if (!currentDoc?.reporting_manager) return null;
 
     const nextId = currentDoc.reporting_manager;
     const nextModel = await inferParentModel({
@@ -286,7 +284,9 @@ const describeEscalationWindow = (doc) =>
 module.exports = {
   ESCALATION_DAYS,
   ESCALATION_HOURS,
+  HOP_ESCALATION_HOURS,
   DAY_MS,
+  HOUR_MS,
   ESCALATION_MS,
   isWorkingStatus,
   resolveDirectReportingManager,

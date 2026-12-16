@@ -1,27 +1,33 @@
-
 const cron = require("node-cron");
 const Timesheet = require("../Models/Timesheet.model");
 const Admin = require("../Models/Admin.model");
 
 const {
-  ESCALATION_HOURS,
   resolveNextEscalationTarget,
 } = require("../utils/reportingChain.utils");
 
 const { notifyTimesheetPending } = require("../utils/Timesheetnotify.utils");
 
-const ESCALATION_HOURS_THRESHOLD = ESCALATION_HOURS;
+const INITIAL_ESCALATION_HOURS = 7 * 24; // 7 days (168 hours)
+const SUBSEQUENT_ESCALATION_HOURS = 48; // 48 hours per hop after first escalation
+
+const HOUR_MS = 60 * 60 * 1000;
 
 const PENDING_STATUSES = [
   "pending_manager",
   "pending_reporting_manager",
   "pending_coadmin",
   "pending_admin",
+  "pending_superadmin",
 ];
 
 const statusForTarget = async (target, organisation_id) => {
   if (!target || !target.model || !target.handler) {
     return null;
+  }
+
+  if (target.model === "SuperAdmin") {
+    return "pending_superadmin";
   }
 
   if (target.model === "Manager") {
@@ -48,22 +54,40 @@ const statusForTarget = async (target, organisation_id) => {
   return null;
 };
 
+const isDueForEscalation = (timesheet, nowMs) => {
+  const level = timesheet.escalation_level || 0;
+
+  if (level === 0 || !timesheet.last_escalated_at) {
+    const baseTime = timesheet.submitted_at || timesheet.handler_assigned_at;
+    if (!baseTime) return false;
+    const initialCutoffMs = nowMs - INITIAL_ESCALATION_HOURS * HOUR_MS;
+    return new Date(baseTime).getTime() <= initialCutoffMs;
+  }
+
+  const hopCutoffMs = nowMs - SUBSEQUENT_ESCALATION_HOURS * HOUR_MS;
+  return new Date(timesheet.last_escalated_at).getTime() <= hopCutoffMs;
+};
+
 const escalateStuckTimesheets = async ({ onlyId } = {}) => {
   try {
-    const cutoff = new Date(
-      Date.now() - ESCALATION_HOURS_THRESHOLD * 60 * 60 * 1000
-    );
+    const nowMs = Date.now();
+    const initialCutoff = new Date(nowMs - INITIAL_ESCALATION_HOURS * HOUR_MS);
+    const hopCutoff = new Date(nowMs - SUBSEQUENT_ESCALATION_HOURS * HOUR_MS);
 
     const query = {
       status: { $in: PENDING_STATUSES },
-      currentHandlerModel: { $in: ["Manager", "Admin"] },
+      currentHandlerModel: { $in: ["Manager", "Admin", "SuperAdmin"] },
       $or: [
         {
+          $or: [
+            { escalation_level: 0 },
+            { escalation_level: { $exists: false } },
+          ],
           last_escalated_at: null,
-          submitted_at: { $lte: cutoff },
+          submitted_at: { $lte: initialCutoff },
         },
         {
-          last_escalated_at: { $lte: cutoff },
+          last_escalated_at: { $ne: null, $lte: hopCutoff },
         },
       ],
     };
@@ -72,16 +96,23 @@ const escalateStuckTimesheets = async ({ onlyId } = {}) => {
       query._id = onlyId;
     }
 
-    const stuckTimesheets = await Timesheet.find(query);
+    const candidates = await Timesheet.find(query);
+    const stuckTimesheets = candidates.filter((ts) =>
+      isDueForEscalation(ts, nowMs),
+    );
 
     let escalatedCount = 0;
 
     for (const timesheet of stuckTimesheets) {
+      if (timesheet.currentHandlerModel === "SuperAdmin") {
+        continue;
+      }
+
       const next = await resolveNextEscalationTarget({
         currentHandlerId: timesheet.currentHandler,
         currentHandlerModel: timesheet.currentHandlerModel,
         organisation_id: timesheet.organisation_id,
-        allowSuperAdmin: false,
+        allowSuperAdmin: true,
         visited: timesheet.handlerChain || [],
       });
 
@@ -89,10 +120,7 @@ const escalateStuckTimesheets = async ({ onlyId } = {}) => {
         continue;
       }
 
-      const nextStatus = await statusForTarget(
-        next,
-        timesheet.organisation_id
-      );
+      const nextStatus = await statusForTarget(next, timesheet.organisation_id);
 
       if (!nextStatus) {
         continue;
@@ -110,9 +138,8 @@ const escalateStuckTimesheets = async ({ onlyId } = {}) => {
       timesheet.currentHandlerModel = next.model;
       timesheet.status = nextStatus;
       timesheet.approverPool = [];
-      timesheet.escalation_level =
-        (timesheet.escalation_level || 0) + 1;
-      timesheet.last_escalated_at = new Date();
+      timesheet.escalation_level = (timesheet.escalation_level || 0) + 1;
+      timesheet.last_escalated_at = new Date(nowMs);
 
       await timesheet.save();
 
@@ -126,17 +153,13 @@ const escalateStuckTimesheets = async ({ onlyId } = {}) => {
 
     if (escalatedCount > 0) {
       console.log(
-        `[Timesheet Escalation] Escalated ${escalatedCount} timesheet(s)`
+        `[Timesheet Escalation] Escalated ${escalatedCount} timesheet(s)`,
       );
     }
 
     return escalatedCount;
   } catch (error) {
-    console.error(
-      "[Timesheet Escalation] Error:",
-      error.message
-    );
-
+    console.error("[Timesheet Escalation] Error:", error.message);
     return 0;
   }
 };
@@ -147,5 +170,5 @@ cron.schedule("0 * * * *", () => {
 });
 
 module.exports = escalateStuckTimesheets;
-module.exports.ESCALATION_HOURS_THRESHOLD =
-  ESCALATION_HOURS_THRESHOLD;
+module.exports.INITIAL_ESCALATION_HOURS = INITIAL_ESCALATION_HOURS;
+module.exports.SUBSEQUENT_ESCALATION_HOURS = SUBSEQUENT_ESCALATION_HOURS;
