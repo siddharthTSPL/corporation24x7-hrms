@@ -1,5 +1,9 @@
 import React, { useState } from "react";
 import {
+  LeaveTrackerDropdown,
+  getLeaveStatusLabel,
+} from "../../components/leave/LeaveTracker";
+import {
   useShowAllLeaves,
   useAcceptLeaveByAdmin,
   useRejectLeaveByAdmin,
@@ -633,7 +637,7 @@ const TypeBadge = ({ type }) => {
   );
 };
 
-const StatusBadge = ({ status }) => {
+const StatusBadge = ({ status, label }) => {
   const m = STATUS_META[status] || {
     label: humanizeStatus(status),
     bg: "#F3F4F6",
@@ -649,7 +653,7 @@ const StatusBadge = ({ status }) => {
         className="w-1.5 h-1.5 rounded-full"
         style={{ background: m.dot }}
       />
-      {m.label}
+      {label || m.label}
     </span>
   );
 };
@@ -818,9 +822,13 @@ const LeaveCard = ({
   processingId,
   onApprove,
   onReject,
+  onAction,
   idx,
 }) => {
   const isProcessing = processingId === leave._id;
+  // Some tabs pass a single onAction(id, "accept"|"reject") instead of two callbacks.
+  const handleApprove = onApprove || (onAction ? () => onAction(leave._id, "accept") : undefined);
+  const handleReject = onReject || (onAction ? () => onAction(leave._id, "reject") : undefined);
   const days = leave.days || daysDiff(leave.startDate, leave.endDate);
   const accent = (LEAVE_META[leave.leaveType] || { accent: "#730042" }).accent;
 
@@ -848,7 +856,8 @@ const LeaveCard = ({
         />
         <div className="flex gap-1.5 flex-wrap mb-2.5">
           <TypeBadge type={leave.leaveType} />
-          <StatusBadge status={leave.status} />
+          <StatusBadge status={leave.status} label={getLeaveStatusLabel(leave)} />
+          <LeaveTrackerDropdown leave={leave} />
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-purple-50 text-[#6B1A4A]">
             {days} day{days > 1 ? "s" : ""}
           </span>
@@ -932,7 +941,7 @@ const LeaveCard = ({
 
       <div className="w-full sm:w-auto shrink-0">
         {actionable && !isTerminalStatus(leave.status) ? (
-          <ActionButtons onApprove={onApprove} onReject={onReject} />
+          <ActionButtons onApprove={handleApprove} onReject={handleReject} />
         ) : (
           <div className="flex justify-end">
             <TerminalIcon status={leave.status} />
@@ -1042,7 +1051,7 @@ const WFHCard = ({ wfh, processingId, onAction, idx, canAct = true }) => {
   );
 };
 
-const EmployeeLeavesTab = ({ leaves, isLoading, processingId }) => {
+const EmployeeLeavesTab = ({ leaves, isLoading, processingId, onAction }) => {
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
@@ -1053,8 +1062,11 @@ const EmployeeLeavesTab = ({ leaves, isLoading, processingId }) => {
 
   const FILTERS = [
     { key: "all", label: "All" },
+    { key: "pending_superadmin", label: "Awaiting Super Admin" },
     { key: "forwarded_reporting_manager", label: "Forwarded" },
+    { key: "approved_superadmin", label: "Approved (SA)" },
     { key: "approved_reporting_manager", label: "Approved" },
+    { key: "rejected_superadmin", label: "Rejected (SA)" },
     { key: "rejected_reporting_manager", label: "Rejected" },
   ];
 
@@ -1108,21 +1120,23 @@ const EmployeeLeavesTab = ({ leaves, isLoading, processingId }) => {
           {
             label: "Pending",
             val: leaves.filter(
-              (l) => l.status === "forwarded_reporting_manager",
+              (l) =>
+                l.status === "forwarded_reporting_manager" ||
+                l.status === "pending_superadmin",
             ).length,
             color: "#1D4ED8",
             bg: "linear-gradient(135deg,#EFF6FF,#DBEAFE)",
           },
           {
             label: "Approved",
-            val: leaves.filter((l) => l.status === "approved_reporting_manager")
+            val: leaves.filter((l) => l.status === "approved_reporting_manager" || l.status === "approved_superadmin")
               .length,
             color: "#14803D",
             bg: "linear-gradient(135deg,#F0FDF4,#DCFCE7)",
           },
           {
             label: "Rejected",
-            val: leaves.filter((l) => l.status === "rejected_reporting_manager")
+            val: leaves.filter((l) => l.status === "rejected_reporting_manager" || l.status === "rejected_superadmin")
               .length,
             color: "#991B1B",
             bg: "linear-gradient(135deg,#FEF2F2,#FEE2E2)",
@@ -1195,7 +1209,11 @@ const EmployeeLeavesTab = ({ leaves, isLoading, processingId }) => {
             leave={leave}
             person={leave.employee || {}}
             accentBadge={null}
-            actionable={false}
+            actionable={
+              leave.status === "pending_superadmin" &&
+              leave.directed_to_model === "SuperAdmin"
+            }
+            onAction={onAction}
             processingId={processingId}
             idx={idx}
           />
@@ -1844,6 +1862,11 @@ const SuperAdminLeaveWFH = () => {
   };
 
   const totalPending =
+    employeeLeaves.filter(
+      (l) =>
+        l.status === "pending_superadmin" &&
+        l.directed_to_model === "SuperAdmin",
+    ).length +
     adminLeaves.filter((l) => l.status === "pending_superadmin").length +
     managerLeaves.filter(
       (l) =>
@@ -2007,6 +2030,9 @@ const SuperAdminLeaveWFH = () => {
               leaves={employeeLeaves}
               isLoading={leaveLoading}
               processingId={processingId}
+              onAction={(id, action) =>
+                handleLeaveAction(id, action, "employee")
+              }
             />
           )}
           {tab === "manager" && (

@@ -9,8 +9,15 @@ const Admin = require("../Models/Admin.model");
 const {
   ESCALATION_DAYS,
   getEscalationCutoff,
+  getRepeatEscalationCutoff,
+  isLeaveEscalationDue,
+  describeEscalationWindow,
   resolveNextEscalationTarget,
 } = require("../utils/reportingChain.utils");
+const {
+  resolveHistoryActor,
+  buildAutoForwardEntry,
+} = require("../utils/leaveHistory.plugin");
 const {
   notifyLeaveForwarded,
   notifyWFHForwarded,
@@ -25,8 +32,35 @@ const isAdminCoAdmin = async (adminId, organisation_id) => {
   return doc?.reporting_manager_model === "Admin";
 };
 
-const escalateEmployeeLeaves = async (cutoff = getEscalationCutoff()) => {
-  const overdue = await Leave.find({
+// ─── Leave auto-forward ──────────────────────────────────────────────────────
+// Schedule:  1st auto-forward after 7 days with the first handler, then every
+// 48 hours with each next handler, climbing the reporting chain all the way to
+// SuperAdmin (the last stop — nothing escalates beyond SuperAdmin).
+// Employee, Manager and Admin leaves all follow the same schedule.
+
+const buildHistoryTarget = async (model, id) => resolveHistoryActor(id, model);
+
+// Status a leave takes when it lands on `next`.
+const statusForLeaveHandler = async ({
+  next,
+  curModel,
+  organisation_id,
+  fallbackStatus,
+}) => {
+  if (next.model === "SuperAdmin") return "pending_superadmin";
+  if (next.model === "Admin") {
+    if (curModel === "Admin") return "forwarded_admin";
+    return (await isAdminCoAdmin(next.handler, organisation_id))
+      ? "pending_coadmin"
+      : "pending_admin";
+  }
+  return fallbackStatus;
+};
+
+const escalateEmployeeLeaves = async () => {
+  const nowMs = Date.now();
+  const prefilter = getRepeatEscalationCutoff();
+  const candidates = await Leave.find({
     status: {
       $in: [
         "pending_manager",
@@ -37,10 +71,11 @@ const escalateEmployeeLeaves = async (cutoff = getEscalationCutoff()) => {
       ],
     },
     $or: [
-      { handler_assigned_at: { $lte: cutoff } },
-      { handler_assigned_at: null, createdAt: { $lte: cutoff } },
+      { handler_assigned_at: { $lte: prefilter } },
+      { handler_assigned_at: null, createdAt: { $lte: prefilter } },
     ],
   }).lean();
+  const overdue = candidates.filter((l) => isLeaveEscalationDue(l, nowMs));
 
   let count = 0;
   for (const leave of overdue) {
@@ -52,21 +87,23 @@ const escalateEmployeeLeaves = async (cutoff = getEscalationCutoff()) => {
       currentHandlerId: curHandler,
       currentHandlerModel: curModel,
       organisation_id: leave.organisation_id,
-      allowSuperAdmin: false,
+      allowSuperAdmin: true,
       visited: leave.handlerChain || [],
     });
     if (!next) continue;
 
-    let nextStatus = "forwarded_reporting_manager";
-    if (next.model === "Admin") {
-      if (curModel === "Admin") {
-        nextStatus = "forwarded_admin";
-      } else {
-        nextStatus = (await isAdminCoAdmin(next.handler, leave.organisation_id))
-          ? "pending_coadmin"
-          : "pending_admin";
-      }
-    }
+    const nextStatus = await statusForLeaveHandler({
+      next,
+      curModel,
+      organisation_id: leave.organisation_id,
+      fallbackStatus: "forwarded_reporting_manager",
+    });
+
+    const windowText = describeEscalationWindow(leave);
+    const [prevPerson, nextPerson] = await Promise.all([
+      resolvePerson(curModel, curHandler),
+      buildHistoryTarget(next.model, next.handler),
+    ]);
 
     const now = new Date();
     const updated = await Leave.findOneAndUpdate(
@@ -88,17 +125,24 @@ const escalateEmployeeLeaves = async (cutoff = getEscalationCutoff()) => {
             : {}),
         },
         $inc: { escalation_level: 1 },
-        $push: { handlerChain: curHandler },
+        $push: {
+          handlerChain: curHandler,
+          statusHistory: buildAutoForwardEntry({
+            from: prevPerson,
+            to: nextPerson,
+            windowText,
+            status: nextStatus,
+          }),
+        },
       },
       { new: true },
     );
 
     if (updated) {
       count += 1;
-      const prevPerson = await resolvePerson(curModel, curHandler);
       notifyLeaveForwarded({
         requesterName: leave.applicantName || "An employee",
-        forwardedByName: `${prevPerson?.name || "Previous manager"} (Auto-escalated after ${ESCALATION_DAYS} days)`,
+        forwardedByName: `${prevPerson?.name || "Previous approver"} (Auto-forwarded after ${windowText})`,
         handlerModel: next.model,
         handlerId: next.handler,
         leaveType: leave.leaveType,
@@ -112,8 +156,10 @@ const escalateEmployeeLeaves = async (cutoff = getEscalationCutoff()) => {
   return count;
 };
 
-const escalateManagerLeaves = async (cutoff = getEscalationCutoff()) => {
-  const overdue = await ManagerLeave.find({
+const escalateManagerLeaves = async () => {
+  const nowMs = Date.now();
+  const prefilter = getRepeatEscalationCutoff();
+  const candidates = await ManagerLeave.find({
     status: {
       $in: [
         "pending_reporting_manager",
@@ -124,10 +170,11 @@ const escalateManagerLeaves = async (cutoff = getEscalationCutoff()) => {
     },
     directed_to_model: { $in: ["Manager", "Admin"] },
     $or: [
-      { handler_assigned_at: { $lte: cutoff } },
-      { handler_assigned_at: null, createdAt: { $lte: cutoff } },
+      { handler_assigned_at: { $lte: prefilter } },
+      { handler_assigned_at: null, createdAt: { $lte: prefilter } },
     ],
   }).lean();
+  const overdue = candidates.filter((l) => isLeaveEscalationDue(l, nowMs));
 
   let count = 0;
   for (const leave of overdue) {
@@ -137,21 +184,23 @@ const escalateManagerLeaves = async (cutoff = getEscalationCutoff()) => {
       currentHandlerId: leave.directed_to,
       currentHandlerModel: leave.directed_to_model,
       organisation_id: leave.organisation_id,
-      allowSuperAdmin: false,
+      allowSuperAdmin: true,
       visited: leave.handlerChain || [],
     });
     if (!next) continue;
 
-    let nextStatus = "pending_reporting_manager";
-    if (next.model === "Admin") {
-      if (leave.directed_to_model === "Admin") {
-        nextStatus = "forwarded_admin";
-      } else {
-        nextStatus = (await isAdminCoAdmin(next.handler, leave.organisation_id))
-          ? "pending_coadmin"
-          : "pending_admin";
-      }
-    }
+    const nextStatus = await statusForLeaveHandler({
+      next,
+      curModel: leave.directed_to_model,
+      organisation_id: leave.organisation_id,
+      fallbackStatus: "pending_reporting_manager",
+    });
+
+    const windowText = describeEscalationWindow(leave);
+    const [prevPerson, nextPerson] = await Promise.all([
+      resolvePerson(leave.directed_to_model, leave.directed_to),
+      buildHistoryTarget(next.model, next.handler),
+    ]);
 
     const now = new Date();
     const updated = await ManagerLeave.findOneAndUpdate(
@@ -173,17 +222,24 @@ const escalateManagerLeaves = async (cutoff = getEscalationCutoff()) => {
             : {}),
         },
         $inc: { escalation_level: 1 },
-        $push: { handlerChain: leave.directed_to },
+        $push: {
+          handlerChain: leave.directed_to,
+          statusHistory: buildAutoForwardEntry({
+            from: prevPerson,
+            to: nextPerson,
+            windowText,
+            status: nextStatus,
+          }),
+        },
       },
       { new: true },
     );
 
     if (updated) {
       count += 1;
-      const prevPerson = await resolvePerson(leave.directed_to_model, leave.directed_to);
       notifyLeaveForwarded({
         requesterName: leave.applicantName || "A manager",
-        forwardedByName: `${prevPerson?.name || "Previous manager"} (Auto-escalated after ${ESCALATION_DAYS} days)`,
+        forwardedByName: `${prevPerson?.name || "Previous approver"} (Auto-forwarded after ${windowText})`,
         handlerModel: next.model,
         handlerId: next.handler,
         leaveType: leave.leaveType,
@@ -197,14 +253,17 @@ const escalateManagerLeaves = async (cutoff = getEscalationCutoff()) => {
   return count;
 };
 
-const escalateAdminLeaves = async (cutoff = getEscalationCutoff()) => {
-  const overdue = await AdminLeave.find({
+const escalateAdminLeaves = async () => {
+  const nowMs = Date.now();
+  const prefilter = getRepeatEscalationCutoff();
+  const candidates = await AdminLeave.find({
     status: "pending_reporting_manager",
     $or: [
-      { handler_assigned_at: { $lte: cutoff } },
-      { handler_assigned_at: null, createdAt: { $lte: cutoff } },
+      { handler_assigned_at: { $lte: prefilter } },
+      { handler_assigned_at: null, createdAt: { $lte: prefilter } },
     ],
   }).lean();
+  const overdue = candidates.filter((l) => isLeaveEscalationDue(l, nowMs));
 
   let count = 0;
   for (const leave of overdue) {
@@ -223,10 +282,21 @@ const escalateAdminLeaves = async (cutoff = getEscalationCutoff()) => {
       currentHandlerId: curHandler,
       currentHandlerModel: curModel,
       organisation_id: leave.organisation_id,
-      allowSuperAdmin: false,
+      allowSuperAdmin: true,
       visited: leave.handlerChain || [],
     });
     if (!next) continue;
+
+    // Reaching SuperAdmin flips the status; between Managers/Admins an admin
+    // leave keeps "pending_reporting_manager" (existing behaviour).
+    const nextStatus =
+      next.model === "SuperAdmin" ? "pending_superadmin" : leave.status;
+
+    const windowText = describeEscalationWindow(leave);
+    const [prevPerson, nextPerson] = await Promise.all([
+      resolvePerson(curModel, curHandler),
+      buildHistoryTarget(next.model, next.handler),
+    ]);
 
     const now = new Date();
     const updated = await AdminLeave.findOneAndUpdate(
@@ -239,21 +309,29 @@ const escalateAdminLeaves = async (cutoff = getEscalationCutoff()) => {
         $set: {
           directed_to: next.handler,
           directed_to_model: next.model,
+          status: nextStatus,
           handler_assigned_at: now,
           last_escalated_at: now,
         },
         $inc: { escalation_level: 1 },
-        $push: { handlerChain: curHandler },
+        $push: {
+          handlerChain: curHandler,
+          statusHistory: buildAutoForwardEntry({
+            from: prevPerson,
+            to: nextPerson,
+            windowText,
+            status: nextStatus,
+          }),
+        },
       },
       { new: true },
     );
 
     if (updated) {
       count += 1;
-      const prevPerson = await resolvePerson(curModel, curHandler);
       notifyLeaveForwarded({
         requesterName: leave.applicantName || "An admin",
-        forwardedByName: `${prevPerson?.name || "Previous manager"} (Auto-escalated after ${ESCALATION_DAYS} days)`,
+        forwardedByName: `${prevPerson?.name || "Previous approver"} (Auto-forwarded after ${windowText})`,
         handlerModel: next.model,
         handlerId: next.handler,
         leaveType: leave.leaveType,
@@ -485,9 +563,9 @@ const escalateAllPendingRequests = async (cutoff = getEscalationCutoff()) => {
   try {
     const [empLeaves, mgrLeaves, admLeaves, wfhs, claims, overtimes] =
       await Promise.all([
-        escalateEmployeeLeaves(cutoff),
-        escalateManagerLeaves(cutoff),
-        escalateAdminLeaves(cutoff),
+        escalateEmployeeLeaves(),
+        escalateManagerLeaves(),
+        escalateAdminLeaves(),
         escalateWfhRequests(cutoff),
         escalateReimbursements(cutoff),
         escalateOvertimeRequests(cutoff),

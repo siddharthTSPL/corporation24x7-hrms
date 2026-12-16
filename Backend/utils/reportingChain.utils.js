@@ -7,6 +7,16 @@ const ESCALATION_HOURS = ESCALATION_DAYS * 24;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const ESCALATION_MS = ESCALATION_DAYS * DAY_MS;
 
+// ── Leave auto-forward schedule ──────────────────────────────────────────────
+// 1st auto-forward : after 7 days with the first handler
+// every later hop  : after 48 hours with the current handler
+// (a request that was already forwarded — manually or automatically — counts as "later")
+const ESCALATION_FIRST_DAYS = 7;
+const ESCALATION_REPEAT_HOURS = 48;
+const HOUR_MS = 60 * 60 * 1000;
+const ESCALATION_FIRST_MS = ESCALATION_FIRST_DAYS * DAY_MS;
+const ESCALATION_REPEAT_MS = ESCALATION_REPEAT_HOURS * HOUR_MS;
+
 const isWorkingStatus = (doc) =>
   !doc?.working_status || doc.working_status === "working";
 
@@ -57,7 +67,14 @@ const resolveNextEscalationTarget = async ({
       .select("reporting_manager reporting_manager_model")
       .lean();
 
-    if (!currentDoc?.reporting_manager) return null;
+    if (!currentDoc) return null;
+
+    if (!currentDoc.reporting_manager) {
+      // A top-level Admin has no parent: they report straight to SuperAdmin.
+      return allowSuperAdmin && curModel === "Admin"
+        ? { handler: organisation_id, model: "SuperAdmin" }
+        : null;
+    }
 
     const nextId = currentDoc.reporting_manager;
     const nextModel = await inferParentModel({
@@ -68,7 +85,9 @@ const resolveNextEscalationTarget = async ({
     if (!nextModel) return null;
 
     if (nextModel === "SuperAdmin") {
-      return allowSuperAdmin ? { handler: nextId, model: "SuperAdmin" } : null;
+      return allowSuperAdmin
+        ? { handler: organisation_id, model: "SuperAdmin" }
+        : null;
     }
 
     if (seen.has(String(nextId))) return null;
@@ -241,6 +260,29 @@ const resolveDirectReportingManager = async ({
 const getEscalationCutoff = (days = ESCALATION_DAYS) =>
   new Date(Date.now() - days * DAY_MS);
 
+// Cutoff for the *shorter* (48h) window. Used to pre-filter candidates in
+// Mongo; the exact 7-day / 48-hour decision is made per document by
+// isLeaveEscalationDue().
+const getRepeatEscalationCutoff = (hours = ESCALATION_REPEAT_HOURS) =>
+  new Date(Date.now() - hours * HOUR_MS);
+
+const hasBeenForwarded = (doc) =>
+  (doc?.escalation_level || 0) > 0 || (doc?.handlerChain?.length || 0) > 0;
+
+const getLeaveEscalationThresholdMs = (doc) =>
+  hasBeenForwarded(doc) ? ESCALATION_REPEAT_MS : ESCALATION_FIRST_MS;
+
+const isLeaveEscalationDue = (doc, now = Date.now()) => {
+  const since = new Date(doc?.handler_assigned_at || doc?.createdAt).getTime();
+  if (!Number.isFinite(since)) return false;
+  return now - since >= getLeaveEscalationThresholdMs(doc);
+};
+
+const describeEscalationWindow = (doc) =>
+  hasBeenForwarded(doc)
+    ? `${ESCALATION_REPEAT_HOURS} hours`
+    : `${ESCALATION_FIRST_DAYS} days`;
+
 module.exports = {
   ESCALATION_DAYS,
   ESCALATION_HOURS,
@@ -250,4 +292,13 @@ module.exports = {
   resolveDirectReportingManager,
   resolveNextEscalationTarget,
   getEscalationCutoff,
+  ESCALATION_FIRST_DAYS,
+  ESCALATION_REPEAT_HOURS,
+  ESCALATION_FIRST_MS,
+  ESCALATION_REPEAT_MS,
+  getRepeatEscalationCutoff,
+  hasBeenForwarded,
+  getLeaveEscalationThresholdMs,
+  isLeaveEscalationDue,
+  describeEscalationWindow,
 };
