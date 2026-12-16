@@ -47,6 +47,10 @@ import {
   useJobById,
   useTimesheetDetailedReport,
 } from "../../auth/server-state/timesheet/timesheet.hook";
+import {
+  TimesheetTrackerDropdown,
+  getTimesheetStatusLabel,
+} from "./TimesheetTracker";
 import { FixRequestsInbox } from "./FixRequest";
 import { useGetAllDepartments } from "../../auth/server-state/department/department.hook";
 
@@ -591,7 +595,7 @@ function TorchXLogo() {
   );
 }
 
-function Badge({ status }) {
+function Badge({ status, label }) {
   const s = STATUS_STYLE[status] || {
     tw: "text-gray-600 bg-gray-100 border-gray-200",
     dot: "bg-gray-400",
@@ -602,7 +606,7 @@ function Badge({ status }) {
       className={`${s.tw} inline-flex items-center gap-1.5 rounded-md border text-[11px] font-bold px-2 py-1 whitespace-nowrap shrink-0`}
     >
       <span className={`w-1.5 h-1.5 rounded-full ${s.dot} shrink-0`} />
-      {s.label}
+      {label || s.label}
     </span>
   );
 }
@@ -1723,7 +1727,8 @@ function SheetDetailModal({ person, onClose }) {
                 <span className="text-[12px] font-bold text-gray-900">
                   {fmtDate(ts.week_start)} — {fmtDate(ts.week_end)}
                 </span>
-                <Badge status={ts.status} />
+                <Badge status={ts.status} label={getTimesheetStatusLabel(ts)} />
+                <TimesheetTrackerDropdown timesheet={ts} showLabel={false} />
               </div>
               <div className="flex items-center gap-4 flex-wrap text-[11px]">
                 <span className="text-gray-500">
@@ -1800,8 +1805,8 @@ function JobDetailModal({ jobId, open, onClose }) {
                 {job.assigned_to_info?.model === "User"
                   ? "Employee"
                   : job.assigned_to_info?.role ||
-                  job.assigned_to_info?.model ||
-                  ""}
+                    job.assigned_to_info?.model ||
+                    ""}
               </div>
             </div>
             <div className="bg-gray-50/80 ring-1 ring-gray-100 rounded-xl p-3 min-w-0">
@@ -1815,8 +1820,8 @@ function JobDetailModal({ jobId, open, onClose }) {
                 {job.assigned_by_info?.model === "User"
                   ? "Employee"
                   : job.assigned_by_info?.role ||
-                  job.assigned_by_info?.model ||
-                  ""}
+                    job.assigned_by_info?.model ||
+                    ""}
               </div>
             </div>
             <div className="bg-gray-50/80 ring-1 ring-gray-100 rounded-xl p-3 min-w-0">
@@ -2439,8 +2444,8 @@ export default function AdminTimesheet() {
     );
   });
   const isWeekSubmitted =
-    currentWeekSheet && !["draft", "rejected"].includes(currentWeekSheet.status);
-
+    currentWeekSheet &&
+    !["draft", "rejected"].includes(currentWeekSheet.status);
 
   const { data: approvalsData, refetch: refetchApprovals } =
     usePendingApprovals();
@@ -2537,8 +2542,8 @@ export default function AdminTimesheet() {
   const slotParams = (i) =>
     reportView === "monthly"
       ? buildReportParams({
-        week_start: monthWeekStarts[i] ?? monthWeekStarts[0],
-      })
+          week_start: monthWeekStarts[i] ?? monthWeekStarts[0],
+        })
       : reportParams;
   const rep0 = useTimesheetDetailedReport(slotParams(0));
   const rep1 = useTimesheetDetailedReport(slotParams(1));
@@ -3345,7 +3350,14 @@ export default function AdminTimesheet() {
                                   {fmtDuration(ts.billable_minutes)} billable
                                 </Chip>
                               )}
-                              <Badge status={ts.status} />
+                              <Badge
+                                status={ts.status}
+                                label={getTimesheetStatusLabel(ts)}
+                              />
+                              <TimesheetTrackerDropdown
+                                timesheet={ts}
+                                showLabel={false}
+                              />
                             </div>
                             {ts.total_billed_amount > 0 && (
                               <div className="text-[13px] font-semibold text-emerald-600 mt-2">
@@ -3355,32 +3367,32 @@ export default function AdminTimesheet() {
                           </div>
                         </div>
                         <div className="flex gap-2 flex-wrap shrink-0">
-  {/* Approve */}
-  <Btn
-    variant="success"
-    onClick={() =>
-      approveTS.mutate(
-        {
-          timesheetId: ts._id,
-          remarks: "Approved by Admin",
-        },
-        { onSuccess: refetchApprovals },
-      )
-    }
-    className="flex-1 sm:flex-none"
-  >
-    Approve
-  </Btn>
+                          {/* Approve */}
+                          <Btn
+                            variant="success"
+                            onClick={() =>
+                              approveTS.mutate(
+                                {
+                                  timesheetId: ts._id,
+                                  remarks: "Approved by Admin",
+                                },
+                                { onSuccess: refetchApprovals },
+                              )
+                            }
+                            className="flex-1 sm:flex-none"
+                          >
+                            Approve
+                          </Btn>
 
-  {/* Reject */}
-  <Btn
-    variant="danger"
-    onClick={() => setRejectModal({ open: true, ts })}
-    className="flex-1 sm:flex-none"
-  >
-    Reject
-  </Btn>
-</div>
+                          {/* Reject */}
+                          <Btn
+                            variant="danger"
+                            onClick={() => setRejectModal({ open: true, ts })}
+                            className="flex-1 sm:flex-none"
+                          >
+                            Reject
+                          </Btn>
+                        </div>
                         {/* <div className="flex gap-2 flex-wrap shrink-0">
                           <Btn
                             variant="success"
@@ -3486,8 +3498,8 @@ export default function AdminTimesheet() {
                                   {row.name
                                     ? row.name.slice(0, 2).toUpperCase()
                                     : String(row.person)
-                                      .slice(-2)
-                                      .toUpperCase()}
+                                        .slice(-2)
+                                        .toUpperCase()}
                                 </div>
                                 <div className="min-w-0">
                                   <div className="text-[13px] font-semibold text-gray-900 truncate">
@@ -3733,10 +3745,11 @@ export default function AdminTimesheet() {
                   <div className="flex justify-end">
                     {isWeekSubmitted ? (
                       <div
-                        className={`px-4 py-2.5 rounded-xl text-sm font-semibold border ${currentWeekSheet.status === "approved"
+                        className={`px-4 py-2.5 rounded-xl text-sm font-semibold border ${
+                          currentWeekSheet.status === "approved"
                             ? "bg-green-50 text-green-700 border-green-200"
                             : "bg-amber-50 text-amber-700 border-amber-200"
-                          }`}
+                        }`}
                       >
                         {currentWeekSheet.status === "approved"
                           ? "✓ Approved"
@@ -3749,10 +3762,7 @@ export default function AdminTimesheet() {
                             { week_start: weekStart },
                             {
                               onSuccess: async () => {
-                                await Promise.all([
-                                  refetchTS(),
-                                  refetchWeek(),
-                                ]);
+                                await Promise.all([refetchTS(), refetchWeek()]);
                               },
                             },
                           )
@@ -3768,7 +3778,6 @@ export default function AdminTimesheet() {
                       </Btn>
                     )}
                   </div>
-
                 </div>
               </div>
             </div>
@@ -3805,7 +3814,14 @@ export default function AdminTimesheet() {
                           Week of {fmtDate(ts.week_start)}
                         </div>
                         <div className="flex gap-1.5 flex-wrap items-center">
-                          <Badge status={ts.status} />
+                          <Badge
+                            status={ts.status}
+                            label={getTimesheetStatusLabel(ts)}
+                          />
+                          <TimesheetTrackerDropdown
+                            timesheet={ts}
+                            showLabel={false}
+                          />
                           <Chip color="brand">
                             {fmtDuration(ts.total_minutes)}
                           </Chip>

@@ -134,6 +134,14 @@ const escalateStuckTimesheets = async ({ onlyId } = {}) => {
         timesheet.handlerChain.push(timesheet.currentHandler);
       }
 
+      // Tell the history plugin this hop was automatic (shows "Auto-forwarded").
+      timesheet.$locals.autoForward = {
+        windowText:
+          (timesheet.escalation_level || 0) === 0
+            ? `${INITIAL_ESCALATION_HOURS / 24} days`
+            : `${SUBSEQUENT_ESCALATION_HOURS} hours`,
+      };
+
       timesheet.currentHandler = next.handler;
       timesheet.currentHandlerModel = next.model;
       timesheet.status = nextStatus;
