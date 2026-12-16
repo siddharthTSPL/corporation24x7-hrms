@@ -547,6 +547,7 @@ const applyleave = async (req, res, next) => {
         "rejected_manager",
         "rejected_reporting_manager",
         "rejected_admin",
+        "rejected_superadmin",
       ],
     },
     startDate: { $lte: end },

@@ -61,9 +61,8 @@ const timesheetSchema = new mongoose.Schema(
     },
 
     // When the current approver received this timesheet. Set automatically by
-    // the pre-save hook below whenever currentHandler changes. The 5-day
-    // escalation to SuperAdmin (automatic/Timesheetescalation.js) counts from
-    // this date.
+    // the pre-save hook below whenever currentHandler changes. Initial escalation
+    // starts after 7 days, then escalates every 48 hours up to SuperAdmin.
     handler_assigned_at: { type: Date, default: null },
 
     handlerChain: [
@@ -129,7 +128,7 @@ timesheetSchema.index({ organisation_id: 1, status: 1 });
 timesheetSchema.index({ organisation_id: 1, approverPool: 1, status: 1 });
 timesheetSchema.index({ status: 1, last_escalated_at: 1 });
 
-// Start the 5-day clock whenever a (new) approver is assigned: on submit, when
+// Start the approval clock whenever a (new) approver is assigned: on submit, when
 // a manager approves/forwards to the next approver, and on escalation.
 timesheetSchema.pre("save", function () {
   if (this.isModified("currentHandler") && this.currentHandler) {

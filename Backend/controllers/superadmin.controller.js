@@ -2624,6 +2624,71 @@ const acceptleavebyadmin = async (req, res, next) => {
   const { leaveFor } = req.query;
   const organisation_id = req.superAdmin._id;
 
+  // Employee leaves reach SuperAdmin when an Admin forwards them or when they
+  // are auto-forwarded after the escalation window.
+  if (leaveFor === "employee") {
+    const leave = await Leave.findOne({
+      _id: id,
+      organisation_id,
+      status: "pending_superadmin",
+      directed_to_model: "SuperAdmin",
+    });
+    if (!leave)
+      return next(
+        Object.assign(new Error("Pending employee leave not found"), {
+          statusCode: 404,
+        }),
+      );
+
+    if (leave.leaveType === "ml") {
+      const leaveBalance = await LeaveBalance.findOne({
+        employee: leave.employee,
+        organisation_id,
+      });
+      if (leaveBalance) {
+        const start = new Date(leave.startDate);
+        const end = new Date(start);
+        end.setDate(end.getDate() + 181);
+        leaveBalance.mlStartDate = start;
+        leaveBalance.mlEndDate = end;
+        await leaveBalance.save();
+      }
+    }
+
+    leave.status = "approved_superadmin";
+    leave.approvedBy = req.superAdmin._id;
+    leave.approvedByModel = "SuperAdmin";
+    leave.remarks = req.body?.remarks || "Approved by SuperAdmin";
+    await leave.save();
+
+    try {
+      await processLeaveDeduction(leave);
+    } catch (deductionError) {
+      console.error(
+        "Leave approved but balance deduction failed:",
+        deductionError.message,
+      );
+    }
+
+    notifyLeaveDecision({
+      recipientModel: "User",
+      recipientId: leave.employee,
+      leaveType: leave.leaveType,
+      startDate: leave.startDate,
+      endDate: leave.endDate,
+      days: leave.days,
+      decision: "approved",
+      decidedByName:
+        `${req.superAdmin.f_name || ""} ${req.superAdmin.l_name || ""}`.trim() ||
+        "SuperAdmin",
+      remarks: leave.remarks,
+    });
+
+    return res
+      .status(200)
+      .json({ message: "Employee leave approved successfully", leave });
+  }
+
   // Direct-to-SuperAdmin Managers can submit leaves directly to SuperAdmin.
   if (leaveFor === "manager") {
     const leave = await ManagerLeave.findOne({
@@ -2731,6 +2796,46 @@ const rejectleavebyadmin = async (req, res, next) => {
   const { id } = req.params;
   const { leaveFor } = req.query;
   const organisation_id = req.superAdmin._id;
+
+  if (leaveFor === "employee") {
+    const leave = await Leave.findOne({
+      _id: id,
+      organisation_id,
+      status: "pending_superadmin",
+      directed_to_model: "SuperAdmin",
+    });
+    if (!leave)
+      return next(
+        Object.assign(new Error("Pending employee leave not found"), {
+          statusCode: 404,
+        }),
+      );
+
+    leave.status = "rejected_superadmin";
+    leave.rejectedBy = req.superAdmin._id;
+    leave.rejectedByModel = "SuperAdmin";
+    leave.remarks = req.body?.remarks || "Rejected by SuperAdmin";
+    leave.deleteAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    await leave.save();
+
+    notifyLeaveDecision({
+      recipientModel: "User",
+      recipientId: leave.employee,
+      leaveType: leave.leaveType,
+      startDate: leave.startDate,
+      endDate: leave.endDate,
+      days: leave.days,
+      decision: "rejected",
+      decidedByName:
+        `${req.superAdmin.f_name || ""} ${req.superAdmin.l_name || ""}`.trim() ||
+        "SuperAdmin",
+      remarks: leave.remarks,
+    });
+
+    return res
+      .status(200)
+      .json({ message: "Employee leave rejected successfully", leave });
+  }
 
   if (leaveFor === "manager") {
     const leave = await ManagerLeave.findOne({

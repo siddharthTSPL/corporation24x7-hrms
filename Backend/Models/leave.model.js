@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { leaveHistoryPlugin } = require("../utils/leaveHistory.plugin");
 
 const leaveSchema = new mongoose.Schema({
   organisation_id: {
@@ -63,6 +64,9 @@ const leaveSchema = new mongoose.Schema({
       "forwarded_admin",
       "approved_admin",
       "rejected_admin",
+      "pending_superadmin",
+      "approved_superadmin",
+      "rejected_superadmin",
     ],
     default: "pending_manager",
   },
@@ -72,7 +76,7 @@ const leaveSchema = new mongoose.Schema({
   },
   directed_to_model: {
     type: String,
-    enum: ["Manager", "Admin"],
+    enum: ["Manager", "Admin", "SuperAdmin"],
   },
   handlerChain: [{ type: mongoose.Schema.Types.ObjectId }],
   handler_assigned_at: { type: Date, default: Date.now },
@@ -83,12 +87,17 @@ const leaveSchema = new mongoose.Schema({
   forwardedBy: { type: mongoose.Schema.Types.ObjectId, ref: "Admin", default: null },
   forwardedByModel: { type: String, enum: ["Admin"], default: null },
   approvedBy: { type: mongoose.Schema.Types.ObjectId },
-  approvedByModel: { type: String, enum: ["Manager", "Admin"] },
+  approvedByModel: { type: String, enum: ["Manager", "Admin", "SuperAdmin"] },
   rejectedBy: { type: mongoose.Schema.Types.ObjectId },
-  rejectedByModel: { type: String, enum: ["Manager", "Admin"] },
+  rejectedByModel: { type: String, enum: ["Manager", "Admin", "SuperAdmin"] },
   remarks: { type: String },
   createdAt: { type: Date, default: Date.now },
   deleteAt: { type: Date, default: null, index: { expires: 0 } },
+});
+
+leaveSchema.plugin(leaveHistoryPlugin, {
+  applicantField: "employee",
+  applicantModel: "User",
 });
 
 leaveSchema.index({ employee: 1, status: 1 });

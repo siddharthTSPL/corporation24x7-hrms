@@ -11,8 +11,8 @@ const DAY = 24 * 60 * 60 * 1000;
 
 // Same approved-status lists the leave-aware reconcile / history use.
 const ROLE_CONFIG = {
-  employee: { LeaveModel: Leave, leaveField: "employee", approved: ["approved_manager", "approved_reporting_manager", "approved_admin"] },
-  manager: { LeaveModel: ManagerLeave, leaveField: "manager", approved: ["approved_reporting_manager", "approved_admin"] },
+  employee: { LeaveModel: Leave, leaveField: "employee", approved: ["approved_manager", "approved_reporting_manager", "approved_admin", "approved_superadmin"] },
+  manager: { LeaveModel: ManagerLeave, leaveField: "manager", approved: ["approved_reporting_manager", "approved_admin", "approved_superadmin"] },
   admin: { LeaveModel: AdminLeave, leaveField: "admin", approved: ["approved_reporting_manager", "approved_superadmin"] },
 };
 

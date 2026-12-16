@@ -39,7 +39,7 @@ const hasApprovedLeave = async (employeeId, date, role, { excludeLwp = false } =
   if (role === "manager") {
     leave = await ManagerLeave.findOne({
       manager: id,
-      status: { $in: ["approved_reporting_manager", "approved_admin"] },
+      status: { $in: ["approved_reporting_manager", "approved_admin", "approved_superadmin"] },
       startDate: { $lte: checkDate },
       endDate:   { $gte: checkDate },
       ...leaveTypeFilter,
@@ -55,7 +55,7 @@ const hasApprovedLeave = async (employeeId, date, role, { excludeLwp = false } =
   } else {
     leave = await Leave.findOne({
       employee: id,
-      status: { $in: ["approved_manager", "approved_reporting_manager", "approved_admin"] },
+      status: { $in: ["approved_manager", "approved_reporting_manager", "approved_admin", "approved_superadmin"] },
       startDate: { $lte: checkDate },
       endDate:   { $gte: checkDate },
       ...leaveTypeFilter,

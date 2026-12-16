@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { leaveHistoryPlugin } = require("../utils/leaveHistory.plugin");
 
 const managerLeaveSchema = new mongoose.Schema({
   organisation_id: {
@@ -127,6 +128,11 @@ const managerLeaveSchema = new mongoose.Schema({
     default: null,
     index: { expires: 0 },
   },
+});
+
+managerLeaveSchema.plugin(leaveHistoryPlugin, {
+  applicantField: "manager",
+  applicantModel: "Manager",
 });
 
 managerLeaveSchema.index({ manager: 1, status: 1 });

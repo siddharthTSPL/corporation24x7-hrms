@@ -1,6 +1,11 @@
 import React, { useRef, useState } from "react";
 import { useGetMeAdmin } from "../../auth/server-state/adminauth/adminauth.hook";
 import {
+  LeaveTrackerDropdown,
+  LeaveTrackerTimeline,
+  getLeaveStatusLabel,
+} from "../../components/leave/LeaveTracker";
+import {
   useGetForwardedLeaves,
   useAcceptLeave,
   useRejectLeave,
@@ -66,6 +71,9 @@ const LEAVE_STATUS_META = {
   pending_reporting_manager:   { bg: "#FFFBEB", color: "#92400E", dot: "#F59E0B" },
   pending_admin:               { bg: "#FFFBEB", color: "#92400E", dot: "#F59E0B" },
   pending_coadmin:             { bg: "#F5F3FF", color: "#6D28D9", dot: "#8B5CF6" },
+  pending_superadmin:          { bg: "#FFFBEB", color: "#92400E", dot: "#F59E0B" },
+  approved_superadmin:         { bg: "#F0FDF4", color: "#14803D", dot: "#22C55E" },
+  rejected_superadmin:         { bg: "#FEF2F2", color: "#991B1B", dot: "#EF4444" },
 };
 
 const WFH_STATUS_META = {
@@ -362,7 +370,7 @@ const LeaveActionModal = ({ dialog, onClose, onConfirm }) => {
   );
 };
 
-const StatusBadge = ({ status, meta = LEAVE_STATUS_META }) => {
+const StatusBadge = ({ status, meta = LEAVE_STATUS_META, label }) => {
   const m = meta[status] || { bg: "#F3F4F6", color: "#374151", dot: "#9CA3AF" };
   return (
     <span
@@ -370,7 +378,7 @@ const StatusBadge = ({ status, meta = LEAVE_STATUS_META }) => {
       style={{ background: m.bg, color: m.color }}
     >
       <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: m.dot }} />
-      {humanStatus(status)}
+      <span className="truncate max-w-[220px]" title={label || humanStatus(status)}>{label || humanStatus(status)}</span>
     </span>
   );
 };
@@ -420,89 +428,14 @@ const FormField = ({ label, error, children }) => (
   </div>
 );
 
-const buildTimeline = (leave) => {
-  const steps = [];
-  const status = leave.status || "";
-  steps.push({ label: "Applied", desc: "Leave request submitted", date: leave.createdAt, done: true, color: "#8B3A8A" });
-  const isApprovedByManager = ["approved_manager","forwarded_admin","forwarded_reporting_manager","pending_coadmin","approved_admin","rejected_admin","approved_reporting_manager","rejected_reporting_manager"].includes(status);
-  const isRejectedByManager = status === "rejected_manager";
-  const isPendingManager    = status === "pending_manager";
-  if (isPendingManager) {
-    steps.push({ label: "Manager Review", desc: "Awaiting manager decision", date: null, done: false, pending: true, color: "#F59E0B" });
-  } else if (isRejectedByManager) {
-    steps.push({ label: "Manager Review", desc: "Rejected by manager", date: leave.updatedAt, done: true, color: "#EF4444" });
-  } else if (isApprovedByManager && leave.applicantRole !== "Manager") {
-    steps.push({ label: "Manager Review", desc: "Approved by manager", date: leave.updatedAt, done: true, color: "#22C55E" });
-  }
-  const isCoadminPending = status === "pending_coadmin";
-  const isAdminPending  = ["forwarded_admin","forwarded_reporting_manager","pending_admin","pending_reporting_manager"].includes(status);
-  const isAdminApproved = ["approved_admin","approved_reporting_manager"].includes(status);
-  const isAdminRejected = ["rejected_admin","rejected_reporting_manager"].includes(status);
-  if (isCoadminPending) {
-    steps.push({ label: "Co-Admin Review", desc: "Awaiting Co-Admin decision", date: null, done: false, pending: true, color: "#8B5CF6" });
-  } else if (status === "forwarded_admin") {
-    steps.push({ label: "Co-Admin Review", desc: "Forwarded to reporting Admin", date: leave.updatedAt, done: true, color: "#8B5CF6" });
-    steps.push({ label: "Admin Review", desc: "Awaiting Admin approval", date: null, done: false, pending: true, color: "#F59E0B" });
-  } else if (isAdminPending) {
-    steps.push({ label: "Admin Review", desc: "Awaiting admin approval", date: null, done: false, pending: true, color: "#F59E0B" });
-  } else if (isAdminApproved) {
-    steps.push({ label: "Admin Review", desc: "Approved by admin", date: leave.updatedAt, done: true, color: "#22C55E" });
-    steps.push({ label: "Completed", desc: "Leave has been approved", date: leave.updatedAt, done: true, color: "#22C55E" });
-  } else if (isAdminRejected) {
-    steps.push({ label: "Admin Review", desc: "Rejected by admin", date: leave.updatedAt, done: true, color: "#EF4444" });
-  }
-  return steps;
-};
-
-const LeaveTimeline = ({ leave }) => {
-  const steps = buildTimeline(leave);
-  return (
-    <div className="mt-3 pt-3" style={{ borderTop: "1px dashed #EDE6F5" }}>
-      <div className="text-[10px] sm:text-[11px] font-semibold text-[#9B8BAE] uppercase tracking-[0.5px] mb-3">
-        Application Timeline
-      </div>
-      <div className="flex flex-col">
-        {steps.map((step, i) => (
-          <div key={i} className="flex gap-2.5 sm:gap-3 relative">
-            <div className="flex flex-col items-center w-4 sm:w-[18px]">
-              <div
-                className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full flex-shrink-0 mt-1 relative z-10"
-                style={{
-                  background: step.done ? step.color : "#E0D0F0",
-                  border: step.pending ? `2px solid ${step.color}` : "none",
-                  animation: step.pending ? "pulse 1.5s ease infinite" : "none",
-                }}
-              />
-              {i < steps.length - 1 && (
-                <div
-                  className="flex-1 w-0.5 mt-0.5"
-                  style={{ background: "linear-gradient(180deg,#E0D0F0,#F0EAF8)", minHeight: 20 }}
-                />
-              )}
-            </div>
-            <div className={`flex-1 min-w-0 ${i < steps.length - 1 ? "pb-3 sm:pb-4" : ""}`}>
-              <div className="flex items-center gap-2 flex-wrap">
-                <span
-                  className="text-[11px] sm:text-[12px] font-semibold"
-                  style={{ color: step.done ? "#1C1028" : "#9B8BAE" }}
-                >
-                  {step.label}
-                </span>
-                {step.pending && (
-                  <span className="text-[9px] sm:text-[10px] font-bold bg-[#FFFBEB] text-[#92400E] px-1.5 py-px rounded-[10px]">
-                    In Progress
-                  </span>
-                )}
-              </div>
-              <div className="text-[10px] sm:text-[11px] text-[#9B8BAE] mt-px">{step.desc}</div>
-              {step.date && <div className="text-[9px] sm:text-[10px] text-[#C4AADA] mt-0.5">{fmtDateTime(step.date)}</div>}
-            </div>
-          </div>
-        ))}
-      </div>
+const LeaveTimeline = ({ leave }) => (
+  <div className="mt-3 pt-3" style={{ borderTop: "1px dashed #EDE6F5" }}>
+    <div className="text-[10px] sm:text-[11px] font-semibold text-[#9B8BAE] uppercase tracking-[0.5px] mb-3">
+      Application Timeline
     </div>
-  );
-};
+    <LeaveTrackerTimeline leave={leave} />
+  </div>
+);
 
 const SupportingDocumentBox = ({ document }) =>
   document?.url ? (
@@ -550,7 +483,7 @@ const SupportingDocumentBox = ({ document }) =>
     </div>
   ) : null;
 
-const LeaveCard = ({ leave, onApprove, onReject, onForward, isProcessing, showActions, showForward, accentColor, personLabel, showTimeline }) => {
+const LeaveCard = ({ leave, onApprove, onReject, onForward, isProcessing, showActions, showForward, forwardLabel = "Forward to Admin", accentColor, personLabel, showTimeline }) => {
   const [expanded, setExpanded] = useState(false);
   const person = leave.employee || leave.manager || leave.admin || {};
   const hasLivePerson = !!(person.f_name || person.l_name);
@@ -634,14 +567,15 @@ const LeaveCard = ({ leave, onApprove, onReject, onForward, isProcessing, showAc
                 onClick={onForward}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] text-[12px] font-semibold cursor-pointer border-none transition-all duration-[180ms] hover:-translate-y-px min-h-[40px]"
                 style={{ background: "#EFF6FF", color: "#1D4ED8", boxShadow: "0 2px 8px rgba(59,130,246,0.12)" }}
-              >Forward to Admin</button>}
+              >{forwardLabel}</button>}
             </div>
           )}
         </div>
 
         <div className="flex gap-1 sm:gap-1.5 flex-wrap mt-2.5 sm:mt-3">
           <TypeBadge type={leave.leaveType} />
-          <StatusBadge status={leave.status} />
+          <StatusBadge status={leave.status} label={getLeaveStatusLabel(leave)} />
+          <LeaveTrackerDropdown leave={leave} />
           <span
             className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-semibold"
             style={{ background: "#F4EEF9", color: "#6B1A4A" }}
@@ -667,21 +601,7 @@ const LeaveCard = ({ leave, onApprove, onReject, onForward, isProcessing, showAc
         )}
         <SupportingDocumentBox document={leave.supportingDocument} />
 
-        {showTimeline && (
-          <button
-            onClick={() => setExpanded((p) => !p)}
-            className="mt-2 sm:mt-2.5 flex items-center gap-1.5 text-[11px] font-semibold text-[#8B3A8A] bg-transparent border-none cursor-pointer p-1 pl-0 min-h-[40px] sm:min-h-0"
-          >
-            <svg
-              width="12" height="12" viewBox="0 0 12 12" fill="none"
-              className="transition-transform duration-200"
-              style={{ transform: expanded ? "rotate(180deg)" : "none" }}
-            >
-              <path d="M2 4l4 4 4-4" stroke="#8B3A8A" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            {expanded ? "Hide timeline" : "View timeline"}
-          </button>
-        )}
+        
         {showTimeline && expanded && <LeaveTimeline leave={leave} />}
 
         {(showActions || showForward) && (
@@ -706,7 +626,7 @@ const LeaveCard = ({ leave, onApprove, onReject, onForward, isProcessing, showAc
               onClick={onForward}
               className="flex-1 inline-flex items-center justify-center px-3 py-2.5 rounded-[10px] text-[12px] font-semibold cursor-pointer border-none transition-all min-h-[44px]"
               style={{ background: "#EFF6FF", color: "#1D4ED8", boxShadow: "0 2px 8px rgba(59,130,246,0.12)" }}
-            >Forward</button>}
+            >{forwardLabel}</button>}
           </div>
         )}
       </div>
@@ -1145,7 +1065,8 @@ const ApplyLeavePanel = ({ admin, leaveBalance, showToast }) => {
                     <div className="flex-1 min-w-0 w-full">
                       <div className="flex gap-1 sm:gap-1.5 flex-wrap mb-2 sm:mb-2.5">
                         <TypeBadge type={leave.leaveType} />
-                        <StatusBadge status={leave.status} />
+                        <StatusBadge status={leave.status} label={getLeaveStatusLabel(leave)} />
+                        <LeaveTrackerDropdown leave={leave} />
                         <span className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-semibold" style={{ background: "#F4EEF9", color: "#6B1A4A" }}>
                           {d} day{d > 1 ? "s" : ""}
                         </span>
@@ -1238,7 +1159,7 @@ const ApplyLeavePanel = ({ admin, leaveBalance, showToast }) => {
   );
 };
 
-const AllLeavesPanel = ({ showToast, canForward }) => {
+const AllLeavesPanel = ({ showToast, canForward, forwardLabel }) => {
   const [filter, setFilter]         = useState("all");
   const [processingId, setProcessingId] = useState(null);
   const [search, setSearch]     = useState("");
@@ -1291,7 +1212,7 @@ const AllLeavesPanel = ({ showToast, canForward }) => {
     try {
       if (action === "approve") { await acceptMut.mutateAsync({ id: leave._id, leaveFor: "employee" }); showToast("Leave approved", "success"); }
       if (action === "reject")  { await rejectMut.mutateAsync({ id: leave._id, leaveFor: "employee" }); showToast("Leave rejected", "error"); }
-      if (action === "forward") { await forwardMut.mutateAsync({ id: leave._id, leaveFor: "employee" }); showToast("Leave forwarded to Admin", "success"); }
+      if (action === "forward") { const res = await forwardMut.mutateAsync({ id: leave._id, leaveFor: "employee" }); showToast(res?.message || "Leave forwarded", "success"); }
       refetch();
     } catch (err) {
       showToast(err?.response?.data?.message || err?.message || "Something went wrong", "error");
@@ -1366,7 +1287,8 @@ const AllLeavesPanel = ({ showToast, canForward }) => {
           leave={leave}
           isProcessing={processingId === leave._id}
           showActions={isActionable(leave.status)}
-          showForward={canForward && ["pending_admin", "pending_coadmin"].includes(leave.status) && !leave.approverPool?.length}
+          showForward={canForward && ["pending_admin", "pending_coadmin", "forwarded_admin"].includes(leave.status) && !leave.approverPool?.length}
+          forwardLabel={forwardLabel}
           onApprove={() => handleAction(leave, "approve")}
           onReject={() => handleAction(leave, "reject")}
           onForward={() => handleAction(leave, "forward")}
@@ -1378,7 +1300,7 @@ const AllLeavesPanel = ({ showToast, canForward }) => {
   );
 };
 
-const ManagerLeavesPanel = ({ showToast, canForward }) => {
+const ManagerLeavesPanel = ({ showToast, canForward, forwardLabel }) => {
   const [processingId, setProcessingId] = useState(null);
   const [search, setSearch]     = useState("");
   const [dateFrom, setDateFrom] = useState("");
@@ -1413,7 +1335,7 @@ const ManagerLeavesPanel = ({ showToast, canForward }) => {
     try {
       if (action === "approve") { await acceptMut.mutateAsync({ id: leave._id, leaveFor: "manager" }); showToast("Leave approved", "success"); }
       if (action === "reject")  { await rejectMut.mutateAsync({ id: leave._id, leaveFor: "manager" }); showToast("Leave rejected", "error"); }
-      if (action === "forward") { await forwardMut.mutateAsync({ id: leave._id, leaveFor: "manager" }); showToast("Leave forwarded to Admin", "success"); }
+      if (action === "forward") { const res = await forwardMut.mutateAsync({ id: leave._id, leaveFor: "manager" }); showToast(res?.message || "Leave forwarded", "success"); }
       refetch();
     } catch (err) {
       showToast(err?.response?.data?.message || err?.message || "Something went wrong", "error");
@@ -1458,7 +1380,8 @@ const ManagerLeavesPanel = ({ showToast, canForward }) => {
           leave={leave}
           isProcessing={processingId === leave._id}
           showActions={isActionable(leave.status)}
-          showForward={canForward && ["pending_admin", "pending_coadmin"].includes(leave.status) && !leave.approverPool?.length}
+          showForward={canForward && ["pending_admin", "pending_coadmin", "forwarded_admin", "pending_reporting_manager"].includes(leave.status) && !leave.approverPool?.length}
+          forwardLabel={forwardLabel}
           onApprove={() => handleAction(leave, "approve")}
           onReject={() => handleAction(leave, "reject")}
           onForward={() => handleAction(leave, "forward")}
@@ -1472,16 +1395,23 @@ const ManagerLeavesPanel = ({ showToast, canForward }) => {
   );
 };
 
-const AdminLeavesPanel = ({ showToast }) => {
+const AdminLeavesPanel = ({ showToast, canForward, forwardLabel }) => {
   const [processingId, setProcessingId] = useState(null);
   const { data, isLoading, refetch } = useGetForwardedLeaves();
   const acceptMut = useAcceptLeave();
   const rejectMut = useRejectLeave();
+  const forwardMut = useForwardLeaveToAdmin();
   const leaves = Array.isArray(data?.adminLeaves?.leaves) ? data.adminLeaves.leaves : [];
 
   const handleAction = async (leave, action) => {
     setProcessingId(leave._id);
     try {
+      if (action === "forward") {
+        const res = await forwardMut.mutateAsync({ id: leave._id, leaveFor: "admin" });
+        showToast(res?.message || "Leave forwarded", "success");
+        refetch();
+        return;
+      }
       const mutate = action === "approve" ? acceptMut : rejectMut;
       await mutate.mutateAsync({ id: leave._id, leaveFor: "admin" });
       showToast(action === "approve" ? "Admin leave approved" : "Admin leave rejected", action === "approve" ? "success" : "error");
@@ -1506,8 +1436,11 @@ const AdminLeavesPanel = ({ showToast }) => {
           personLabel="Admin"
           isProcessing={processingId === leave._id}
           showActions={leave.status === "pending_reporting_manager"}
+          showForward={canForward && leave.status === "pending_reporting_manager"}
+          forwardLabel={forwardLabel}
           onApprove={() => handleAction(leave, "approve")}
           onReject={() => handleAction(leave, "reject")}
+          onForward={() => handleAction(leave, "forward")}
           showTimeline
         />
       ))}
@@ -1854,7 +1787,11 @@ const AdminLeaveWFH = () => {
   const { data: meData, isLoading: meLoading } = useGetMeAdmin();
   const admin        = meData?.user  || meData;
   const leaveBalance = meData?.leaveBalance || null;
-  const canForwardToParentAdmin = admin?.reporting_manager_model === "Admin";
+  // Every Admin can forward one step up: a Co-Admin to its reporting Admin,
+  // a top-level Admin straight to the Super Admin.
+  const canForwardToParentAdmin = !!admin;
+  const forwardLabel =
+    admin?.reporting_manager_model === "Admin" ? "Forward to Admin" : "Forward to Super Admin";
 
   const showToast = (message, type = "success") => {
     setToast({ visible: true, message, type });
@@ -1942,13 +1879,13 @@ const AdminLeaveWFH = () => {
 
         {meLoading && (tab === "myBalance" || tab === "applyLeave") ? <Spinner /> : (
           <>
-            {tab === "allLeaves"     && <AllLeavesPanel showToast={showToast} canForward={canForwardToParentAdmin} />}
-            {tab === "managerLeaves" && <ManagerLeavesPanel showToast={showToast} canForward={canForwardToParentAdmin} />}
-            {tab === "adminLeaves"   && <AdminLeavesPanel showToast={showToast} />}
+            {tab === "allLeaves"     && <AllLeavesPanel showToast={showToast} canForward={canForwardToParentAdmin} forwardLabel={forwardLabel} />}
+            {tab === "managerLeaves" && <ManagerLeavesPanel showToast={showToast} canForward={canForwardToParentAdmin} forwardLabel={forwardLabel} />}
+            {tab === "adminLeaves"   && <AdminLeavesPanel showToast={showToast} canForward={canForwardToParentAdmin} forwardLabel={forwardLabel} />}
             {tab === "myBalance"     && <MyBalancePanel admin={admin} leaveBalance={leaveBalance} />}
             {tab === "applyLeave"    && <ApplyLeavePanel admin={admin} leaveBalance={leaveBalance} showToast={showToast} />}
             {tab === "myWFH"         && <MyWFHPanel showToast={showToast} />}
-            {tab === "teamWFH"       && <TeamWFHPanel showToast={showToast} canForward={canForwardToParentAdmin} />}
+            {tab === "teamWFH"       && <TeamWFHPanel showToast={showToast} canForward={admin?.reporting_manager_model === "Admin"} />}
           </>
         )}
       </div>
