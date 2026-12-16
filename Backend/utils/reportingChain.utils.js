@@ -16,7 +16,6 @@ const ESCALATION_MS = ESCALATION_DAYS * DAY_MS;
 // (a request that was already forwarded — manually or automatically — counts as "later")
 const ESCALATION_FIRST_DAYS = 7;
 const ESCALATION_REPEAT_HOURS = 48;
-const HOUR_MS = 60 * 60 * 1000;
 const ESCALATION_FIRST_MS = ESCALATION_FIRST_DAYS * DAY_MS;
 const ESCALATION_REPEAT_MS = ESCALATION_REPEAT_HOURS * HOUR_MS;
 
