@@ -1046,64 +1046,17 @@ const getAdminScopeIds = async (adminId, organisation_id) => {
   return [rootId, ...(await getAdminReportingIds(rootId, organisation_id))];
 };
 
-// Attendance for an admin includes admins who report to them and those
-// admins' manager/employee teams. Other admin views keep their existing scope.
-const getAdminAttendanceScope = async (adminId, organisation_id) => {
-  const [adminIds, managerIds] = await Promise.all([
-    getAdminReportingIds(adminId, organisation_id),
-    getAdminTeamManagerIds(adminId, organisation_id),
+// Admin dashboard attendance covers everyone in the organisation,
+// not only the logged-in admin's reporting chain.
+const getAdminAttendanceScope = async (organisation_id) => {
+  const [admins, managers] = await Promise.all([
+    Adminmodel.find({ organisation_id }).select("_id").lean(),
+    Managermodel.find({ organisation_id }).select("_id").lean(),
   ]);
-
-  const adminsInScope = await Adminmodel.find({
-    organisation_id,
-    _id: { $in: [adminId, ...adminIds] },
-  })
-    .select("reporting_manager reporting_manager_model")
-    .lean();
-  const visibleAdminIds = new Set(adminIds.map(String));
-  const managerIdsInScope = new Set([...managerIds].map(String));
-
-  // Include reporting admins for every visible co-admin so both sides see
-  // the reporting relationship and the manager's attendance row.
-  const parentAdminIds = adminsInScope
-    .filter((admin) =>
-      admin.reporting_manager_model === "Admin" &&
-      admin.reporting_manager
-    )
-    .map((admin) => String(admin.reporting_manager));
-  parentAdminIds.forEach((id) => visibleAdminIds.add(id));
-
-  const parentAdminDocs = parentAdminIds.length
-    ? await Adminmodel.find({ organisation_id, _id: { $in: parentAdminIds } })
-      .select("reporting_manager reporting_manager_model")
-      .lean()
-    : [];
-
-  // Include reporting managers above the visible admins so their attendance
-  // rows can be shown as well as the managers already in the team scope.
-  const reportingManagerIds = [...adminsInScope, ...parentAdminDocs]
-    .filter((admin) => admin.reporting_manager_model === "Manager" && admin.reporting_manager)
-    .map((admin) => String(admin.reporting_manager));
-  let managerFrontier = reportingManagerIds;
-  const allManagers = managerFrontier.length
-    ? await Managermodel.find({ organisation_id })
-      .select("_id reporting_manager reporting_manager_model")
-      .lean()
-    : [];
-  while (managerFrontier.length) {
-    const next = allManagers
-      .filter((manager) => managerFrontier.includes(String(manager._id)))
-      .map((manager) => {
-        managerIdsInScope.add(String(manager._id));
-        return manager.reporting_manager_model === "Manager" && manager.reporting_manager
-          ? String(manager.reporting_manager)
-          : null;
-      })
-      .filter((id) => id && !managerIdsInScope.has(id));
-    managerFrontier = [...new Set(next)];
-  }
-
-  return { adminIds: [...visibleAdminIds], managerIds: [...managerIdsInScope] };
+  return {
+    adminIds: admins.map((a) => String(a._id)),
+    managerIds: managers.map((m) => String(m._id)),
+  };
 };
 
 const getallemployee = async (req, res, next) => {
@@ -4635,15 +4588,10 @@ const getTodayCheckins = async (req, res) => {
   const organisation_id = req.admin.organisation_id;
   const today = startOfDay(new Date());
 
-  const { adminIds, managerIds: teamManagerIds } = await getAdminAttendanceScope(req.admin._id, organisation_id);
-  const teamEmployees = teamManagerIds.length
-    ? await Usermodel.find({
-      organisation_id,
-      Under_manager: { $in: teamManagerIds },
-    })
-      .select("_id")
-      .lean()
-    : [];
+  const { adminIds, managerIds: teamManagerIds } = await getAdminAttendanceScope(organisation_id);
+  const teamEmployees = await Usermodel.find({ organisation_id })
+    .select("_id")
+    .lean();
   const scopedEmployeeIds = [
     ...adminIds,
     ...teamManagerIds,
@@ -4692,7 +4640,7 @@ const getAttendanceOverview = async (req, res, next) => {
     const organisation_id = req.admin.organisation_id;
     const type = req.query.type === "monthly" ? "monthly" : "today";
 
-    const { adminIds: teamAdminIds, managerIds: teamManagerIds } = await getAdminAttendanceScope(req.admin._id, organisation_id);
+    const { adminIds: teamAdminIds, managerIds: teamManagerIds } = await getAdminAttendanceScope(organisation_id);
 
     const [admins, managers, employees] = await Promise.all([
       teamAdminIds.length
@@ -4705,12 +4653,10 @@ const getAttendanceOverview = async (req, res, next) => {
           .select("empid f_name l_name work_email role designation department office_location profile_image reporting_manager reporting_manager_model")
           .lean()
         : [],
-      teamManagerIds.length
-        ? Usermodel.find({ organisation_id, working_status: "working", Under_manager: { $in: teamManagerIds } })
-          .select("empid f_name l_name work_email role designation department office_location profile_image Under_manager")
-          .populate({ path: "Under_manager", select: "f_name l_name empid" })
-          .lean()
-        : [],
+      Usermodel.find({ organisation_id, working_status: "working" })
+        .select("empid f_name l_name work_email role designation department office_location profile_image Under_manager")
+        .populate({ path: "Under_manager", select: "f_name l_name empid" })
+        .lean(),
     ]);
 
     const reportingManagerIds = [...new Set([...admins, ...managers]
@@ -4914,7 +4860,7 @@ const getAttendanceHistory = async (req, res, next) => {
         .status(400)
         .json({ success: false, message: "employeeId is required" });
 
-    const { adminIds: teamAdminIds, managerIds: teamManagerIds } = await getAdminAttendanceScope(req.admin._id, organisation_id);
+    const { adminIds: teamAdminIds, managerIds: teamManagerIds } = await getAdminAttendanceScope(organisation_id);
 
     const [admin, manager, employee] = await Promise.all([
       teamAdminIds.length
@@ -4935,7 +4881,6 @@ const getAttendanceHistory = async (req, res, next) => {
       Usermodel.findOne({
         _id: employeeId,
         organisation_id,
-        Under_manager: { $in: teamManagerIds },
       })
         .select(
           "empid f_name l_name work_email role designation department office_location"
@@ -4946,7 +4891,7 @@ const getAttendanceHistory = async (req, res, next) => {
     if (!person)
       return res
         .status(404)
-        .json({ success: false, message: "Employee not found in your team" });
+        .json({ success: false, message: "Employee not found in your organisation" });
 
     const now = new Date();
     let { startDate, endDate } = req.query;
