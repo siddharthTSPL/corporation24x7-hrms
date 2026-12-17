@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
 import { useGetMeAdmin } from "../../auth/server-state/adminauth/adminauth.hook";
+import RejectReasonModal from "../../components/leave/RejectReasonModal";
 import {
   LeaveTrackerDropdown,
   LeaveTrackerTimeline,
@@ -484,7 +485,6 @@ const SupportingDocumentBox = ({ document }) =>
   ) : null;
 
 const LeaveCard = ({ leave, onApprove, onReject, onForward, isProcessing, showActions, showForward, forwardLabel = "Forward to Admin", accentColor, personLabel, showTimeline }) => {
-  const [expanded, setExpanded] = useState(false);
   const person = leave.employee || leave.manager || leave.admin || {};
   const hasLivePerson = !!(person.f_name || person.l_name);
   const roleGuess = leave.applicantRole || (leave.manager ? "Manager" : "Employee");
@@ -600,9 +600,6 @@ const LeaveCard = ({ leave, onApprove, onReject, onForward, isProcessing, showAc
           </div>
         )}
         <SupportingDocumentBox document={leave.supportingDocument} />
-
-        
-        {showTimeline && expanded && <LeaveTimeline leave={leave} />}
 
         {(showActions || showForward) && (
           <div className="flex gap-2 mt-3 sm:hidden">
@@ -1162,6 +1159,7 @@ const ApplyLeavePanel = ({ admin, leaveBalance, showToast }) => {
 const AllLeavesPanel = ({ showToast, canForward, forwardLabel }) => {
   const [filter, setFilter]         = useState("all");
   const [processingId, setProcessingId] = useState(null);
+  const [rejectTarget, setRejectTarget] = useState(null);
   const [search, setSearch]     = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo]     = useState("");
@@ -1191,6 +1189,8 @@ const AllLeavesPanel = ({ showToast, canForward, forwardLabel }) => {
   status === "forwarded_admin" ||
   status === "forwarded_reporting_manager" ||
   status === "pending_manager";
+  // actionableByMe is false once this admin has forwarded the leave on
+  const canActOn = (leave) => leave.actionableByMe !== false;
 
   const filtered = statusFiltered.filter((l) => {
     const person = l.employee || {};
@@ -1207,11 +1207,12 @@ const AllLeavesPanel = ({ showToast, canForward, forwardLabel }) => {
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const paged = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  const handleAction = async (leave, action) => {
+  const handleAction = async (leave, action, reason) => {
+    if (action === "reject" && !reason) { setRejectTarget(leave); return; }
     setProcessingId(leave._id);
     try {
       if (action === "approve") { await acceptMut.mutateAsync({ id: leave._id, leaveFor: "employee" }); showToast("Leave approved", "success"); }
-      if (action === "reject")  { await rejectMut.mutateAsync({ id: leave._id, leaveFor: "employee" }); showToast("Leave rejected", "error"); }
+      if (action === "reject")  { await rejectMut.mutateAsync({ id: leave._id, leaveFor: "employee", remarks: reason }); showToast("Leave rejected", "error"); }
       if (action === "forward") { const res = await forwardMut.mutateAsync({ id: leave._id, leaveFor: "employee" }); showToast(res?.message || "Leave forwarded", "success"); }
       refetch();
     } catch (err) {
@@ -1286,8 +1287,8 @@ const AllLeavesPanel = ({ showToast, canForward, forwardLabel }) => {
           key={leave._id}
           leave={leave}
           isProcessing={processingId === leave._id}
-          showActions={isActionable(leave.status)}
-          showForward={canForward && ["pending_admin", "pending_coadmin", "forwarded_admin"].includes(leave.status) && !leave.approverPool?.length}
+          showActions={isActionable(leave.status) && canActOn(leave)}
+          showForward={canForward && canActOn(leave) && ["pending_admin", "pending_coadmin", "forwarded_admin"].includes(leave.status) && !leave.approverPool?.length}
           forwardLabel={forwardLabel}
           onApprove={() => handleAction(leave, "approve")}
           onReject={() => handleAction(leave, "reject")}
@@ -1296,12 +1297,23 @@ const AllLeavesPanel = ({ showToast, canForward, forwardLabel }) => {
         />
       ))}
       <Pagination page={page} setPage={setPage} totalPages={totalPages} />
+      <RejectReasonModal
+        open={!!rejectTarget}
+        loading={rejectMut.isPending}
+        onClose={() => setRejectTarget(null)}
+        onConfirm={async (reason) => {
+          const target = rejectTarget;
+          await handleAction(target, "reject", reason);
+          setRejectTarget(null);
+        }}
+      />
     </div>
   );
 };
 
 const ManagerLeavesPanel = ({ showToast, canForward, forwardLabel }) => {
   const [processingId, setProcessingId] = useState(null);
+  const [rejectTarget, setRejectTarget] = useState(null);
   const [search, setSearch]     = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo]     = useState("");
@@ -1315,6 +1327,7 @@ const ManagerLeavesPanel = ({ showToast, canForward, forwardLabel }) => {
 
   const managerLeaves = Array.isArray(rawData?.managerLeaves?.leaves) ? rawData.managerLeaves.leaves : [];
   const isActionable  = (status) => ["pending_reporting_manager", "pending_admin", "pending_coadmin", "forwarded_admin"].includes(status);
+  const canActOn = (leave) => leave.actionableByMe !== false;
 
   const filtered = managerLeaves.filter((l) => {
     const person = l.manager || {};
@@ -1330,11 +1343,12 @@ const ManagerLeavesPanel = ({ showToast, canForward, forwardLabel }) => {
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const paged = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  const handleAction = async (leave, action) => {
+  const handleAction = async (leave, action, reason) => {
+    if (action === "reject" && !reason) { setRejectTarget(leave); return; }
     setProcessingId(leave._id);
     try {
       if (action === "approve") { await acceptMut.mutateAsync({ id: leave._id, leaveFor: "manager" }); showToast("Leave approved", "success"); }
-      if (action === "reject")  { await rejectMut.mutateAsync({ id: leave._id, leaveFor: "manager" }); showToast("Leave rejected", "error"); }
+      if (action === "reject")  { await rejectMut.mutateAsync({ id: leave._id, leaveFor: "manager", remarks: reason }); showToast("Leave rejected", "error"); }
       if (action === "forward") { const res = await forwardMut.mutateAsync({ id: leave._id, leaveFor: "manager" }); showToast(res?.message || "Leave forwarded", "success"); }
       refetch();
     } catch (err) {
@@ -1379,8 +1393,8 @@ const ManagerLeavesPanel = ({ showToast, canForward, forwardLabel }) => {
           key={leave._id}
           leave={leave}
           isProcessing={processingId === leave._id}
-          showActions={isActionable(leave.status)}
-          showForward={canForward && ["pending_admin", "pending_coadmin", "forwarded_admin", "pending_reporting_manager"].includes(leave.status) && !leave.approverPool?.length}
+          showActions={isActionable(leave.status) && canActOn(leave)}
+          showForward={canForward && canActOn(leave) && ["pending_admin", "pending_coadmin", "forwarded_admin", "pending_reporting_manager"].includes(leave.status) && !leave.approverPool?.length}
           forwardLabel={forwardLabel}
           onApprove={() => handleAction(leave, "approve")}
           onReject={() => handleAction(leave, "reject")}
@@ -1391,19 +1405,31 @@ const ManagerLeavesPanel = ({ showToast, canForward, forwardLabel }) => {
         />
       ))}
       <Pagination page={page} setPage={setPage} totalPages={totalPages} />
+      <RejectReasonModal
+        open={!!rejectTarget}
+        loading={rejectMut.isPending}
+        onClose={() => setRejectTarget(null)}
+        onConfirm={async (reason) => {
+          const target = rejectTarget;
+          await handleAction(target, "reject", reason);
+          setRejectTarget(null);
+        }}
+      />
     </div>
   );
 };
 
 const AdminLeavesPanel = ({ showToast, canForward, forwardLabel }) => {
   const [processingId, setProcessingId] = useState(null);
+  const [rejectTarget, setRejectTarget] = useState(null);
   const { data, isLoading, refetch } = useGetForwardedLeaves();
   const acceptMut = useAcceptLeave();
   const rejectMut = useRejectLeave();
   const forwardMut = useForwardLeaveToAdmin();
   const leaves = Array.isArray(data?.adminLeaves?.leaves) ? data.adminLeaves.leaves : [];
 
-  const handleAction = async (leave, action) => {
+  const handleAction = async (leave, action, reason) => {
+    if (action === "reject" && !reason) { setRejectTarget(leave); return; }
     setProcessingId(leave._id);
     try {
       if (action === "forward") {
@@ -1413,7 +1439,7 @@ const AdminLeavesPanel = ({ showToast, canForward, forwardLabel }) => {
         return;
       }
       const mutate = action === "approve" ? acceptMut : rejectMut;
-      await mutate.mutateAsync({ id: leave._id, leaveFor: "admin" });
+      await mutate.mutateAsync({ id: leave._id, leaveFor: "admin", ...(action === "reject" ? { remarks: reason } : {}) });
       showToast(action === "approve" ? "Admin leave approved" : "Admin leave rejected", action === "approve" ? "success" : "error");
       refetch();
     } catch (err) {
@@ -1435,8 +1461,8 @@ const AdminLeavesPanel = ({ showToast, canForward, forwardLabel }) => {
           leave={leave}
           personLabel="Admin"
           isProcessing={processingId === leave._id}
-          showActions={leave.status === "pending_reporting_manager"}
-          showForward={canForward && leave.status === "pending_reporting_manager"}
+          showActions={leave.status === "pending_reporting_manager" && leave.actionableByMe !== false}
+          showForward={canForward && leave.status === "pending_reporting_manager" && leave.actionableByMe !== false}
           forwardLabel={forwardLabel}
           onApprove={() => handleAction(leave, "approve")}
           onReject={() => handleAction(leave, "reject")}
@@ -1444,6 +1470,16 @@ const AdminLeavesPanel = ({ showToast, canForward, forwardLabel }) => {
           showTimeline
         />
       ))}
+      <RejectReasonModal
+        open={!!rejectTarget}
+        loading={rejectMut.isPending}
+        onClose={() => setRejectTarget(null)}
+        onConfirm={async (reason) => {
+          const target = rejectTarget;
+          await handleAction(target, "reject", reason);
+          setRejectTarget(null);
+        }}
+      />
     </div>
   );
 };

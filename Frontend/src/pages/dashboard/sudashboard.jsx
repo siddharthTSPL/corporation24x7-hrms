@@ -40,6 +40,7 @@ import {
 } from "react-icons/fa";
 
 import { Country, State, City } from "country-state-city";
+import RejectReasonModal from "../../components/leave/RejectReasonModal";
 
 import { useGetMeSuperAdmin } from "../../auth/server-state/superadmin/auth/suauth.hook";
 import { SuperAdminAssetReturnWarning } from "../asset/superadminasset";
@@ -2524,6 +2525,7 @@ function SuperAdminDashboard() {
   const [attendanceDetailsOpen, setAttendanceDetailsOpen] = useState(false);
   const [viewMode, setViewMode] = useState("overview"); // "overview" | "analytics"
   const [demoteModal, setDemoteModal] = useState({ open: false, admin: null });
+  const [rejectLeaveTarget, setRejectLeaveTarget] = useState(null);
 
   useEffect(() => {
     const REFRESH_FLAG_KEY = "dashboardAutoRefreshed";
@@ -2789,8 +2791,15 @@ function SuperAdminDashboard() {
 
   const handleAcceptLeave = (leave) =>
     acceptLeave({ id: leave._id, leaveFor: "admin" });
-  const handleRejectLeave = (leave) =>
-    rejectLeave({ id: leave._id, leaveFor: "admin" });
+  // Rejecting needs a reason: open the popup, the request is sent on confirm.
+  const handleRejectLeave = (leave) => setRejectLeaveTarget(leave);
+  const confirmRejectLeave = (reason) => {
+    if (!rejectLeaveTarget) return;
+    rejectLeave(
+      { id: rejectLeaveTarget._id, leaveFor: "admin", remarks: reason },
+      { onSettled: () => setRejectLeaveTarget(null) },
+    );
+  };
 
   // Admin -> Manager demote: opens React confirm modal (no window.confirm)
   const handleDemoteToManager = (admin) => {
@@ -3663,6 +3672,13 @@ function SuperAdminDashboard() {
         useOverviewHook={useGetAttendanceOverview}
         useHistoryHook={useGetAttendanceHistory}
         fetchHistory={fetchEmployeeAttendanceHistory}
+      />
+
+      <RejectReasonModal
+        open={!!rejectLeaveTarget}
+        loading={rejecting}
+        onClose={() => setRejectLeaveTarget(null)}
+        onConfirm={confirmRejectLeave}
       />
 
       <ConfirmModal

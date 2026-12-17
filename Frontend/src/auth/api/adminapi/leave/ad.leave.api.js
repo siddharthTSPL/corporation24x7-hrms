@@ -55,7 +55,7 @@ export const acceptLeave = async ({ id, leaveFor }) => {
   return res.data;
 };
 
-export const rejectLeave = async ({ id, leaveFor }) => {
+export const rejectLeave = async ({ id, leaveFor, remarks }) => {
   if (!id) {
     throw new Error("Leave ID is required");
   }
@@ -64,7 +64,9 @@ export const rejectLeave = async ({ id, leaveFor }) => {
     throw new Error("leaveFor is required");
   }
 
-  const res = await api.put(`/admin/rejectleave/${id}?leaveFor=${leaveFor}`);
+  const res = await api.put(`/admin/rejectleave/${id}?leaveFor=${leaveFor}`, {
+    remarks,
+  });
 
   return res.data;
 };

@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { parseRejectionReason } = require("../utils/leaveRejection.utils");
 
 const SuperAdminModel = require("../Models/superadmin.model");
 const {
@@ -2796,6 +2797,8 @@ const rejectleavebyadmin = async (req, res, next) => {
   const { id } = req.params;
   const { leaveFor } = req.query;
   const organisation_id = req.superAdmin._id;
+  const { reason: rejectReason, error: reasonError } = parseRejectionReason(req);
+  if (reasonError) return next(reasonError);
 
   if (leaveFor === "employee") {
     const leave = await Leave.findOne({
@@ -2814,7 +2817,7 @@ const rejectleavebyadmin = async (req, res, next) => {
     leave.status = "rejected_superadmin";
     leave.rejectedBy = req.superAdmin._id;
     leave.rejectedByModel = "SuperAdmin";
-    leave.remarks = req.body?.remarks || "Rejected by SuperAdmin";
+    leave.remarks = rejectReason;
     leave.deleteAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
     await leave.save();
 
@@ -2854,7 +2857,7 @@ const rejectleavebyadmin = async (req, res, next) => {
     leave.status = "rejected_superadmin";
     leave.rejectedBy = req.superAdmin._id;
     leave.rejectedByModel = "SuperAdmin";
-    leave.remarks = req.body?.remarks || "Rejected by SuperAdmin";
+    leave.remarks = rejectReason;
     leave.deleteAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
     await leave.save();
 
@@ -2899,6 +2902,7 @@ const rejectleavebyadmin = async (req, res, next) => {
   leave.rejectedBy = req.superAdmin._id;
   leave.rejectedByModel = "SuperAdmin";
   leave.rejectedAt = new Date();
+  leave.remarks = rejectReason;
   leave.deleteAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
   await leave.save();
 
@@ -2913,7 +2917,7 @@ const rejectleavebyadmin = async (req, res, next) => {
     decidedByName:
       `${req.superAdmin.f_name || ""} ${req.superAdmin.l_name || ""}`.trim() ||
       "SuperAdmin",
-    remarks: `Rejected by SuperAdmin`,
+    remarks: rejectReason,
   });
 
   res.status(200).json({ message: "Leave rejected successfully", leave });

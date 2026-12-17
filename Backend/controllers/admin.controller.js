@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { parseRejectionReason } = require("../utils/leaveRejection.utils");
 const { assertOrgAccess, findActiveTalentLicense, peekStorageStatus, TRIAL_USER_LIMIT, FREE_USER_LIMIT } = require("../utils/planAccess");
 const Adminmodel = require("../Models/Admin.model");
 const { directedOrPooled, isAdminHandler } = require("../utils/approvalFlow.utils");
@@ -2850,15 +2851,28 @@ const showallleaves = async (req, res, next) => {
       (id) => String(id) !== String(req.admin._id),
     );
 
+    // Leaves currently pending with this admin, PLUS leaves this admin already
+    // acted on (forwarded onward / approved / rejected) — so a request stays
+    // visible to everyone who handled it instead of vanishing after the action.
+    const me = req.admin._id;
+    const actedByMe = [
+      { handlerChain: me },
+      { approvedBy: me },
+      { rejectedBy: me },
+    ];
+
     const [employeeLeaves, managerLeaves, adminLeaves] = await Promise.all([
       Leave.find({
         organisation_id,
-
-        directed_to: { $in: adminScopeIds },
-        directed_to_model: "Admin",
-
-        ...directedOrPooled(req.admin._id),
-
+        $or: [
+          {
+            directed_to: { $in: adminScopeIds },
+            directed_to_model: "Admin",
+            ...directedOrPooled(req.admin._id),
+          },
+          ...actedByMe,
+          { forwardedBy: me },
+        ],
       })
         .populate("employee", "f_name l_name work_email")
         .populate("manager", "f_name l_name work_email")
@@ -2866,12 +2880,15 @@ const showallleaves = async (req, res, next) => {
         .lean(),
       ManagerLeave.find({
         organisation_id,
-
-        directed_to: { $in: adminScopeIds },
-        directed_to_model: "Admin",
-
-        ...directedOrPooled(req.admin._id),
-
+        $or: [
+          {
+            directed_to: { $in: adminScopeIds },
+            directed_to_model: "Admin",
+            ...directedOrPooled(req.admin._id),
+          },
+          ...actedByMe,
+          { forwardedBy: me },
+        ],
       })
         .populate("manager", "f_name l_name work_email department designation")
         .sort({ createdAt: -1 })
@@ -2883,6 +2900,7 @@ const showallleaves = async (req, res, next) => {
           ...(adminLeaveScopeIds.length > 0
             ? [{ directed_to: null, admin: { $in: adminLeaveScopeIds } }]
             : []),
+          ...actedByMe,
         ],
       })
         .populate("admin", "f_name l_name work_email designation")
@@ -2892,11 +2910,34 @@ const showallleaves = async (req, res, next) => {
         .lean(),
     ]);
 
+    // The status stays the same while a leave moves between admins, so tell the
+    // UI whether it is pending with THIS admin right now.
+    const flagLeaves = (leaves) =>
+      leaves.map((l) => ({ ...l, actionableByMe: isAdminHandler(l, me) }));
+    const flagAdminLeaves = (leaves) =>
+      leaves.map((l) => ({
+        ...l,
+        actionableByMe:
+          l.status === "pending_reporting_manager" &&
+          ((l.directed_to_model === "Admin" &&
+            String(l.directed_to) === String(me)) ||
+            !l.directed_to),
+      }));
+
     res.status(200).json({
       success: true,
-      employeeLeaves: { count: employeeLeaves.length, leaves: employeeLeaves },
-      managerLeaves: { count: managerLeaves.length, leaves: managerLeaves },
-      adminLeaves: { count: adminLeaves.length, leaves: adminLeaves },
+      employeeLeaves: {
+        count: employeeLeaves.length,
+        leaves: flagLeaves(employeeLeaves),
+      },
+      managerLeaves: {
+        count: managerLeaves.length,
+        leaves: flagLeaves(managerLeaves),
+      },
+      adminLeaves: {
+        count: adminLeaves.length,
+        leaves: flagAdminLeaves(adminLeaves),
+      },
     });
   } catch (error) {
     next(error);
@@ -3192,7 +3233,8 @@ const acceptLeave = async (req, res, next) => {
       if (!leave)
         return next(Object.assign(new Error("Pending admin leave not found"), { statusCode: 404 }));
       const adminScopeIds = await getAdminReportingIds(req.admin._id, organisation_id);
-      const isDirectedHere = leave.directed_to_model === "Admin" && adminScopeIds.includes(String(leave.directed_to));
+      const isDirectedHere = leave.directed_to_model === "Admin" &&
+        (String(leave.directed_to) === String(req.admin._id) || adminScopeIds.includes(String(leave.directed_to)));
       const isLegacySub = !leave.directed_to && adminScopeIds.filter((x) => x !== String(req.admin._id)).includes(String(leave.admin));
       if (!isDirectedHere && !isLegacySub)
         return next(Object.assign(new Error("This admin leave is not assigned to you"), { statusCode: 403 }));
@@ -3246,6 +3288,8 @@ const rejectLeave = async (req, res, next) => {
 
     const { id } = req.params;
     const { leaveFor } = req.query;
+    const { reason: rejectReason, error: reasonError } = parseRejectionReason(req);
+    if (reasonError) return next(reasonError);
     const organisation_id = req.admin.organisation_id;
 
     if (!leaveFor)
@@ -3285,7 +3329,7 @@ const rejectLeave = async (req, res, next) => {
       leave.status = "rejected_admin";
       leave.rejectedBy = req.admin._id;
       leave.rejectedByModel = "Admin";
-      leave.remarks = `Rejected by Admin (${req.admin.f_name})`;
+      leave.remarks = rejectReason;
       leave.deleteAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
       await leave.save();
 
@@ -3342,7 +3386,7 @@ const rejectLeave = async (req, res, next) => {
       leave.status = "rejected_admin";
       leave.rejectedBy = req.admin._id;
       leave.rejectedByModel = "Admin";
-      leave.remarks = `Rejected by Admin (${req.admin.f_name})`;
+      leave.remarks = rejectReason;
       leave.deleteAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
       await leave.save();
 
@@ -3374,7 +3418,8 @@ const rejectLeave = async (req, res, next) => {
       if (!leave)
         return next(Object.assign(new Error("Pending admin leave not found"), { statusCode: 404 }));
       const adminScopeIds = await getAdminReportingIds(req.admin._id, organisation_id);
-      const isDirectedHere = leave.directed_to_model === "Admin" && adminScopeIds.includes(String(leave.directed_to));
+      const isDirectedHere = leave.directed_to_model === "Admin" &&
+        (String(leave.directed_to) === String(req.admin._id) || adminScopeIds.includes(String(leave.directed_to)));
       const isLegacySub = !leave.directed_to && adminScopeIds.filter((x) => x !== String(req.admin._id)).includes(String(leave.admin));
       if (!isDirectedHere && !isLegacySub)
         return next(Object.assign(new Error("This admin leave is not assigned to you"), { statusCode: 403 }));
@@ -3383,7 +3428,7 @@ const rejectLeave = async (req, res, next) => {
       leave.rejectedBy = req.admin._id;
       leave.rejectedByModel = "Admin";
       leave.rejectedAt = new Date();
-      leave.remarks = `Rejected by Admin (${req.admin.f_name})`;
+      leave.remarks = rejectReason;
       leave.deleteAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
       await leave.save();
       notifyLeaveDecision({
@@ -5464,6 +5509,13 @@ const adminActionOnLeave = async (req, res, next) => {
         })
       );
 
+    if (action === "reject" && !(typeof remarks === "string" && remarks.trim()))
+      return next(
+        Object.assign(new Error("Reason is required when rejecting a leave"), {
+          statusCode: 400,
+        })
+      );
+
     const organisation_id = req.admin.organisation_id;
     const leave = await Leave.findOne({ _id: leaveId, organisation_id });
 
@@ -5506,7 +5558,7 @@ const adminActionOnLeave = async (req, res, next) => {
       leave.status = "rejected_reporting_manager";
       leave.rejectedBy = req.admin._id;
       leave.approvedBy = null;
-      leave.remarks = remarks || `Rejected by Admin (${req.admin.f_name})`;
+      leave.remarks = String(remarks).trim().slice(0, 500);
       leave.deleteAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
       await leave.save();

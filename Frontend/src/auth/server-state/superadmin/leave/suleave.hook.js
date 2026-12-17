@@ -44,8 +44,8 @@ export const useRejectLeaveByAdmin = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ id, leaveFor }) =>
-      rejectLeaveByAdmin(id, leaveFor),
+    mutationFn: ({ id, leaveFor, remarks }) =>
+      rejectLeaveByAdmin(id, leaveFor, remarks),
 
     onSuccess: () => {
       queryClient.invalidateQueries({

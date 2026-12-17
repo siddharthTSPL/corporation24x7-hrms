@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import RejectReasonModal from "../../components/leave/RejectReasonModal";
 import {
   LeaveTrackerDropdown,
   getLeaveStatusLabel,
@@ -1787,6 +1788,7 @@ const WFHTab = ({ wfhList, isLoading, processingId, onAction }) => {
 const SuperAdminLeaveWFH = () => {
   const [tab, setTab] = useState("employee");
   const [processingId, setProcessingId] = useState(null);
+  const [rejectTarget, setRejectTarget] = useState(null);
   const [toast, setToast] = useState({
     visible: false,
     message: "",
@@ -1819,14 +1821,18 @@ const SuperAdminLeaveWFH = () => {
     setTimeout(() => setToast((p) => ({ ...p, visible: false })), 3400);
   };
 
-  const handleLeaveAction = async (leaveId, action, leaveFor = "admin") => {
+  const handleLeaveAction = async (leaveId, action, leaveFor = "admin", reason) => {
+    if (action !== "accept" && !reason) {
+      setRejectTarget({ id: leaveId, leaveFor });
+      return;
+    }
     setProcessingId(leaveId);
     try {
       if (action === "accept") {
         await acceptLeaveMutation.mutateAsync({ id: leaveId, leaveFor });
         showToast("Leave approved successfully", "success");
       } else {
-        await rejectLeaveMutation.mutateAsync({ id: leaveId, leaveFor });
+        await rejectLeaveMutation.mutateAsync({ id: leaveId, leaveFor, remarks: reason });
         showToast("Leave rejected", "error");
       }
       refetchLeaves();
@@ -2064,6 +2070,16 @@ const SuperAdminLeaveWFH = () => {
         </div>
       </div>
 
+      <RejectReasonModal
+        open={!!rejectTarget}
+        loading={rejectLeaveMutation.isPending}
+        onClose={() => setRejectTarget(null)}
+        onConfirm={async (reason) => {
+          const t = rejectTarget;
+          await handleLeaveAction(t.id, "reject", t.leaveFor, reason);
+          setRejectTarget(null);
+        }}
+      />
       <Toast toast={toast} />
     </div>
   );

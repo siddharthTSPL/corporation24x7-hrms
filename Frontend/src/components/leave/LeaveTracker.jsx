@@ -65,6 +65,10 @@ const legacyHistory = (leave) => {
       action: approved ? "approved" : "rejected",
       byName: personName(actor) || null,
       byRole: ROLE_FROM_SUFFIX(s),
+      note:
+        !approved && leave.remarks && !/^rejected by/i.test(leave.remarks)
+          ? leave.remarks
+          : null,
       at: (approved ? leave.approvedAt : leave.rejectedAt) || leave.updatedAt || null,
     });
   } else if (s.startsWith("forwarded_")) {
@@ -140,7 +144,7 @@ const stepFromEntry = (e) => {
     case "rejected":
       return {
         title: who ? `Rejected by ${who}` : "Rejected",
-        sub: e.note || "",
+        sub: e.note ? `Reason: ${e.note}` : "",
         color: "#EF4444",
         final: true,
         at: e.at,
@@ -228,7 +232,7 @@ export const LeaveTrackerTimeline = ({ leave }) => {
 const dotColor = (s = "") =>
   s.startsWith("approved_") ? "#22C55E" : s.startsWith("rejected_") ? "#EF4444" : "#F59E0B";
 
-export const LeaveTrackerDropdown = ({ leave, label = "View Details" }) => {
+export const LeaveTrackerDropdown = ({ leave, label = "Details" }) => {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState(null);
   const btnRef = useRef(null);
@@ -239,9 +243,14 @@ export const LeaveTrackerDropdown = ({ leave, label = "View Details" }) => {
     const r = btnRef.current.getBoundingClientRect();
     const width = Math.min(340, window.innerWidth - 16);
     let left = Math.min(Math.max(8, r.left), window.innerWidth - width - 8);
-    const spaceBelow = window.innerHeight - r.bottom;
-    const top = spaceBelow > 260 ? r.bottom + 6 : Math.max(8, r.top - 6);
-    setPos({ left, top, width, above: spaceBelow <= 260 });
+    const spaceBelow = window.innerHeight - r.bottom - 14;
+    const spaceAbove = r.top - 14;
+    // open on the side with more room, and cap the height to that room so the
+    // panel scrolls inside itself instead of running off the screen
+    const above = spaceBelow < 300 && spaceAbove > spaceBelow;
+    const maxH = Math.max(180, Math.min(above ? spaceAbove : spaceBelow, window.innerHeight - 28));
+    const top = above ? Math.max(8, r.top - 6) : r.bottom + 6;
+    setPos({ left, top, width, above, maxH });
   }, [open]);
 
   useEffect(() => {
@@ -252,15 +261,19 @@ export const LeaveTrackerDropdown = ({ leave, label = "View Details" }) => {
     };
     const onKey = (e) => e.key === "Escape" && setOpen(false);
     const close = () => setOpen(false);
+    const onScroll = (e) => {
+      if (panelRef.current && panelRef.current.contains(e.target)) return;
+      setOpen(false);
+    };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
     window.addEventListener("resize", close);
-    window.addEventListener("scroll", close, true);
+    window.addEventListener("scroll", onScroll, true);
     return () => {
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey);
       window.removeEventListener("resize", close);
-      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("scroll", onScroll, true);
     };
   }, [open]);
 
@@ -291,10 +304,12 @@ export const LeaveTrackerDropdown = ({ leave, label = "View Details" }) => {
         createPortal(
           <div
             ref={panelRef}
-            className="fixed z-[9999] bg-white rounded-2xl border border-[#E8DDF3] shadow-[0_12px_40px_rgba(80,40,100,0.22)] p-4 max-h-[70vh] overflow-y-auto"
+            className="fixed z-[9999] bg-white rounded-2xl border border-[#E8DDF3] shadow-[0_12px_40px_rgba(80,40,100,0.22)] p-4 overflow-y-auto overscroll-contain"
             style={{
               left: pos.left,
               width: pos.width,
+              maxHeight: pos.maxH,
+              WebkitOverflowScrolling: "touch",
               top: pos.above ? undefined : pos.top,
               bottom: pos.above ? window.innerHeight - pos.top : undefined,
             }}

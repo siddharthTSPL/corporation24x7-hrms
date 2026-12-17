@@ -18,9 +18,10 @@ export const acceptLeaveByAdmin = async (id, leaveFor) => {
   return res.data;
 };
 
-export const rejectLeaveByAdmin = async (id, leaveFor) => {
+export const rejectLeaveByAdmin = async (id, leaveFor, remarks) => {
   const res = await api.put(
-    `superadmin/reject-leave/${id}?leaveFor=${leaveFor}`
+    `superadmin/reject-leave/${id}?leaveFor=${leaveFor}`,
+    { remarks }
   );
   return res.data;
 };

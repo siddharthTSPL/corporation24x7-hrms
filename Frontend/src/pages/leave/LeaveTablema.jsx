@@ -1,4 +1,5 @@
 import React, { useRef, useState } from "react";
+import RejectReasonModal from "../../components/leave/RejectReasonModal";
 import {
   LeaveTrackerDropdown,
   getLeaveStatusLabel,
@@ -568,20 +569,29 @@ const EMP_LEAVE_FILTERS = [
   { key: "forwarded_reporting_manager", label: "Forwarded" },
 ];
 
+// Every status a leave can have once it has been sent up the chain.
+const FORWARDED_STATUSES = [
+  "forwarded_reporting_manager",
+  "forwarded_admin",
+  "pending_admin",
+  "pending_coadmin",
+  "pending_superadmin",
+];
+
 const NON_ACTIONABLE = [
   "approved_manager",
   "rejected_manager",
   "pending_coadmin",
+  "pending_admin",
+  "pending_superadmin",
   "forwarded_admin",
   "approved_admin",
   "rejected_admin",
+  "approved_superadmin",
+  "rejected_superadmin",
   "forwarded_reporting_manager",
   "approved_reporting_manager",
   "rejected_reporting_manager",
-    "pending_admin",
-  "pending_superadmin",
-  "approved_superadmin",
-  "rejected_superadmin",
 ];
 
 const AVATAR_COLORS = [
@@ -1526,6 +1536,7 @@ const DaysBadge = ({ days, color, bg }) => (
 const EmployeeLeavesPanel = ({ showToast }) => {
   const [filter, setFilter] = useState("all");
   const [processingId, setProcessingId] = useState(null);
+  const [rejectTarget, setRejectTarget] = useState(null);
   const [localOverrides, setLocalOverrides] = useState({}); // leaveId -> status (optimistic)
   const [search, setSearch] = useState("");
   const [dateFrom, setDateFrom] = useState("");
@@ -1544,12 +1555,14 @@ const EmployeeLeavesPanel = ({ showToast }) => {
     localOverrides[l._id] ? { ...l, status: localOverrides[l._id] } : l,
   );
 
-  const statusFiltered =
-    filter === "all" ? leaves : leaves.filter((l) => l.status === filter);
-  const count = (key) =>
+  const matchesFilter = (l, key) =>
     key === "all"
-      ? leaves.length
-      : leaves.filter((l) => l.status === key).length;
+      ? true
+      : key === "forwarded_reporting_manager"
+        ? FORWARDED_STATUSES.includes(l.status)
+        : l.status === key;
+  const statusFiltered = leaves.filter((l) => matchesFilter(l, filter));
+  const count = (key) => leaves.filter((l) => matchesFilter(l, key)).length;
 
   const filtered = statusFiltered.filter((l) => {
     const emp = l.employee || {};
@@ -1566,7 +1579,11 @@ const EmployeeLeavesPanel = ({ showToast }) => {
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const paged = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  const handleAction = async (leaveId, action) => {
+  const handleAction = async (leaveId, action, reason) => {
+    if (action === "reject" && !reason) {
+      setRejectTarget(leaveId);
+      return;
+    }
     setProcessingId(leaveId);
     try {
       if (action === "accept") {
@@ -1575,7 +1592,7 @@ const EmployeeLeavesPanel = ({ showToast }) => {
         showToast("Leave approved", "success");
       }
       if (action === "reject") {
-        await rejectMut.mutateAsync({ leaveId });
+        await rejectMut.mutateAsync({ leaveId, remarks: reason });
         setLocalOverrides((p) => ({ ...p, [leaveId]: "rejected_manager" }));
         showToast("Leave rejected", "error");
       }
@@ -1637,11 +1654,8 @@ const EmployeeLeavesPanel = ({ showToast }) => {
           },
           {
             label: "Forwarded",
-            val: leaves.filter(
-              (l) =>
-                l.status === "forwarded_reporting_manager" ||
-                l.status === "forwarded_admin",
-            ).length,
+            val: leaves.filter((l) => FORWARDED_STATUSES.includes(l.status))
+              .length,
             color: "#1D4ED8",
             bg: "linear-gradient(135deg,#EFF6FF,#DBEAFE)",
           },
@@ -1874,13 +1888,25 @@ const EmployeeLeavesPanel = ({ showToast }) => {
         })
       )}
       <Pagination page={page} setPage={setPage} totalPages={totalPages} />
+      <RejectReasonModal
+        open={!!rejectTarget}
+        loading={rejectMut.isPending}
+        onClose={() => setRejectTarget(null)}
+        onConfirm={async (reason) => {
+          const target = rejectTarget;
+          await handleAction(target, "reject", reason);
+          setRejectTarget(null);
+        }}
+      />
     </div>
   );
 };
 
-const ForwardedLeavesPanel = ({ showToast }) => {
-  const [activeTab, setActiveTab] = useState("employee");
+// onlyType: "employee" | "manager" -> show just that list (no inner chips).
+const ForwardedLeavesPanel = ({ showToast, onlyType }) => {
+  const [activeTab, setActiveTab] = useState(onlyType || "employee");
   const [processingId, setProcessingId] = useState(null);
+  const [rejectTarget, setRejectTarget] = useState(null);
 
   const { data: rawData, isLoading, refetch } = useGetForwardedLeavesManager();
   const acceptFwdMut = useAcceptForwardedLeave();
@@ -1891,11 +1917,17 @@ const ForwardedLeavesPanel = ({ showToast }) => {
   const managerLeaves = rawData?.managerLeaves?.leaves || [];
 
   const isActionable = (leave, leaveFor) =>
-    leaveFor === "manager"
+    // actionableByMe is false once this manager has forwarded the leave on
+    leave.actionableByMe !== false &&
+    (leaveFor === "manager"
       ? leave.status === "pending_reporting_manager"
-      : leave.status === "forwarded_reporting_manager";
+      : leave.status === "forwarded_reporting_manager");
 
-  const handleAction = async (leaveId, leaveFor, action) => {
+  const handleAction = async (leaveId, leaveFor, action, reason) => {
+    if (action === "reject" && !reason) {
+      setRejectTarget({ leaveId, leaveFor });
+      return;
+    }
     setProcessingId(leaveId);
     try {
       if (action === "accept") {
@@ -1903,11 +1935,11 @@ const ForwardedLeavesPanel = ({ showToast }) => {
         showToast("Leave approved", "success");
       }
       if (action === "reject") {
-        await rejectFwdMut.mutateAsync({ leaveId, leaveFor });
+        await rejectFwdMut.mutateAsync({ leaveId, leaveFor, remarks: reason });
         showToast("Leave rejected", "error");
       }
       if (action === "forwardChain") {
-        await forwardChainMut.mutateAsync({ leaveId });
+        await forwardChainMut.mutateAsync({ leaveId, leaveFor });
         showToast("Leave forwarded up the chain", "info");
       }
       refetch();
@@ -2073,7 +2105,7 @@ const ForwardedLeavesPanel = ({ showToast }) => {
                   <IconX />
                   Reject
                 </button>
-                {isMgrLeave && (
+                {!leave.approverPool?.length && (
                   <button
                     className="mlw-action-btn"
                     style={{
@@ -2100,7 +2132,9 @@ const ForwardedLeavesPanel = ({ showToast }) => {
                   padding: "5px 9px",
                 }}
               >
-                Decided
+                {/^(approved|rejected)/.test(leave.status)
+                  ? "Decided"
+                  : "Forwarded by you"}
               </span>
             )}
           </div>
@@ -2147,12 +2181,22 @@ const ForwardedLeavesPanel = ({ showToast }) => {
             lineHeight: 1.6,
           }}
         >
-          <strong>Manager leaves</strong> forwarded to you can be approved,
-          rejected, or escalated further. Employee leaves can only be approved
-          or rejected.
+          {onlyType === "manager" ? (
+            <>
+              <strong>Manager leaves</strong> from managers who report to you.
+              You can approve, reject (with a reason) or forward them up the
+              chain.
+            </>
+          ) : (
+            <>
+              <strong>Employee leaves</strong> forwarded to you can be approved,
+              rejected (with a reason) or forwarded further up the chain.
+            </>
+          )}
         </div>
       </div>
 
+      {!onlyType && (
       <div className="mlw-inner-tabs">
         {innerTabs.map((t) => {
           const active = activeTab === t.key;
@@ -2175,6 +2219,7 @@ const ForwardedLeavesPanel = ({ showToast }) => {
           );
         })}
       </div>
+      )}
 
       {activeTab === "employee" &&
         (employeeLeaves.length === 0 ? (
@@ -2184,10 +2229,20 @@ const ForwardedLeavesPanel = ({ showToast }) => {
         ))}
       {activeTab === "manager" &&
         (managerLeaves.length === 0 ? (
-          <EmptyState msg="No forwarded manager leaves" />
+          <EmptyState msg="No manager leave requests" />
         ) : (
           managerLeaves.map((l, i) => renderCard(l, i, "manager"))
         ))}
+      <RejectReasonModal
+        open={!!rejectTarget}
+        loading={rejectFwdMut.isPending}
+        onClose={() => setRejectTarget(null)}
+        onConfirm={async (reason) => {
+          const target = rejectTarget;
+          await handleAction(target.leaveId, target.leaveFor, "reject", reason);
+          setRejectTarget(null);
+        }}
+      />
     </div>
   );
 };
@@ -3647,6 +3702,7 @@ const ManagerLeaveWFH = () => {
   const TABS = [
     { key: "employeeLeaves", label: "Employee Leaves" },
     { key: "forwardedLeaves", label: "Forwarded Leaves" },
+    { key: "managerLeaves", label: "Manager Leaves" },
     { key: "myBalance", label: "My Balance" },
     { key: "applyLeave", label: "Apply Leave" },
     { key: "myWFH", label: "My WFH" },
@@ -3798,7 +3854,10 @@ const ManagerLeaveWFH = () => {
           <EmployeeLeavesPanel showToast={showToast} />
         )}
         {tab === "forwardedLeaves" && (
-          <ForwardedLeavesPanel showToast={showToast} />
+          <ForwardedLeavesPanel showToast={showToast} onlyType="employee" />
+        )}
+        {tab === "managerLeaves" && (
+          <ForwardedLeavesPanel showToast={showToast} onlyType="manager" />
         )}
         {tab === "myBalance" && (
           <MyBalancePanel manager={manager} leavebalance={leavebalance} />
