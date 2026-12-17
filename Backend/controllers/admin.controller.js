@@ -2903,62 +2903,106 @@ const showallleaves = async (req, res, next) => {
   }
 };
 
+// An Admin (Co-Admin or top-level Admin) forwards a leave sitting in their queue
+// one step up the reporting chain. A top-level Admin — or a Co-Admin whose chain
+// ends at SuperAdmin — forwards straight to the SuperAdmin.
 const forwardAdminLeave = async (req, res, next) => {
   try {
     if (!req.admin)
       return next(Object.assign(new Error("Unauthorized"), { statusCode: 401 }));
 
     const { id, leaveFor } = req.body;
-    if (!id || !["employee", "manager"].includes(leaveFor))
+    if (!id || !["employee", "manager", "admin"].includes(leaveFor))
       return next(Object.assign(new Error("id and a valid leaveFor are required"), { statusCode: 400 }));
 
     const organisation_id = req.admin.organisation_id;
-    const coAdmin = await Adminmodel.findOne({ _id: req.admin._id, organisation_id })
+    const actorAdmin = await Adminmodel.findOne({ _id: req.admin._id, organisation_id })
       .select("f_name l_name reporting_manager reporting_manager_model")
       .lean();
-    if (!coAdmin || coAdmin.reporting_manager_model !== "Admin" || !coAdmin.reporting_manager)
-      return next(Object.assign(new Error("Only a Co-Admin can forward this request to its reporting Admin"), { statusCode: 403 }));
+    if (!actorAdmin)
+      return next(Object.assign(new Error("Admin not found"), { statusCode: 403 }));
 
-    const nextTarget = await resolveNextEscalationTarget({
-      currentHandlerId: req.admin._id,
-      currentHandlerModel: "Admin",
-      organisation_id,
-      allowSuperAdmin: false,
-    });
-    if (!nextTarget)
-      return next(Object.assign(new Error("No non-SuperAdmin reporting manager available to forward leave."), { statusCode: 400 }));
-
-    const LeaveModel = leaveFor === "employee" ? Leave : ManagerLeave;
-    const leave = await LeaveModel.findOne({
-      _id: id,
-      organisation_id,
-      directed_to: req.admin._id,
-      directed_to_model: "Admin",
-      status: { $in: ["pending_admin", "pending_coadmin"] },
-    });
+    let leave;
+    if (leaveFor === "admin") {
+      leave = await AdminLeave.findOne({
+        _id: id,
+        organisation_id,
+        status: "pending_reporting_manager",
+      });
+      if (leave) {
+        const directedHere =
+          leave.directed_to_model === "Admin" &&
+          String(leave.directed_to) === String(req.admin._id);
+        let legacyHere = false;
+        if (!leave.directed_to) {
+          const applicant = await Adminmodel.findOne({ _id: leave.admin, organisation_id })
+            .select("reporting_manager")
+            .lean();
+          legacyHere = String(applicant?.reporting_manager) === String(req.admin._id);
+        }
+        if (!directedHere && !legacyHere) leave = null;
+      }
+    } else {
+      const LeaveModel = leaveFor === "employee" ? Leave : ManagerLeave;
+      leave = await LeaveModel.findOne({
+        _id: id,
+        organisation_id,
+        directed_to: req.admin._id,
+        directed_to_model: "Admin",
+        status: {
+          $in: [
+            "pending_admin",
+            "pending_coadmin",
+            "forwarded_admin",
+            ...(leaveFor === "manager" ? ["pending_reporting_manager"] : []),
+          ],
+        },
+      });
+    }
     if (!leave)
       return next(Object.assign(new Error("This leave request is not pending in your queue"), { statusCode: 404 }));
     if (leave.approverPool?.length)
       return next(Object.assign(new Error("Custom approval flow requests cannot be forwarded"), { statusCode: 403 }));
 
+    const nextTarget = await resolveNextEscalationTarget({
+      currentHandlerId: req.admin._id,
+      currentHandlerModel: "Admin",
+      organisation_id,
+      allowSuperAdmin: true,
+      visited: leave.handlerChain || [],
+    });
+    if (!nextTarget)
+      return next(Object.assign(new Error("No reporting manager available to forward this leave to."), { statusCode: 400 }));
+
+    let nextStatus;
+    if (nextTarget.model === "SuperAdmin") nextStatus = "pending_superadmin";
+    else if (nextTarget.model === "Admin") nextStatus = leaveFor === "admin" ? "pending_reporting_manager" : "forwarded_admin";
+    else nextStatus = leaveFor === "employee" ? "forwarded_reporting_manager" : "pending_reporting_manager";
+
     leave.handlerChain = leave.handlerChain || [];
     leave.handlerChain.push(req.admin._id);
     leave.directed_to = nextTarget.handler;
     leave.directed_to_model = nextTarget.model;
-    leave.status = nextTarget.model === "Admin" ? "forwarded_admin" : "forwarded_reporting_manager";
+    leave.status = nextStatus;
     leave.forwardedBy = req.admin._id;
     leave.forwardedByModel = "Admin";
     leave.handler_assigned_at = new Date();
     if (req.body.remarks) leave.remarks = req.body.remarks;
     await leave.save();
 
-    const requesterModel = leaveFor === "employee" ? Usermodel : Managermodel;
-    const requester = await requesterModel.findById(leaveFor === "employee" ? leave.employee : leave.manager)
+    const requesterDoc = await (leaveFor === "employee"
+      ? Usermodel.findById(leave.employee)
+      : leaveFor === "manager"
+        ? Managermodel.findById(leave.manager)
+        : Adminmodel.findById(leave.admin)
+    )
       .select("f_name l_name")
       .lean();
     notifyLeaveForwarded({
-      requesterName: requester ? `${requester.f_name} ${requester.l_name || ""}`.trim() : (leaveFor === "employee" ? "An employee" : "A manager"),
-      forwardedByName: `${coAdmin.f_name} ${coAdmin.l_name || ""}`.trim(),
+      requesterName: requesterDoc
+        ? `${requesterDoc.f_name} ${requesterDoc.l_name || ""}`.trim()
+        : leave.applicantName || (leaveFor === "employee" ? "An employee" : leaveFor === "manager" ? "A manager" : "An admin"),
+      forwardedByName: `${actorAdmin.f_name} ${actorAdmin.l_name || ""}`.trim(),
       handlerModel: nextTarget.model,
       handlerId: nextTarget.handler,
       leaveType: leave.leaveType,
@@ -2968,7 +3012,14 @@ const forwardAdminLeave = async (req, res, next) => {
       reason: leave.reason,
     });
 
-    return res.status(200).json({ success: true, message: "Leave forwarded to reporting Admin", leave });
+    return res.status(200).json({
+      success: true,
+      message:
+        nextTarget.model === "SuperAdmin"
+          ? "Leave forwarded to Super Admin"
+          : "Leave forwarded to reporting Admin",
+      leave,
+    });
   } catch (error) {
     next(error);
   }

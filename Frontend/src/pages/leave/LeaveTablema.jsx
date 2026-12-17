@@ -1,5 +1,9 @@
 import React, { useRef, useState } from "react";
 import {
+  LeaveTrackerDropdown,
+  getLeaveStatusLabel,
+} from "../../components/leave/LeaveTracker";
+import {
   useGetAllManagerLeaves,
   useAcceptLeaveRequest,
   useRejectLeaveRequest,
@@ -574,6 +578,10 @@ const NON_ACTIONABLE = [
   "forwarded_reporting_manager",
   "approved_reporting_manager",
   "rejected_reporting_manager",
+    "pending_admin",
+  "pending_superadmin",
+  "approved_superadmin",
+  "rejected_superadmin",
 ];
 
 const AVATAR_COLORS = [
@@ -1193,7 +1201,7 @@ const LeaveActionModal = ({ dialog, onClose, onConfirm }) => {
   );
 };
 
-const StatusBadge = ({ status, meta }) => {
+const StatusBadge = ({ status, meta, label }) => {
   const pool = meta || LEAVE_STATUS_META;
   const m = pool[status] || {
     label: (status || "Unknown")
@@ -1228,7 +1236,7 @@ const StatusBadge = ({ status, meta }) => {
           flexShrink: 0,
         }}
       />
-      {m.label}
+      {label || m.label}
     </span>
   );
 };
@@ -1789,7 +1797,9 @@ const EmployeeLeavesPanel = ({ showToast }) => {
                     <StatusBadge
                       status={leave.status}
                       meta={LEAVE_STATUS_META}
+                      label={getLeaveStatusLabel(leave)}
                     />
+                    <LeaveTrackerDropdown leave={leave} />
                     <DaysBadge days={days} />
                   </div>
                   <div style={{ marginTop: 10 }}>
@@ -2015,7 +2025,8 @@ const ForwardedLeavesPanel = ({ showToast }) => {
               }}
             >
               <TypeBadge type={leave.leaveType} />
-              <StatusBadge status={leave.status} meta={LEAVE_STATUS_META} />
+              <StatusBadge status={leave.status} meta={LEAVE_STATUS_META} label={getLeaveStatusLabel(leave)} />
+              <LeaveTrackerDropdown leave={leave} />
               <DaysBadge days={days} />
             </div>
             <div style={{ marginTop: 10 }}>
@@ -2888,8 +2899,10 @@ const ApplyLeavePanel = ({ manager, showToast }) => {
                           <StatusBadge
                             status={leave.status}
                             meta={LEAVE_STATUS_META}
+                            label={getLeaveStatusLabel(leave)}
                           />
                         )}
+                        {leave.status && <LeaveTrackerDropdown leave={leave} />}
                         <DaysBadge days={d} />
                       </div>
                       <DateRange

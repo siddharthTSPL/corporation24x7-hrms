@@ -6,6 +6,10 @@ import {
   useEditLeave,
   useGetAllLeaveHistory,
 } from "../../auth/server-state/employee/employeeleave/employeeleave.hook";
+import {
+  LeaveTrackerDropdown,
+  getLeaveStatusLabel,
+} from "../../components/leave/LeaveTracker";
 import { useGetMeUser } from "../../auth/server-state/employee/employeeauth/employeeauth.hook";
 import {
   useApplyWFH,
@@ -544,7 +548,7 @@ const getJourneyActiveIdx = (status, steps) => {
     forwarded_admin: { 5: 3 },
     approved_admin: { 4: 3 },
     rejected_admin: { 4: 3 },
-    pending_superadmin: { 4: 2 },
+    pending_superadmin: { 4: 2, 5: 3 },
     approved_superadmin: { 4: 3 },
     rejected_superadmin: { 4: 3 },
   };
@@ -593,16 +597,20 @@ const JourneyTracker = ({
             {item.days !== 1 ? "s" : ""}
           </p>
         </div>
-        <StatusBadge
-          status={item.status}
-          meta={statusMeta}
-          labelOverride={
-            item.approvedByRoleLabel &&
-            (item.status === "approved_admin" || item.status === "rejected_admin")
-              ? `${item.status === "approved_admin" ? "Approved" : "Rejected"} by ${item.approvedByRoleLabel}`
-              : undefined
-          }
-        />
+        <div className="flex items-center gap-2 flex-wrap">
+          <StatusBadge
+            status={item.status}
+            meta={statusMeta}
+            labelOverride={
+              (!isWFH && getLeaveStatusLabel(item)) ||
+              (item.approvedByRoleLabel &&
+              (item.status === "approved_admin" || item.status === "rejected_admin")
+                ? `${item.status === "approved_admin" ? "Approved" : "Rejected"} by ${item.approvedByRoleLabel}`
+                : undefined)
+            }
+          />
+          {!isWFH && <LeaveTrackerDropdown leave={item} />}
+        </div>
       </div>
 
       <div className="flex items-start overflow-x-auto pb-1">
@@ -1119,10 +1127,14 @@ const LeaveApplyTab = ({ employee, showToast }) => {
                       )}
                     </td>
                     <td className="px-[14px] py-[13px] border-b border-[#F5F0FA] align-middle group-hover:bg-[#FDFBFF]">
-                      <StatusBadge
-                        status={leave.status}
-                        meta={LEAVE_STATUS_META}
-                      />
+                      <div className="flex flex-col items-start gap-1.5">
+                        <StatusBadge
+                          status={leave.status}
+                          meta={LEAVE_STATUS_META}
+                          labelOverride={getLeaveStatusLabel(leave) || undefined}
+                        />
+                        <LeaveTrackerDropdown leave={leave} />
+                      </div>
                     </td>
                     <td className="px-[14px] py-[13px] border-b border-[#F5F0FA] align-middle group-hover:bg-[#FDFBFF] text-[12px] text-[#9B8BAE] whitespace-nowrap font-['DM_Sans']">
                       {fmt(leave.createdAt)}
