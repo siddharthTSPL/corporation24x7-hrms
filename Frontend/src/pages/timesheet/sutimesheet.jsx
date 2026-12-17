@@ -46,6 +46,10 @@ import {
   useTimesheetDetailedReport,
   useOrgAllJobs,
 } from "../../auth/server-state/timesheet/timesheet.hook";
+import {
+  TimesheetTrackerDropdown,
+  getTimesheetStatusLabel,
+} from "./TimesheetTracker";
 import { FixRequestsInbox } from "./FixRequest";
 import {
   generateCSV,
@@ -2047,7 +2051,13 @@ function SheetDetailModal({ person, onClose }) {
                     <span className="text-[12px] font-bold text-gray-900">
                       {fmtDate(ts.week_start)} — {fmtDate(ts.week_end)}
                     </span>
-                    <Badge tw={ss.tw}>{ss.label}</Badge>
+                    <Badge tw={ss.tw}>
+                      {getTimesheetStatusLabel(ts) || ss.label}
+                    </Badge>
+                    <TimesheetTrackerDropdown
+                      timesheet={ts}
+                      showLabel={false}
+                    />
                   </div>
                   <div className="flex items-center gap-4 flex-wrap text-[11px]">
                     <span className="text-gray-500">
@@ -3357,11 +3367,14 @@ export default function SuperAdminTimesheet() {
                               (STATUS_STYLE[ts.status] || STATUS_STYLE.draft).tw
                             }
                           >
-                            {
+                            {getTimesheetStatusLabel(ts) ||
                               (STATUS_STYLE[ts.status] || STATUS_STYLE.draft)
-                                .label
-                            }
+                                .label}
                           </Badge>
+                          <TimesheetTrackerDropdown
+                            timesheet={ts}
+                            showLabel={false}
+                          />
                         </div>
                       </div>
                       <div className="flex gap-2 shrink-0 w-full sm:w-auto">
@@ -3487,21 +3500,26 @@ export default function SuperAdminTimesheet() {
                   </div>
                   <div className="flex items-center gap-2 mt-1 flex-wrap">
                     {currentWeekSheet ? (
-                      <Badge
-                        tw={
-                          (
-                            STATUS_STYLE[currentWeekSheet.status] ||
-                            STATUS_STYLE.draft
-                          ).tw
-                        }
-                      >
-                        {
-                          (
-                            STATUS_STYLE[currentWeekSheet.status] ||
-                            STATUS_STYLE.draft
-                          ).label
-                        }
-                      </Badge>
+                      <>
+                        <Badge
+                          tw={
+                            (
+                              STATUS_STYLE[currentWeekSheet.status] ||
+                              STATUS_STYLE.draft
+                            ).tw
+                          }
+                        >
+                          {getTimesheetStatusLabel(currentWeekSheet) ||
+                            (
+                              STATUS_STYLE[currentWeekSheet.status] ||
+                              STATUS_STYLE.draft
+                            ).label}
+                        </Badge>
+                        <TimesheetTrackerDropdown
+                          timesheet={currentWeekSheet}
+                          showLabel={false}
+                        />
+                      </>
                     ) : (
                       <span className="text-[12px] text-gray-400">
                         Not submitted

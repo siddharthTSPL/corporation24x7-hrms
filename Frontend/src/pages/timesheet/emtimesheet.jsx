@@ -21,6 +21,10 @@ import {
   useMyProductivitySummary,
   useJobById,
 } from "../../auth/server-state/timesheet/timesheet.hook";
+import {
+  TimesheetTrackerDropdown,
+  getTimesheetStatusLabel,
+} from "./TimesheetTracker";
 import { RequestFixModal, MyFixRequests } from "./FixRequest";
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
@@ -155,7 +159,7 @@ function cn(...args) {
   return args.filter(Boolean).join(" ");
 }
 
-function StatusBadge({ status }) {
+function StatusBadge({ status, label }) {
   const m = STATUS_META[status] || STATUS_META.draft;
   return (
     <span
@@ -166,7 +170,7 @@ function StatusBadge({ status }) {
       )}
     >
       <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", m.dot)} />
-      {m.label}
+      {label || m.label}
     </span>
   );
 }
@@ -1420,7 +1424,16 @@ export default function EmployeeTimesheet() {
                   </div>
                   <div className="text-[12px] text-gray-400 mt-0.5 flex items-center gap-2 flex-wrap">
                     {currentWeekSheet ? (
-                      <StatusBadge status={currentWeekSheet.status} />
+                      <>
+                        <StatusBadge
+                          status={currentWeekSheet.status}
+                          label={getTimesheetStatusLabel(currentWeekSheet)}
+                        />
+                        <TimesheetTrackerDropdown
+                          timesheet={currentWeekSheet}
+                          showLabel={false}
+                        />
+                      </>
                     ) : (
                       "No timesheet submitted for this week"
                     )}
@@ -1662,7 +1675,14 @@ export default function EmployeeTimesheet() {
                           <span className="font-semibold text-[14px] text-gray-900">
                             Week of {fmtDate(ts.week_start)}
                           </span>
-                          <StatusBadge status={ts.status} />
+                          <StatusBadge
+                            status={ts.status}
+                            label={getTimesheetStatusLabel(ts)}
+                          />
+                          <TimesheetTrackerDropdown
+                            timesheet={ts}
+                            showLabel={false}
+                          />
                         </div>
                         <div className="flex items-center gap-3 text-[12px] text-gray-500 flex-wrap">
                           <span className="font-semibold text-[#730042]">
