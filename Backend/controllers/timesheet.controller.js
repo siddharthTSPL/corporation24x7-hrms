@@ -35,6 +35,20 @@ const {
 } = require("../utils/Timesheetnotify.utils");
 const { resolveHistoryActor } = require("../utils/leaveHistory.plugin");
 
+// Display name of the logged-in person (taken straight from the auth middleware,
+// so it never depends on a database lookup).
+const actorDisplayName = (req) => {
+  const d =
+    (req.actorModel === "User" && req.employee) ||
+    req.superAdmin ||
+    req.admin ||
+    req.manager ||
+    req.employee;
+  if (!d) return null;
+  const n = `${d.f_name || ""} ${d.l_name || ""}`.trim();
+  return n || d.organisation_name || null;
+};
+
 // Adds approvedByName / rejectedByName / currentHandlerName (+ Role) to lean
 // timesheets so the UI can show WHO approved or WHO it is pending with, even
 // for timesheets that were created before statusHistory existed.
@@ -60,6 +74,13 @@ const withActorNames = async (timesheets) => {
       ts.rejectedByRole = rj?.role || null;
       ts.currentHandlerName = hd?.name || null;
       ts.currentHandlerRole = hd?.role || null;
+      if (ts.owner && typeof ts.owner === "object" && ts.owner.f_name) {
+        ts.ownerName =
+          `${ts.owner.f_name || ""} ${ts.owner.l_name || ""}`.trim();
+      } else if (!ts.ownerName) {
+        const ow = await who(ts.owner, ts.owner_model);
+        ts.ownerName = ow?.name || null;
+      }
     }
   } catch (_) {
     /* names are a display extra - never break the list */
@@ -343,6 +364,7 @@ const submitTimesheet = async (req, res, next) => {
     if (wasApproved) timesheet.handlerChain = [];
   }
   timesheet.submitted_at = new Date();
+  timesheet.$locals.submitterName = actorDisplayName(req);
 
   await timesheet.save();
 
@@ -382,6 +404,11 @@ const getMyTimesheets = async (req, res, next) => {
     .lean();
 
   await withActorNames(timesheets);
+  const myName = actorDisplayName(req);
+  if (myName)
+    timesheets.forEach((t) => {
+      t.ownerName = myName;
+    });
   res.status(200).json({ success: true, count: timesheets.length, timesheets });
 };
 

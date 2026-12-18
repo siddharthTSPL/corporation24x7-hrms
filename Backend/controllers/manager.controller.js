@@ -540,12 +540,10 @@ const forwardedtoreportingmanager = async (req, res, next) => {
       reason: leave.reason,
     });
 
-    res
-      .status(200)
-      .json({
-        message: "Leave forwarded to reporting manager successfully",
-        leave,
-      });
+    res.status(200).json({
+      message: "Leave forwarded to reporting manager successfully",
+      leave,
+    });
   } catch (error) {
     next(error);
   }
@@ -1439,13 +1437,11 @@ const getAllPersonalDocuments = async (req, res, next) => {
       .sort({ createdAt: -1 })
       .lean();
     if (documents.length === 0)
-      return res
-        .status(200)
-        .json({
-          message: "No personal documents found",
-          total: 0,
-          documents: [],
-        });
+      return res.status(200).json({
+        message: "No personal documents found",
+        total: 0,
+        documents: [],
+      });
     res.status(200).json({
       message: "All personal documents fetched successfully",
       total: documents.length,
@@ -1494,13 +1490,11 @@ const getAllExpenseDocuments = async (req, res, next) => {
       .sort({ createdAt: -1 })
       .lean();
     if (documents.length === 0)
-      return res
-        .status(200)
-        .json({
-          message: "No expense documents found",
-          total: 0,
-          documents: [],
-        });
+      return res.status(200).json({
+        message: "No expense documents found",
+        total: 0,
+        documents: [],
+      });
     res.status(200).json({
       message: "All expense documents fetched successfully",
       total: documents.length,
@@ -1631,13 +1625,14 @@ const verifyManagerOtp = async (req, res, next) => {
       role: manager.role,
     },
     process.env.JWT_SECRET,
-    { expiresIn: "1d" },
+    { expiresIn: "15d" },
   );
   res.cookie("token", token, {
     httpOnly: true,
     sameSite: "lax",
     secure: false,
     path: "/",
+    maxAge: 15 * 24 * 60 * 60 * 1000,
   });
   const resetToken = jwt.sign(
     { work_email: manager.work_email },
@@ -1653,14 +1648,12 @@ const verifyManagerOtp = async (req, res, next) => {
     }),
     OtpModel.deleteOne({ email: work_email }),
   ]);
-  res
-    .status(200)
-    .json({
-      message: "OTP verified. Login successful.",
-      role: manager.role,
-      token,
-      passwordResetOptional: true,
-    });
+  res.status(200).json({
+    message: "OTP verified. Login successful.",
+    role: manager.role,
+    token,
+    passwordResetOptional: true,
+  });
 };
 
 const showPasswordPageotp = (req, res) => {
@@ -1985,7 +1978,9 @@ const getme = async (req, res, next) => {
     }[manager.reporting_manager_model];
     const rm = ReportingModel
       ? await ReportingModel.findById(manager.reporting_manager)
-          .select("f_name l_name empid work_email email designation department role profile_image")
+          .select(
+            "f_name l_name empid work_email email designation department role profile_image",
+          )
           .lean()
       : null;
 

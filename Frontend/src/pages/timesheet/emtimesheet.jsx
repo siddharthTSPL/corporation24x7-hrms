@@ -1,5 +1,9 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { OffDayTag, OffDayNotice, isOffDay } from "./OffDayTag";
+import {
+  TimesheetTrackerDropdown,
+  getTimesheetRemark,
+} from "./TimesheetTracker";
 import toast from "react-hot-toast";
 import {
   useMyAssignedJobs,
@@ -21,11 +25,7 @@ import {
   useMyProductivitySummary,
   useJobById,
 } from "../../auth/server-state/timesheet/timesheet.hook";
-import {
-  TimesheetTrackerDropdown,
-  getTimesheetStatusLabel,
-} from "./TimesheetTracker";
-import { RequestFixModal, MyFixRequests } from "./FixRequest";
+import { RequestFixModal, MyFixRequests, useTabFromUrl } from "./FixRequest";
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 
@@ -53,7 +53,7 @@ const fmtShort = (d) =>
 const fmtDuration = (mins) => {
   if (!mins && mins !== 0) return "—";
   const h = Math.floor(mins / 60);
-  const m = mins % 60;
+  const m = Math.round(mins % 60);
   if (h === 0) return `${m}m`;
   if (m === 0) return `${h}h`;
   return `${h}h ${m}m`;
@@ -159,7 +159,7 @@ function cn(...args) {
   return args.filter(Boolean).join(" ");
 }
 
-function StatusBadge({ status, label }) {
+function StatusBadge({ status }) {
   const m = STATUS_META[status] || STATUS_META.draft;
   return (
     <span
@@ -170,7 +170,7 @@ function StatusBadge({ status, label }) {
       )}
     >
       <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", m.dot)} />
-      {label || m.label}
+      {m.label}
     </span>
   );
 }
@@ -1090,6 +1090,10 @@ function StatCard({ label, value, sub, valueColor = "text-[#730042]" }) {
 
 export default function EmployeeTimesheet() {
   const [tab, setTab] = useState("work");
+  useTabFromUrl(
+    setTab,
+    TABS.map((t) => t.id),
+  );
   const [weekStart, setWeekStart] = useState(getMonday());
   const [logModal, setLogModal] = useState(false);
   const [logDate, setLogDate] = useState(todayISTKey());
@@ -1425,10 +1429,7 @@ export default function EmployeeTimesheet() {
                   <div className="text-[12px] text-gray-400 mt-0.5 flex items-center gap-2 flex-wrap">
                     {currentWeekSheet ? (
                       <>
-                        <StatusBadge
-                          status={currentWeekSheet.status}
-                          label={getTimesheetStatusLabel(currentWeekSheet)}
-                        />
+                        <StatusBadge status={currentWeekSheet.status} />
                         <TimesheetTrackerDropdown
                           timesheet={currentWeekSheet}
                           showLabel={false}
@@ -1438,9 +1439,9 @@ export default function EmployeeTimesheet() {
                       "No timesheet submitted for this week"
                     )}
                   </div>
-                  {currentWeekSheet?.remarks && (
+                  {getTimesheetRemark(currentWeekSheet) && (
                     <div className="text-[12px] text-gray-500 italic mt-1 break-words">
-                      "{currentWeekSheet.remarks}"
+                      "{getTimesheetRemark(currentWeekSheet)}"
                     </div>
                   )}
                 </div>
@@ -1675,10 +1676,7 @@ export default function EmployeeTimesheet() {
                           <span className="font-semibold text-[14px] text-gray-900">
                             Week of {fmtDate(ts.week_start)}
                           </span>
-                          <StatusBadge
-                            status={ts.status}
-                            label={getTimesheetStatusLabel(ts)}
-                          />
+                          <StatusBadge status={ts.status} />
                           <TimesheetTrackerDropdown
                             timesheet={ts}
                             showLabel={false}
@@ -1702,9 +1700,9 @@ export default function EmployeeTimesheet() {
                             {fmtDate(ts.week_start)} – {fmtDate(ts.week_end)}
                           </span>
                         </div>
-                        {ts.remarks && (
+                        {getTimesheetRemark(ts) && (
                           <div className="mt-2 text-[12px] text-gray-500 italic bg-gray-50 rounded-lg px-3 py-2 break-words">
-                            "{ts.remarks}"
+                            "{getTimesheetRemark(ts)}"
                           </div>
                         )}
                       </div>
