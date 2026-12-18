@@ -1,0 +1,8 @@
+{
+  "enabled": true,
+  "writeEnabled": true,
+  "roles": ["employee", "manager", "admin", "superadmin"],
+  "writeRoles": ["employee"],
+  "orgIds": [],
+  "note": "pilot phase 1"
+}

@@ -1,0 +1,109 @@
+[
+  {
+    "id": "mark_attendance",
+    "title": "Attendance check-in aur check-out",
+    "kind": "howto",
+    "aliases": [
+      "check in",
+      "check out",
+      "attendance mark",
+      "attendance kaise lagau",
+      "punch in",
+      "punch out",
+      "aaj ki attendance",
+      "check in kaise kare",
+      "attendance lagani hai",
+      "checkout kaise kare"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin"
+        ],
+        "path": "Dashboard > Check In (Mark Attendance page)",
+        "steps": [
+          "Sidebar me Dashboard kholiye",
+          "'Check In' button dabaiye, Mark Attendance page khulega",
+          "Wahan 'Check In' dabakar din ki attendance shuru kijiye",
+          "Din ke ant me 'Check Out' dabaiye aur 'Yes, Check Out' se confirm kijiye"
+        ],
+        "notes": "Leave wale din Check In block ho jata hai. Aapke organisation ki setting ke hisaab se selfie ya location jaisa extra verification bhi maang sakta hai."
+      }
+    ],
+    "related": [
+      "attendance_missed_punch",
+      "face_attendance"
+    ]
+  },
+  {
+    "id": "face_attendance",
+    "title": "Face attendance enroll karna",
+    "kind": "howto",
+    "aliases": [
+      "face attendance",
+      "face enrollment",
+      "face enroll",
+      "kiosk attendance",
+      "face recognition attendance",
+      "employee ka face add karna",
+      "face register",
+      "live attendance kiosk",
+      "face scan attendance",
+      "face data enroll"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "admin"
+        ],
+        "path": "Face Attendance",
+        "steps": [
+          "Sidebar me 'Face Attendance' kholiye",
+          "Employees ke faces enroll kijiye",
+          "Enroll hone ke baad employee kiosk screen par face se attendance laga sakte hain"
+        ],
+        "notes": "Ye kiosk-based attendance ke liye hai."
+      }
+    ],
+    "not_allowed_note": "Face enrollment Admin karta hai. Apna face enroll karwane ke liye HR/Admin se kahiye."
+  },
+  {
+    "id": "attendance_missed_punch",
+    "title": "Attendance galat ya check-out chhoot gaya",
+    "kind": "howto",
+    "aliases": [
+      "attendance regularization",
+      "regularization",
+      "missed punch",
+      "check out bhool gaya",
+      "attendance galat lagi",
+      "attendance correct karwani hai",
+      "punch miss ho gaya",
+      "forgot to check out",
+      "attendance sudhaarni hai",
+      "absent lag gaya"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin"
+        ],
+        "path": "TorchX Voice > Submit New",
+        "steps": [
+          "Is app me attendance regularization ka alag self-service option nahi hai",
+          "Sidebar me TorchX Voice kholiye",
+          "'Submit New' tab me ticket banaiye aur date, galti aur sahi time likhiye",
+          "HR/Admin check karke attendance sahi karwa denge"
+        ],
+        "notes": "TorchX Voice plan ke hisaab se khulta hai. Na khule to seedha HR se baat kijiye."
+      }
+    ],
+    "related": [
+      "raise_ticket"
+    ]
+  }
+]

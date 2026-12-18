@@ -1,0 +1,421 @@
+[
+  {
+    "id": "view_my_profile",
+    "title": "Apni profile aur details dekhna",
+    "kind": "howto",
+    "aliases": [
+      "meri profile",
+      "profile kaha dikhegi",
+      "my profile",
+      "apni details dekhni hain",
+      "profile details",
+      "designation department dekhna",
+      "mera reporting manager kaun hai",
+      "profile page",
+      "employee profile",
+      "apni information"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin"
+        ],
+        "path": "Settings > Profile",
+        "steps": [
+          "Sidebar me Settings kholiye",
+          "'Profile' tab me aapki basic details, date of joining aur date of birth dikhengi",
+          "Contact, Address, Identity aur Leave Balance jaisi baaki details ke liye left side ke dusre tabs dekhiye"
+        ]
+      }
+    ],
+    "related": [
+      "change_doj",
+      "update_phone_numbers"
+    ]
+  },
+  {
+    "id": "view_my_assets",
+    "title": "Mere assets dekhna",
+    "kind": "howto",
+    "aliases": [
+      "my assets",
+      "mere assets",
+      "laptop assigned",
+      "mujhe kya assets mile hain",
+      "asset list",
+      "assigned assets",
+      "company ka saman",
+      "asset kaha dikhega",
+      "mera laptop",
+      "assets assigned to me"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin"
+        ],
+        "path": "Settings > My Assets",
+        "steps": [
+          "Sidebar me Settings kholiye",
+          "'My Assets' tab chuniye",
+          "Yahan aapko assign hue assets dikhenge"
+        ]
+      }
+    ],
+    "related": [
+      "assign_asset"
+    ]
+  },
+  {
+    "id": "assign_asset",
+    "title": "Asset assign ya revoke karna",
+    "kind": "howto",
+    "aliases": [
+      "asset assign",
+      "asset management",
+      "laptop assign karna",
+      "asset revoke",
+      "asset return",
+      "asset add karna",
+      "company asset track",
+      "asset wapas lena",
+      "asset assignments",
+      "naya asset add"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "admin",
+          "superadmin"
+        ],
+        "path": "Asset Management",
+        "steps": [
+          "Sidebar me Asset Management kholiye",
+          "Naya asset 'Add Asset' se jodiye",
+          "Asset ko employee ko assign kijiye, history 'Assignments' me dikhegi",
+          "Wapas lene ke liye 'Revoke Asset' kholiye, Return Condition aur Return Notes bhariye"
+        ],
+        "notes": "Asset Management Basic plan me locked hota hai."
+      }
+    ],
+    "not_allowed_note": "Asset assign ya revoke Admin karta hai. Apne assets dekhne ke liye Settings > My Assets kholiye.",
+    "related": [
+      "view_my_assets"
+    ]
+  },
+  {
+    "id": "view_policies",
+    "title": "Company policies padhna aur acknowledge karna",
+    "kind": "policy",
+    "aliases": [
+      "policy",
+      "my policies",
+      "company policy",
+      "policy acknowledge",
+      "policy kaha milegi",
+      "hr policy",
+      "policy accept karni hai",
+      "pending policy",
+      "policy padhni hai",
+      "handbook"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "My Policies",
+        "steps": [
+          "Sidebar me My Policies kholiye",
+          "Tabs: Pending, Acknowledged, All Policies",
+          "'Pending' me jo policy hai use kholkar padhiye aur acknowledge kijiye"
+        ],
+        "notes": "Naye publish hui policy par acknowledgement screen bhi aa sakti hai, use acknowledge karke aage badhiye."
+      }
+    ],
+    "related": [
+      "create_policy",
+      "leave_types"
+    ]
+  },
+  {
+    "id": "create_policy",
+    "title": "Naya policy banana aur publish karna",
+    "kind": "howto",
+    "aliases": [
+      "policy create",
+      "policy management",
+      "naya policy banana",
+      "policy publish",
+      "policy acknowledgement track",
+      "company policy upload",
+      "policy report",
+      "policy kaise publish kare",
+      "policy add karni hai",
+      "policy acknowledge status"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "admin"
+        ],
+        "path": "Policy Management",
+        "steps": [
+          "Sidebar me Policy Management kholiye",
+          "'Create Policy' se naya policy banaiye",
+          "Publish kijiye taaki employees ko dikhe",
+          "Kisne acknowledge kiya ye policy ki report se dekhiye"
+        ]
+      },
+      {
+        "roles": [
+          "superadmin"
+        ],
+        "path": "Policy Management",
+        "steps": [
+          "Sidebar me Policy Management kholiye",
+          "'Create Policy' se naya policy banaiye aur publish kijiye"
+        ]
+      }
+    ],
+    "not_allowed_note": "Policy Admin banata aur publish karta hai (ya jise Admin ne Policy Management ka access diya ho). Padhne ke liye My Policies kholiye.",
+    "related": [
+      "view_policies"
+    ]
+  },
+  {
+    "id": "view_announcements",
+    "title": "Announcements dekhna",
+    "kind": "howto",
+    "aliases": [
+      "announcement",
+      "announcements",
+      "notice",
+      "company notice",
+      "naya announcement kya hai",
+      "announcement kaha dikhega",
+      "office notice",
+      "news update company",
+      "announcement padhna",
+      "latest announcement"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin"
+        ],
+        "path": "Announcement",
+        "steps": [
+          "Sidebar me Announcement kholiye",
+          "Naye announcements sabse upar dikhte hain"
+        ]
+      },
+      {
+        "roles": [
+          "superadmin"
+        ],
+        "path": "Announcements",
+        "steps": [
+          "Sidebar me Announcements kholiye",
+          "Sab organisations ke announcements dekhiye"
+        ]
+      }
+    ],
+    "related": [
+      "create_announcement"
+    ]
+  },
+  {
+    "id": "create_announcement",
+    "title": "Announcement banana aur publish karna",
+    "kind": "howto",
+    "aliases": [
+      "announcement create",
+      "announcement banana",
+      "notice publish",
+      "sabko message bhejna",
+      "announcement kaise banaye",
+      "new announcement",
+      "company ko notice dena",
+      "announcement edit",
+      "announcement delete",
+      "announcement post"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "admin"
+        ],
+        "path": "Announcement > New Announcement",
+        "steps": [
+          "Sidebar me Announcement kholiye",
+          "'New Announcement' dabaiye",
+          "Title aur Message likhiye, Audience aur Priority chuniye (Image URL aur Expiry Date optional hain)",
+          "'Create' dabaiye"
+        ],
+        "notes": "Edit ya delete ke liye aapke paas announcement edit/delete ki permission honi chahiye."
+      },
+      {
+        "roles": [
+          "superadmin"
+        ],
+        "path": "Announcements",
+        "steps": [
+          "Sidebar me Announcements kholiye",
+          "Naya announcement banaiye, ye sab organisations ko broadcast hota hai"
+        ]
+      }
+    ],
+    "not_allowed_note": "Announcement Admin banata hai (ya jise permission mili ho). Dekhne ke liye Announcement page kholiye.",
+    "related": [
+      "view_announcements"
+    ]
+  },
+  {
+    "id": "notifications",
+    "title": "Notifications dekhna",
+    "kind": "howto",
+    "aliases": [
+      "notification",
+      "notifications",
+      "bell icon",
+      "notification kaha dikhte hain",
+      "unread notifications",
+      "alerts",
+      "meri notifications",
+      "notification page",
+      "naya alert",
+      "notification bell"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Top bar > Notification bell",
+        "steps": [
+          "Upar top bar me bell icon dabaiye",
+          "Poori list ke liye Notifications page kholiye",
+          "Wahan 'All' aur 'Unread' tabs se filter kijiye"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "org_chart",
+    "title": "Organisation chart dekhna",
+    "kind": "howto",
+    "aliases": [
+      "org chart",
+      "organisation chart",
+      "organization chart",
+      "company structure",
+      "reporting structure",
+      "kaun kisko report karta hai",
+      "team hierarchy",
+      "organisation page",
+      "company ka structure",
+      "org tree"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin"
+        ],
+        "path": "Organisation",
+        "steps": [
+          "Sidebar me Organisation kholiye",
+          "Yahan aapki organisation ka structure aur org chart dikhega"
+        ],
+        "notes": "Employee aur Manager ko ye page permission ke hisaab se dikhta hai."
+      }
+    ]
+  },
+  {
+    "id": "reports_export",
+    "title": "Reports banana aur Excel me export karna",
+    "kind": "howto",
+    "aliases": [
+      "reports",
+      "report export",
+      "excel export",
+      "attendance report",
+      "leave report",
+      "payroll report",
+      "report download",
+      "reports and analytics",
+      "excel me download",
+      "hr report"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Reports & Analytics",
+        "steps": [
+          "Sidebar me Reports & Analytics kholiye",
+          "Koi report chuniye aur filters lagaiye",
+          "Report screen par generate kijiye",
+          "Poora result Excel me export kijiye"
+        ],
+        "notes": "HR, attendance, leave, payroll, timesheet aur expense reports milti hain. Ye page report dekhne ki permission par depend karta hai, aur Excel export ki alag permission hoti hai."
+      }
+    ]
+  },
+  {
+    "id": "self_service_portal",
+    "title": "Self Service Portal kya hai",
+    "kind": "howto",
+    "aliases": [
+      "self service portal",
+      "self service",
+      "ess portal",
+      "ek jagah leave claim document ticket",
+      "self service kaha hai",
+      "portal overview",
+      "my requests overview",
+      "employee portal",
+      "self service page",
+      "quick actions leave claim"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Self Service Portal",
+        "steps": [
+          "Sidebar me Self Service Portal kholiye",
+          "Upar quick actions se Apply Leave, Submit Claim ya Upload Document kar sakte hain",
+          "Neeche leave, reimbursement, documents aur tickets ka summary dikhta hai"
+        ],
+        "notes": "Employee aur Manager yahin 'My Payslip' card se payslip bhi dekhte hain. Admin aur Super Admin ko poore organisation ka summary dikhta hai."
+      }
+    ],
+    "related": [
+      "view_payslip",
+      "apply_leave"
+    ]
+  }
+]

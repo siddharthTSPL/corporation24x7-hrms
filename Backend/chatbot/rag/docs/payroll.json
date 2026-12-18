@@ -1,0 +1,87 @@
+[
+  {
+    "id": "view_payslip",
+    "title": "Payslip dekhna ya download karna",
+    "kind": "howto",
+    "aliases": [
+      "payslip",
+      "payslip download",
+      "salary slip",
+      "payslip kaha milegi",
+      "salary slip download",
+      "pay slip",
+      "meri payslip",
+      "payslip nahi dikh rahi",
+      "payslip dekhni hai",
+      "salary slip kaha se nikale"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager"
+        ],
+        "path": "Self Service Portal > My Payslip",
+        "steps": [
+          "Sidebar me Self Service Portal kholiye",
+          "'My Payslip' card me year aur month filter lagaiye",
+          "Month ki payslip kholkar details dekhiye aur download kijiye"
+        ],
+        "notes": "Payslip tabhi dikhti hai jab payroll us month ko Paid mark kar de. 'My Payslip' card dikhne ke liye payslip dekhne ki permission zaroori hai."
+      },
+      {
+        "roles": [
+          "superadmin"
+        ],
+        "path": "Self Service Portal > My Payslip",
+        "steps": [
+          "Sidebar me Self Service Portal kholiye",
+          "'My Payslip' card me year aur month filter lagaiye",
+          "Month ki payslip kholkar download kijiye"
+        ]
+      }
+    ],
+    "not_allowed_note": "Admin/HR payroll aur payslips Payroll page se manage karte hain.",
+    "related": [
+      "payroll_overview_admin",
+      "self_service_portal"
+    ]
+  },
+  {
+    "id": "payroll_overview_admin",
+    "title": "Payroll page aur uske sections",
+    "kind": "howto",
+    "aliases": [
+      "payroll page",
+      "payroll kaha hai",
+      "salary structure kaha banate hain",
+      "payroll records",
+      "full and final",
+      "pay schedule",
+      "statutory components pf esi",
+      "salary components",
+      "payslip setup",
+      "payroll settings"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "admin",
+          "superadmin"
+        ],
+        "path": "Payroll",
+        "steps": [
+          "Sidebar me Payroll kholiye",
+          "Upar ke tabs: Setup Payslip, Pay Schedule, Statutory Components, Salary Components, Claims & Declarations, Salary Structures, Generate Payroll, Payroll Records, Full & Final",
+          "Pehle Pay Schedule, Salary Components aur Salary Structures set kijiye",
+          "Phir Generate Payroll se month ka payroll banta hai aur Payroll Records me dikhta hai"
+        ],
+        "notes": "Statutory Components me EPF, ESI, Professional Tax, Labour Welfare Fund, Statutory Bonus aur Timesheet Overtime ki settings hoti hain."
+      }
+    ],
+    "not_allowed_note": "Payroll page sirf Admin/HR ko dikhta hai (ya jise Admin ne access diya ho). Apni payslip ke liye Self Service Portal > My Payslip dekhiye.",
+    "related": [
+      "view_payslip"
+    ]
+  }
+]

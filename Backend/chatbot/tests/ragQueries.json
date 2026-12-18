@@ -1,0 +1,377 @@
+[
+ {
+  "query": "doj kaha badlu",
+  "role": "employee",
+  "expect": "change_doj"
+ },
+ {
+  "query": "joining date galat hai",
+  "role": "employee",
+  "expect": "change_doj"
+ },
+ {
+  "query": "date of joining edit",
+  "role": "admin",
+  "expect": "change_doj"
+ },
+ {
+  "query": "doj change karni hai",
+  "role": "manager",
+  "expect": "change_doj"
+ },
+ {
+  "query": "joinig date kaise badle",
+  "role": "employee",
+  "expect": "change_doj"
+ },
+ {
+  "query": "dob galat hai kaha sahi karu",
+  "role": "employee",
+  "expect": "change_dob"
+ },
+ {
+  "query": "date of birth update",
+  "role": "manager",
+  "expect": "change_dob"
+ },
+ {
+  "query": "mobile number change karna hai",
+  "role": "employee",
+  "expect": "update_phone_numbers"
+ },
+ {
+  "query": "emergency contact kaise add kare",
+  "role": "employee",
+  "expect": "update_phone_numbers"
+ },
+ {
+  "query": "profile photo kaise lagaye",
+  "role": "employee",
+  "expect": "change_profile_photo"
+ },
+ {
+  "query": "avatar change",
+  "role": "admin",
+  "expect": "change_profile_photo"
+ },
+ {
+  "query": "bank details update karni hai",
+  "role": "employee",
+  "expect": "update_bank_details"
+ },
+ {
+  "query": "ifsc code galat hai",
+  "role": "manager",
+  "expect": "update_bank_details"
+ },
+ {
+  "query": "resume upload kaha karu",
+  "role": "employee",
+  "expect": "upload_profile_documents"
+ },
+ {
+  "query": "aadhaar card upload",
+  "role": "employee",
+  "expect": "upload_profile_documents"
+ },
+ {
+  "query": "leave kaise lagau",
+  "role": "employee",
+  "expect": "apply_leave"
+ },
+ {
+  "query": "how to apply for leave",
+  "role": "employee",
+  "expect": "apply_leave"
+ },
+ {
+  "query": "chutti chahiye kaise le",
+  "role": "manager",
+  "expect": "apply_leave"
+ },
+ {
+  "query": "leave balance kaha dekhu",
+  "role": "employee",
+  "expect": "check_leave_balance"
+ },
+ {
+  "query": "kitni leave bachi hai",
+  "role": "employee",
+  "expect": "check_leave_balance"
+ },
+ {
+  "query": "remaining leaves",
+  "role": "admin",
+  "expect": "check_leave_balance"
+ },
+ {
+  "query": "meri leave approve hui ya nahi",
+  "role": "employee",
+  "expect": "leave_status"
+ },
+ {
+  "query": "leave status kaha dekhe",
+  "role": "employee",
+  "expect": "leave_status"
+ },
+ {
+  "query": "galat leave lag gayi cancel karni hai",
+  "role": "employee",
+  "expect": "cancel_leave"
+ },
+ {
+  "query": "leave request delete kaise kare",
+  "role": "employee",
+  "expect": "cancel_leave"
+ },
+ {
+  "query": "wfh kaise apply karu",
+  "role": "employee",
+  "expect": "apply_wfh"
+ },
+ {
+  "query": "work from home request",
+  "role": "manager",
+  "expect": "apply_wfh"
+ },
+ {
+  "query": "team ki leave approve kaha karu",
+  "role": "manager",
+  "expect": "approve_leave"
+ },
+ {
+  "query": "pending leave requests dekhni hain",
+  "role": "admin",
+  "expect": "approve_leave"
+ },
+ {
+  "query": "kitne type ki leave hoti hai",
+  "role": "employee",
+  "expect": "leave_types"
+ },
+ {
+  "query": "casual leave kitni milti hai",
+  "role": "employee",
+  "expect": "leave_types"
+ },
+ {
+  "query": "check in kaise kare",
+  "role": "employee",
+  "expect": "mark_attendance"
+ },
+ {
+  "query": "attendance kaise lagau",
+  "role": "employee",
+  "expect": "mark_attendance"
+ },
+ {
+  "query": "checkout kaise karte hain",
+  "role": "manager",
+  "expect": "mark_attendance"
+ },
+ {
+  "query": "face enrollment kaha hota hai",
+  "role": "admin",
+  "expect": "face_attendance"
+ },
+ {
+  "query": "check out bhool gaya attendance galat",
+  "role": "employee",
+  "expect": "attendance_missed_punch"
+ },
+ {
+  "query": "attendance regularization kaise kare",
+  "role": "employee",
+  "expect": "attendance_missed_punch"
+ },
+ {
+  "query": "payslip kaha milegi",
+  "role": "employee",
+  "expect": "view_payslip"
+ },
+ {
+  "query": "salary slip download",
+  "role": "manager",
+  "expect": "view_payslip"
+ },
+ {
+  "query": "payroll page kaha hai",
+  "role": "admin",
+  "expect": "payroll_overview_admin"
+ },
+ {
+  "query": "salary structure kaha banate hain",
+  "role": "admin",
+  "expect": "payroll_overview_admin"
+ },
+ {
+  "query": "reimbursement claim kaise kare",
+  "role": "employee",
+  "expect": "submit_reimbursement"
+ },
+ {
+  "query": "bill submit karna hai",
+  "role": "manager",
+  "expect": "submit_reimbursement"
+ },
+ {
+  "query": "ticket kaise raise kare",
+  "role": "employee",
+  "expect": "raise_ticket"
+ },
+ {
+  "query": "complaint karni hai",
+  "role": "employee",
+  "expect": "raise_ticket"
+ },
+ {
+  "query": "document upload kaha karte hain",
+  "role": "employee",
+  "expect": "upload_documents_files"
+ },
+ {
+  "query": "timesheet kaise bhare",
+  "role": "employee",
+  "expect": "fill_timesheet"
+ },
+ {
+  "query": "overtime kaise file kare",
+  "role": "employee",
+  "expect": "overtime_request"
+ },
+ {
+  "query": "mere assets kaha dikhenge",
+  "role": "employee",
+  "expect": "view_my_assets"
+ },
+ {
+  "query": "asset assign kaise kare",
+  "role": "admin",
+  "expect": "assign_asset"
+ },
+ {
+  "query": "policy acknowledge kaha karu",
+  "role": "employee",
+  "expect": "view_policies"
+ },
+ {
+  "query": "naya policy publish kaise kare",
+  "role": "admin",
+  "expect": "create_policy"
+ },
+ {
+  "query": "announcement kaha dikhta hai",
+  "role": "employee",
+  "expect": "view_announcements"
+ },
+ {
+  "query": "announcement kaise banaye",
+  "role": "admin",
+  "expect": "create_announcement"
+ },
+ {
+  "query": "notification kaha dikhte hain",
+  "role": "employee",
+  "expect": "notifications"
+ },
+ {
+  "query": "org chart dekhna hai",
+  "role": "employee",
+  "expect": "org_chart"
+ },
+ {
+  "query": "excel report export kaise kare",
+  "role": "admin",
+  "expect": "reports_export"
+ },
+ {
+  "query": "self service portal kya hai",
+  "role": "employee",
+  "expect": "self_service_portal"
+ },
+ {
+  "query": "naya employee add kaise kare",
+  "role": "admin",
+  "expect": "add_employee"
+ },
+ {
+  "query": "bulk onboard",
+  "role": "admin",
+  "expect": "add_employee"
+ },
+ {
+  "query": "employee ka reporting manager set karna",
+  "role": "admin",
+  "expect": "edit_employee_details"
+ },
+ {
+  "query": "holidays kaha add karte hain",
+  "role": "admin",
+  "expect": "set_holidays"
+ },
+ {
+  "query": "shift timing kaise set kare",
+  "role": "admin",
+  "expect": "set_shifts"
+ },
+ {
+  "query": "weekly off set karna hai",
+  "role": "admin",
+  "expect": "weekoff_policy"
+ },
+ {
+  "query": "naya department banana",
+  "role": "admin",
+  "expect": "manage_departments"
+ },
+ {
+  "query": "approval flow kaha set hota hai",
+  "role": "admin",
+  "expect": "approval_flow_setup"
+ },
+ {
+  "query": "team banana",
+  "role": "admin",
+  "expect": "manage_teams"
+ },
+ {
+  "query": "hiring requisition kaise banaye",
+  "role": "admin",
+  "expect": "recruitment_overview"
+ },
+ {
+  "query": "training certificate kaha milega",
+  "role": "employee",
+  "expect": "training"
+ },
+ {
+  "query": "field duty start kaise kare",
+  "role": "employee",
+  "expect": "field_operations"
+ },
+ {
+  "query": "contractor invoice raise karna",
+  "role": "employee",
+  "expect": "contractor_flow"
+ },
+ {
+  "query": "rewards kaise redeem kare",
+  "role": "employee",
+  "expect": "gamification"
+ },
+ {
+  "query": "data download privacy",
+  "role": "employee",
+  "expect": "privacy_my_data"
+ },
+ {
+  "query": "product tour dobara dekhna hai",
+  "role": "employee",
+  "expect": "help_support"
+ },
+ {
+  "query": "meri profile details kaha dikhengi",
+  "role": "employee",
+  "expect": "view_my_profile"
+ }
+]
