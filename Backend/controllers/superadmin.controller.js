@@ -952,7 +952,7 @@ const verifyOtp = async (req, res, next) => {
       email: superAdmin.email,
     },
     process.env.JWT_SECRET,
-    { expiresIn: "7d" },
+    { expiresIn: "15d" },
   );
 
   const resetToken = jwt.sign(
@@ -967,7 +967,7 @@ const verifyOtp = async (req, res, next) => {
 
   res.cookie("token", token, {
     ...cookieOpts,
-    maxAge: 7 * 24 * 60 * 60 * 1000,
+    maxAge: 15 * 24 * 60 * 60 * 1000,
   });
   res.cookie("superResetToken", resetToken, {
     ...cookieOpts,
@@ -1278,7 +1278,7 @@ const createAdmin = async (req, res, next) => {
     const verifyToken = jwt.sign(
       { adminid: admin._id },
       process.env.JWT_SECRET,
-      { expiresIn: "7d" },
+      { expiresIn: "15d" },
     );
     const verifyLink = `${process.env.BASE_URL}/talent/api/admin/verify/${verifyToken}`;
 

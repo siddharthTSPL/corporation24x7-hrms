@@ -82,7 +82,11 @@ function timesheetHistoryPlugin(schema) {
       const isDraft = status === "draft";
 
       if (isNew && isDraft) return; // brand-new draft: nothing to track yet
-      if (!isNew && !this.isModified("status") && !this.isModified("currentHandler")) {
+      if (
+        !isNew &&
+        !this.isModified("status") &&
+        !this.isModified("currentHandler")
+      ) {
         return;
       }
       if (!isNew && !(isPending || isApproved || isRejected || isDraft)) return;
@@ -92,7 +96,10 @@ function timesheetHistoryPlugin(schema) {
       // Who is it sitting with now?
       const handlerTarget = async () => {
         if (this.currentHandler) {
-          return resolveHistoryActor(this.currentHandler, this.currentHandlerModel);
+          return resolveHistoryActor(
+            this.currentHandler,
+            this.currentHandlerModel,
+          );
         }
         if (status === "pending_superadmin" && this.organisation_id) {
           return resolveHistoryActor(this.organisation_id, "SuperAdmin");
@@ -100,15 +107,27 @@ function timesheetHistoryPlugin(schema) {
         return null;
       };
 
-      const ownerActor = () => resolveHistoryActor(this.owner, this.owner_model);
+      const ownerActor = async () => {
+        const ownerId =
+          this.owner && this.owner._id ? this.owner._id : this.owner;
+        const a = await resolveHistoryActor(ownerId, this.owner_model);
+        // Fallback: name captured from the logged-in user when the DB lookup finds none.
+        if (!a.name && this.$locals?.submitterName)
+          a.name = this.$locals.submitterName;
+        return a;
+      };
 
       // ── decide the action ───────────────────────────────────────────────
       let entry;
 
       if (isApproved && this.approved_by) {
         entry = await (async () => {
-          const by = await resolveHistoryActor(this.approved_by, this.approved_by_model);
-          const remark = typeof this.remarks === "string" ? this.remarks.trim() : "";
+          const by = await resolveHistoryActor(
+            this.approved_by,
+            this.approved_by_model,
+          );
+          const remark =
+            typeof this.remarks === "string" ? this.remarks.trim() : "";
           return {
             action: "approved",
             status,
@@ -119,8 +138,12 @@ function timesheetHistoryPlugin(schema) {
           };
         })();
       } else if (isRejected) {
-        const by = await resolveHistoryActor(this.rejected_by, this.rejected_by_model);
-        const remark = typeof this.remarks === "string" ? this.remarks.trim() : "";
+        const by = await resolveHistoryActor(
+          this.rejected_by,
+          this.rejected_by_model,
+        );
+        const remark =
+          typeof this.remarks === "string" ? this.remarks.trim() : "";
         entry = {
           action: "rejected",
           status,
@@ -151,7 +174,8 @@ function timesheetHistoryPlugin(schema) {
         const chain = this.handlerChain || [];
         const fromId = chain.length ? chain[chain.length - 1] : null;
         const from = fromId ? await resolveHistoryActor(fromId) : null;
-        const windowText = this.$locals.autoForward.windowText || "the allowed time";
+        const windowText =
+          this.$locals.autoForward.windowText || "the allowed time";
         entry = {
           action: "auto_forwarded",
           status,
@@ -168,7 +192,10 @@ function timesheetHistoryPlugin(schema) {
           auto: true,
           at: new Date(),
         };
-      } else if (this.isModified("handlerChain") && (this.handlerChain || []).length > 0) {
+      } else if (
+        this.isModified("handlerChain") &&
+        (this.handlerChain || []).length > 0
+      ) {
         // Forward pushes the forwarder's id onto handlerChain; submit resets it to [].
         const chain = this.handlerChain;
         const from = await resolveHistoryActor(chain[chain.length - 1]);
@@ -192,7 +219,11 @@ function timesheetHistoryPlugin(schema) {
       }
 
       // Legacy timesheet (created before history existed): synthesize "applied".
-      if (!isNew && history.length === 0 && !["applied", "recalled"].includes(entry.action)) {
+      if (
+        !isNew &&
+        history.length === 0 &&
+        !["applied", "recalled"].includes(entry.action)
+      ) {
         const first = this.handlerChain && this.handlerChain[0];
         const firstTarget = first ? await resolveHistoryActor(first) : null;
         history.push({
@@ -208,9 +239,15 @@ function timesheetHistoryPlugin(schema) {
       if (sameEntry(history[history.length - 1], entry)) return;
       history.push(entry);
     } catch (err) {
-      console.error("[timesheetHistory] could not record history:", err.message);
+      console.error(
+        "[timesheetHistory] could not record history:",
+        err.message,
+      );
     }
   });
 }
 
-module.exports = { timesheetHistoryPlugin, timesheetHistoryEntrySchema: historyEntrySchema };
+module.exports = {
+  timesheetHistoryPlugin,
+  timesheetHistoryEntrySchema: historyEntrySchema,
+};

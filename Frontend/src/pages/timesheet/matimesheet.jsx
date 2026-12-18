@@ -1,5 +1,9 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { OffDayTag, OffDayNotice, isOffDay } from "./OffDayTag";
+import {
+  TimesheetTrackerDropdown,
+  getTimesheetRemark,
+} from "./TimesheetTracker";
 import toast from "react-hot-toast";
 import {
   useMyAssignedJobs,
@@ -37,10 +41,10 @@ import {
   useOrgAllJobs,
 } from "../../auth/server-state/timesheet/timesheet.hook";
 import {
-  TimesheetTrackerDropdown,
-  getTimesheetStatusLabel,
-} from "./TimesheetTracker";
-import { FixRequestsInbox } from "./FixRequest.jsx";
+  FixRequestsInbox,
+  FixRequestTabBadge,
+  useTabFromUrl,
+} from "./FixRequest.jsx";
 import {
   downloadReportCSV,
   TIMESHEET_REPORT_CSV_COLUMNS,
@@ -71,7 +75,7 @@ const fmtShort = (d) =>
 const fmtDuration = (mins) => {
   if (!mins && mins !== 0) return "—";
   const h = Math.floor(mins / 60),
-    m = mins % 60;
+    m = Math.round(mins % 60);
   if (h === 0) return `${m}m`;
   if (m === 0) return `${h}h`;
   return `${h}h ${m}m`;
@@ -192,7 +196,7 @@ function fmtRate(rate, currency) {
   return `${symbol}${rate}/hr`;
 }
 
-function StatusBadge({ status, label }) {
+function StatusBadge({ status }) {
   const m = STATUS_META[status] || STATUS_META.draft;
   return (
     <span
@@ -203,7 +207,7 @@ function StatusBadge({ status, label }) {
       )}
     >
       <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", m.dot)} />
-      {label || m.label}
+      {m.label}
     </span>
   );
 }
@@ -1224,6 +1228,10 @@ function StatCard({ label, value, sub, valueColor = "text-[#730042]" }) {
 
 export default function ManagerTimesheet() {
   const [tab, setTab] = useState("work");
+  useTabFromUrl(
+    setTab,
+    TABS.map((t) => t.id),
+  );
   const [weekStart, setWeekStart] = useState(getMonday());
   const [logModal, setLogModal] = useState(false);
   const [logForm, setLogForm] = useState({
@@ -1544,6 +1552,9 @@ export default function ManagerTimesheet() {
                       {approvals.length}
                     </span>
                   )}
+                  {t.id === "fixes" && (
+                    <FixRequestTabBadge active={tab === t.id} />
+                  )}
                 </button>
               ))}
             </nav>
@@ -1682,10 +1693,7 @@ export default function ManagerTimesheet() {
                   <div className="flex items-center gap-2 mt-1 flex-wrap">
                     {currentWeekSheet ? (
                       <>
-                        <StatusBadge
-                          status={currentWeekSheet.status}
-                          label={getTimesheetStatusLabel(currentWeekSheet)}
-                        />
+                        <StatusBadge status={currentWeekSheet.status} />
                         <TimesheetTrackerDropdown
                           timesheet={currentWeekSheet}
                           showLabel={false}
@@ -1696,9 +1704,9 @@ export default function ManagerTimesheet() {
                         Not submitted
                       </span>
                     )}
-                    {currentWeekSheet?.remarks && (
+                    {getTimesheetRemark(currentWeekSheet) && (
                       <span className="text-[12px] text-gray-500 italic break-words">
-                        "{currentWeekSheet.remarks}"
+                        "{getTimesheetRemark(currentWeekSheet)}"
                       </span>
                     )}
                   </div>
@@ -2093,10 +2101,7 @@ export default function ManagerTimesheet() {
                               {fmtDuration(ts.billable_minutes)} billable
                             </Chip>
                           )}
-                          <StatusBadge
-                            status={ts.status}
-                            label={getTimesheetStatusLabel(ts)}
-                          />
+                          <StatusBadge status={ts.status} />
                           <TimesheetTrackerDropdown
                             timesheet={ts}
                             showLabel={false}
@@ -2337,10 +2342,7 @@ export default function ManagerTimesheet() {
                             <span className="font-semibold text-[14px] text-gray-900">
                               Week of {fmtDate(ts.week_start)}
                             </span>
-                            <StatusBadge
-                              status={ts.status}
-                              label={getTimesheetStatusLabel(ts)}
-                            />
+                            <StatusBadge status={ts.status} />
                             <TimesheetTrackerDropdown
                               timesheet={ts}
                               showLabel={false}
@@ -2364,6 +2366,11 @@ export default function ManagerTimesheet() {
                               {fmtDate(ts.week_start)} – {fmtDate(ts.week_end)}
                             </span>
                           </div>
+                          {getTimesheetRemark(ts) && (
+                            <div className="mt-2 text-[12px] text-gray-500 italic bg-gray-50 rounded-lg px-3 py-2 break-words">
+                              "{getTimesheetRemark(ts)}"
+                            </div>
+                          )}
                         </div>
                         {isPending && (
                           <Btn

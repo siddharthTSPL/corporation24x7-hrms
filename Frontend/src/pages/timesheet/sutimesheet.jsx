@@ -6,6 +6,10 @@ import React, {
   useRef,
 } from "react";
 import { OffDayTag, OffDayNotice, isOffDay } from "./OffDayTag";
+import {
+  TimesheetTrackerDropdown,
+  getTimesheetRemark,
+} from "./TimesheetTracker";
 import TimesheetNotificationSettings from "./TimesheetNotificationSettings";
 import {
   useMyProjects,
@@ -47,10 +51,10 @@ import {
   useOrgAllJobs,
 } from "../../auth/server-state/timesheet/timesheet.hook";
 import {
-  TimesheetTrackerDropdown,
-  getTimesheetStatusLabel,
-} from "./TimesheetTracker";
-import { FixRequestsInbox } from "./FixRequest";
+  FixRequestsInbox,
+  FixRequestTabBadge,
+  useTabFromUrl,
+} from "./FixRequest";
 import {
   generateCSV,
   downloadCSV,
@@ -81,7 +85,7 @@ const fmtShort = (d) =>
   new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 const fmtDuration = (mins) => {
   if (!mins && mins !== 0) return "—";
-  return `${Math.floor(mins / 60)}h ${mins % 60}m`;
+  return `${Math.floor(mins / 60)}h ${Math.round(mins % 60)}m`;
 };
 const fmtSeconds = (s) => {
   const h = Math.floor(s / 3600),
@@ -2051,13 +2055,13 @@ function SheetDetailModal({ person, onClose }) {
                     <span className="text-[12px] font-bold text-gray-900">
                       {fmtDate(ts.week_start)} — {fmtDate(ts.week_end)}
                     </span>
-                    <Badge tw={ss.tw}>
-                      {getTimesheetStatusLabel(ts) || ss.label}
-                    </Badge>
-                    <TimesheetTrackerDropdown
-                      timesheet={ts}
-                      showLabel={false}
-                    />
+                    <span className="flex items-center gap-1.5 flex-wrap justify-end">
+                      <Badge tw={ss.tw}>{ss.label}</Badge>
+                      <TimesheetTrackerDropdown
+                        timesheet={ts}
+                        showLabel={false}
+                      />
+                    </span>
                   </div>
                   <div className="flex items-center gap-4 flex-wrap text-[11px]">
                     <span className="text-gray-500">
@@ -2081,7 +2085,7 @@ function SheetDetailModal({ person, onClose }) {
                       </span>
                     )}
                   </div>
-                  {ts.remarks && (
+                  {getTimesheetRemark(ts) && (
                     <div className="mt-2 text-[12px] text-gray-500 px-3 py-2 bg-gray-50/80 rounded-lg border-l-[3px] border-l-[#730042] break-words">
                       {ts.remarks}
                     </div>
@@ -2098,6 +2102,10 @@ function SheetDetailModal({ person, onClose }) {
 
 export default function SuperAdminTimesheet() {
   const [tab, setTab] = useState("overview");
+  useTabFromUrl(
+    setTab,
+    NAV_TABS.map((t) => t.id),
+  );
 
   // The app shell's scroll container has its own padding, so `top-0` would leave a gap above the
   // sticky header where scrolled content shows through. Pull the header up by exactly that padding.
@@ -2749,6 +2757,9 @@ export default function SuperAdminTimesheet() {
                         {approvals.length}
                       </span>
                     )}
+                    {t.id === "fix-requests" && (
+                      <FixRequestTabBadge active={active} />
+                    )}
                     <span
                       aria-hidden="true"
                       className={cn(
@@ -3367,14 +3378,11 @@ export default function SuperAdminTimesheet() {
                               (STATUS_STYLE[ts.status] || STATUS_STYLE.draft).tw
                             }
                           >
-                            {getTimesheetStatusLabel(ts) ||
+                            {
                               (STATUS_STYLE[ts.status] || STATUS_STYLE.draft)
-                                .label}
+                                .label
+                            }
                           </Badge>
-                          <TimesheetTrackerDropdown
-                            timesheet={ts}
-                            showLabel={false}
-                          />
                         </div>
                       </div>
                       <div className="flex gap-2 shrink-0 w-full sm:w-auto">
@@ -3500,34 +3508,29 @@ export default function SuperAdminTimesheet() {
                   </div>
                   <div className="flex items-center gap-2 mt-1 flex-wrap">
                     {currentWeekSheet ? (
-                      <>
-                        <Badge
-                          tw={
-                            (
-                              STATUS_STYLE[currentWeekSheet.status] ||
-                              STATUS_STYLE.draft
-                            ).tw
-                          }
-                        >
-                          {getTimesheetStatusLabel(currentWeekSheet) ||
-                            (
-                              STATUS_STYLE[currentWeekSheet.status] ||
-                              STATUS_STYLE.draft
-                            ).label}
-                        </Badge>
-                        <TimesheetTrackerDropdown
-                          timesheet={currentWeekSheet}
-                          showLabel={false}
-                        />
-                      </>
+                      <Badge
+                        tw={
+                          (
+                            STATUS_STYLE[currentWeekSheet.status] ||
+                            STATUS_STYLE.draft
+                          ).tw
+                        }
+                      >
+                        {
+                          (
+                            STATUS_STYLE[currentWeekSheet.status] ||
+                            STATUS_STYLE.draft
+                          ).label
+                        }
+                      </Badge>
                     ) : (
                       <span className="text-[12px] text-gray-400">
                         Not submitted
                       </span>
                     )}
-                    {currentWeekSheet?.remarks && (
+                    {getTimesheetRemark(currentWeekSheet) && (
                       <span className="text-[12px] text-gray-500 italic truncate">
-                        "{currentWeekSheet.remarks}"
+                        "{getTimesheetRemark(currentWeekSheet)}"
                       </span>
                     )}
                   </div>

@@ -371,7 +371,7 @@ const verifyOtp = async (req, res, next) => {
       },
       process.env.JWT_SECRET,
       {
-        expiresIn: "7d",
+        expiresIn: "15d",
       },
     );
 
@@ -382,7 +382,7 @@ const verifyOtp = async (req, res, next) => {
       secure: isProduction,
       sameSite: isProduction ? "none" : "lax",
       path: "/",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
+      maxAge: 15 * 24 * 60 * 60 * 1000,
     });
 
     usermodel
@@ -581,7 +581,9 @@ const applyleave = async (req, res, next) => {
     }
   }
 
-  const directTargetId = customRouting ? customRouting.primary : user.Under_manager;
+  const directTargetId = customRouting
+    ? customRouting.primary
+    : user.Under_manager;
   const directTargetModel = customRouting ? "Admin" : "Manager";
 
   const leave = await Leave.create({
