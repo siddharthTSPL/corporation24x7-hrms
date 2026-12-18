@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { FaQuestion, FaTimes, FaMapSigns, FaHeadset, FaBook, FaRobot, FaPaperPlane, FaThumbsUp, FaThumbsDown } from "react-icons/fa";
+import { FaQuestion, FaTimes, FaMapSigns, FaHeadset, FaBook, FaRobot, FaPaperPlane, FaThumbsUp, FaThumbsDown, FaTrashAlt } from "react-icons/fa";
 
 const SIZE = 56;
 const MARGIN = 20;
@@ -179,6 +179,7 @@ function ChatPanel({ onClose }) {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [loadingHistory, setLoadingHistory] = useState(true);
+  const [confirmClear, setConfirmClear] = useState(false);
   const sessionRef = useRef(null);
   const abortRef = useRef(null);
   const idRef = useRef(0);
@@ -306,6 +307,19 @@ function ChatPanel({ onClose }) {
     }).catch(() => {});
   };
 
+  const clearChat = async () => {
+    setConfirmClear(false);
+    if (abortRef.current) abortRef.current.abort();
+    setBusy(false);
+    setMessages([]);
+    sessionRef.current = null;
+    try {
+      await fetch(`${CHAT_API}/chatbot/clear`, { method: "POST", credentials: "include" });
+    } catch {
+      /* chat is already cleared on screen; server copy is removed on next successful clear */
+    }
+  };
+
   const onKeyDown = (e) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
@@ -330,9 +344,29 @@ function ChatPanel({ onClose }) {
             <span className="block text-[11px] text-white/80 leading-tight">Leave, attendance, payslip aur bahut kuch</span>
           </span>
         </div>
-        <button onClick={onClose} aria-label="Close chat" className="p-1.5 rounded-full hover:bg-white/20 transition-colors">
-          <FaTimes size={14} />
-        </button>
+        <div className="flex items-center gap-1">
+          {confirmClear ? (
+            <span className="flex items-center gap-1 text-[11px]">
+              <span className="text-white/90">Clear chat?</span>
+              <button onClick={clearChat} className="px-2 py-0.5 rounded-full bg-white text-[#730042] font-semibold hover:bg-white/90">Yes</button>
+              <button onClick={() => setConfirmClear(false)} className="px-2 py-0.5 rounded-full bg-white/20 hover:bg-white/30">No</button>
+            </span>
+          ) : (
+            messages.length > 0 && (
+              <button
+                onClick={() => setConfirmClear(true)}
+                aria-label="Clear chat"
+                title="Clear chat"
+                className="p-1.5 rounded-full hover:bg-white/20 transition-colors"
+              >
+                <FaTrashAlt size={13} />
+              </button>
+            )
+          )}
+          <button onClick={onClose} aria-label="Close chat" className="p-1.5 rounded-full hover:bg-white/20 transition-colors">
+            <FaTimes size={14} />
+          </button>
+        </div>
       </div>
 
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-3 py-3 space-y-3 bg-[#FFFAFC]">

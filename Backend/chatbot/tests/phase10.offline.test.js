@@ -445,3 +445,61 @@ test("regression: team and third-person questions are not answered with the user
   assert.strictEqual(quickTool("meri team me kaun kaun hai", { now: NOW }).tool, "get_team_members");
   assert.strictEqual(quickTool("mera leave balance kitna hai", { now: NOW }).tool, "get_leave_balance");
 });
+
+
+const { createLeaveWriter } = require("../tools/leave/leaveWriter");
+
+const stubLeaveModels = (created) => {
+  const person = { gender: "male", marital_status: "single", f_name: "Ash", l_name: "G", work_email: "a@x.com" };
+  const one = (doc) => ({ findOne: () => ({ select: () => ({ lean: async () => doc }) }) });
+  const maker = (name) => ({ create: async (d) => { created.push({ name, d }); return { _id: "L1", ...d }; } });
+  return { User: one(person), Manager: one(person), Admin: one({ ...person, reporting_manager_model: "Admin" }), Leave: maker("Leave"), ManagerLeave: maker("ManagerLeave"), AdminLeave: maker("AdminLeave") };
+};
+const stubUtils = (direct) => ({ parseISTDateOnly: (k) => new Date(`${k}T00:00:00+05:30`), resolveCustomRouting: async () => null, notifyLeaveApplied: async () => null, resolveDirectReportingManager: async () => direct });
+
+test("manager can apply own leave: goes to ManagerLeave and the admin", async () => {
+  const created = [];
+  const w = createLeaveWriter({ models: stubLeaveModels(created), utils: stubUtils({ handler: "ad1", model: "Admin" }) });
+  const res = await w.createLeave({ role: "manager", userId: "m1", orgId: "o1" }, { leaveType: "el", startKey: "2026-12-31", endKey: "2026-12-31", days: 1, reason: "personal" });
+  assert.ok(res.ok);
+  assert.strictEqual(created[0].name, "ManagerLeave");
+  assert.strictEqual(created[0].d.manager, "m1");
+  assert.strictEqual(created[0].d.status, "pending_coadmin"); // stub admin reports to another admin
+  assert.strictEqual(res.leave.routedTo, "admin");
+});
+
+test("manager with no reporting manager is refused cleanly", async () => {
+  const created = [];
+  const w = createLeaveWriter({ models: stubLeaveModels(created), utils: stubUtils(null) });
+  const res = await w.createLeave({ role: "manager", userId: "m1", orgId: "o1" }, { leaveType: "el", startKey: "2026-12-31", endKey: "2026-12-31", days: 1, reason: "personal" });
+  assert.strictEqual(res.ok, false);
+  assert.strictEqual(created.length, 0);
+});
+
+test("admin leave goes to AdminLeave and to super admin when no reporting manager", async () => {
+  const created = [];
+  const w = createLeaveWriter({ models: stubLeaveModels(created), utils: stubUtils(null) });
+  const res = await w.createLeave({ role: "admin", userId: "a1", orgId: "o1" }, { leaveType: "sl", startKey: "2026-12-31", endKey: "2026-12-31", days: 1, reason: "fever" });
+  assert.ok(res.ok);
+  assert.strictEqual(created[0].name, "AdminLeave");
+  assert.strictEqual(created[0].d.status, "pending_superadmin");
+});
+
+test("employee leave path is unchanged", async () => {
+  const created = [];
+  const w = createLeaveWriter({ models: stubLeaveModels(created), utils: stubUtils(null) });
+  const models = stubLeaveModels(created);
+  models.User = { findOne: () => ({ select: () => ({ lean: async () => ({ gender: "male", Under_manager: "mg1", f_name: "E", l_name: "", work_email: "e@x.com" }) }) }) };
+  const w2 = createLeaveWriter({ models, utils: stubUtils(null) });
+  const res = await w2.createLeave({ role: "employee", userId: "u1", orgId: "o1" }, { leaveType: "el", startKey: "2026-12-31", endKey: "2026-12-31", days: 1, reason: "trip" });
+  assert.ok(res.ok);
+  assert.strictEqual(created[0].name, "Leave");
+  assert.strictEqual(created[0].d.status, "pending_manager");
+});
+
+test("language complaint gets a direct answer, not an empathy line", async () => {
+  const { deps } = makeDeps({ route: async () => { throw new Error("router must not be called"); } });
+  const res = await processMessage(makeCtx(), { pending: {}, collecting: {} }, "tumhe english nahi aate kya", deps);
+  assert.strictEqual(res.handler, "smalltalk");
+  assert.ok(/English/.test(res.reply));
+});

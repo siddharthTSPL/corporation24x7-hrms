@@ -8,7 +8,7 @@ const dateKey = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 module.exports = {
   name: "apply_half_day",
   description: "Applies a half-day leave (half day EL or half day SL) for one date after the user confirms. Needs the type, the date and a reason.",
-  roles: ["employee"],
+  roles: ["employee", "manager", "admin"],
   params: z
     .object({
       leaveType: z.enum(["half_day_el", "half_day_sl"]).optional(),

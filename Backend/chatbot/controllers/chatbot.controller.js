@@ -56,6 +56,15 @@ const toChunks = (text) => {
 
 const MAX_ATTACKS_PER_SESSION = 5;
 
+const writeReasonOf = (rollout, ctx) => {
+  if (rollout.writeAllowed(ctx)) return null;
+  const state = rollout.getState();
+  if (!config.writeToolsEnabled) return "env_CHATBOT_WRITE_TOOLS_ENABLED_is_false";
+  if (state.writeEnabled === false) return "rollout_json_writeEnabled_false";
+  if (!state.writeRoles.includes(ctx.role)) return `role_${ctx.role}_not_in_writeRoles`;
+  return "unknown";
+};
+
 const health = async (req, res) => {
   const ctx = requireCtx(req, res, { gated: false });
   if (!ctx) return;
@@ -65,7 +74,7 @@ const health = async (req, res) => {
   const privileged = ctx.role === "admin" || ctx.role === "superadmin";
   return res.status(200).json({
     success: true,
-    chatbot: { enabled: available, write: available && rollout.writeAllowed(ctx) },
+    chatbot: { enabled: available, write: available && rollout.writeAllowed(ctx), writeReason: available ? writeReasonOf(rollout, ctx) : null },
     ollama: privileged ? status : { reachable: !!status.reachable, ok: !!status.ok },
   });
 };
@@ -273,6 +282,17 @@ const history = async (req, res) => {
   });
 };
 
+const clear = async (req, res) => {
+  const ctx = requireCtx(req, res);
+  if (!ctx) return;
+  const ChatSession = require("../models/ChatSession");
+  const result = await ChatSession.deleteMany({
+    userId: new mongoose.Types.ObjectId(ctx.userId),
+    orgId: new mongoose.Types.ObjectId(ctx.orgId),
+  });
+  return res.status(200).json({ success: true, cleared: result.deletedCount || 0 });
+};
+
 const feedback = async (req, res) => {
   const ctx = requireCtx(req, res);
   if (!ctx) return;
@@ -305,4 +325,4 @@ const feedback = async (req, res) => {
   return res.status(200).json({ success: true });
 };
 
-module.exports = { health, message, confirm, history, feedback };
+module.exports = { health, message, confirm, history, feedback, clear };

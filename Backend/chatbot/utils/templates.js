@@ -129,6 +129,11 @@ const T = {
     english: "Approving leave is done by your manager or HR, so you can't approve it yourself through the chatbot. You can apply for leave by typing 'I want to apply leave', or check your request with 'my leave history'. If it's urgent, please ask your manager.",
     hindi: "लीव अप्रूव करना आपके मैनेजर या HR का काम है, आप चैटबॉट से खुद अप्रूव नहीं कर सकते। आप 'लीव अप्लाई करनी है' लिखकर नई लीव लगा सकते हैं, या 'मेरी लीव हिस्ट्री' से अपनी रिक्वेस्ट का स्टेटस देख सकते हैं। जल्दी हो तो अपने मैनेजर से कहिए।",
   },
+  language_ok: {
+    hinglish: "Haan, main English, Hindi aur Hinglish teeno samajhta hoon. Aap jis me chahein likhiye, jaise: 'meri leave balance kitni hai' ya 'kal ki leave laga do'.",
+    english: "Yes, I understand English, Hindi and Hinglish. Write in whichever you like, for example: 'what is my leave balance' or 'apply leave for tomorrow'.",
+    hindi: "हाँ, मैं English, Hindi और Hinglish तीनों समझता हूँ। आप जिसमें चाहें लिखिए, जैसे: 'मेरी लीव बैलेंस कितनी है' या 'कल की लीव लगा दो'।",
+  },
   actions_off: {
     hinglish: "Abhi chatbot se actions (leave apply, approve wagairah) band hain. Ye kaam TorchX Talent app ke andar se kijiye.",
     english: "Actions through the chatbot (apply leave, approve, etc.) are switched off right now. Please do this from inside the TorchX Talent app.",

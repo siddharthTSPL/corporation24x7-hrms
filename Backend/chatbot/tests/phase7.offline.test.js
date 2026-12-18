@@ -296,12 +296,18 @@ test("cancel_leave: status changed between confirm card and click -> nothing del
   assert.strictEqual(t.writer.state.deleted.length, 0);
 });
 
-test("roles: manager/admin cannot use the write tools; injected ids are ignored", async () => {
+test("roles: superadmin and manager/admin cancel stay blocked; manager/admin may apply; injected ids are ignored", async () => {
   const t = setup();
-  for (const role of ["manager", "admin", "superadmin"]) {
-    for (const n of ["apply_leave", "apply_half_day", "cancel_leave"]) {
-      const r = await t.start(n, "kal leave", { ctx: { role } });
-      assert.strictEqual(r.status, "denied", `${role}/${n}`);
+  for (const n of ["apply_leave", "apply_half_day", "cancel_leave"]) {
+    const r = await t.start(n, "kal leave", { ctx: { role: "superadmin" } });
+    assert.strictEqual(r.status, "denied", `superadmin/${n}`);
+  }
+  for (const role of ["manager", "admin"]) {
+    const r = await t.start("cancel_leave", "kal leave", { ctx: { role } });
+    assert.strictEqual(r.status, "denied", `${role}/cancel_leave`);
+    for (const n of ["apply_leave", "apply_half_day"]) {
+      const a = await t.start(n, "kal leave", { ctx: { role } });
+      assert.notStrictEqual(a.status, "denied", `${role}/${n}`);
     }
   }
   await t.start("apply_leave", "kal sick leave", { routeParams: { reason: "bukhar", employee: "victim", userId: "victim", organisation_id: "other" } });

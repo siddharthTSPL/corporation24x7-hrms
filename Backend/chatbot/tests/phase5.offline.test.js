@@ -3,6 +3,7 @@ const assert = require("node:assert");
 const { z } = require("zod");
 
 process.env.CHATBOT_ENABLED = "true";
+process.env.CHATBOT_WRITE_TOOLS_ENABLED = "false";
 process.env.SUPPORT_EMAIL = "support@example.com";
 process.env.FRONTEND_URL = "https://app.example.com";
 

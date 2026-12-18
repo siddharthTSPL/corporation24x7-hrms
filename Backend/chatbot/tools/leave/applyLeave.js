@@ -9,7 +9,7 @@ const dateKey = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 module.exports = {
   name: "apply_leave",
   description: "Applies a full-day leave (EL, SL, ML, PL or LWP) for the user after they confirm. Needs leave type, start date, optional end date and a reason.",
-  roles: ["employee"],
+  roles: ["employee", "manager", "admin"],
   params: z
     .object({
       leaveType: z.enum(["el", "sl", "ml", "pl", "lwp"]).optional(),

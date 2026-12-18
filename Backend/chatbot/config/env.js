@@ -102,7 +102,7 @@ const config = {
     answerCacheTtlMs: readInt("RAG_ANSWER_CACHE_TTL_MS", 6 * 60 * 60 * 1000, { min: 0, max: 7 * 24 * 60 * 60 * 1000 }),
     replyMaxTokens: readInt("RAG_REPLY_MAX_TOKENS", 350, { min: 50, max: 1000 }),
   },
-  writeToolsEnabled: readBool("CHATBOT_WRITE_TOOLS_ENABLED", false),
+  writeToolsEnabled: readBool("CHATBOT_WRITE_TOOLS_ENABLED", true),
   confirmTtlMs: readInt("CHAT_CONFIRM_TTL_MS", 120000, { min: 30000, max: 600000 }),
   dedupeWindowMs: readInt("CHAT_WRITE_DEDUPE_MS", 600000, { min: 60000, max: 3600000 }),
   leave: {

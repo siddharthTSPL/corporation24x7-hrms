@@ -123,8 +123,11 @@ const CAPABILITY_RES = [
   /^\s*(help|help\s+me|madad|menu|features?|capabilities)\s*[?.!]*\s*$/i,
 ];
 
+const LANGUAGE_COMPLAINT_RE = /\b(english|hindi|hinglish)\b.{0,25}\b(nahi|nahin|not|samajh|aati|aate|aata|bol|bolta|bolte)\b|\b(tumhe|tujhe|aapko|apko)\b.{0,15}\b(english|hindi)\b/i;
+
 const detectCapabilities = (clean) => {
   if (tokens(clean).length > 12) return null;
+  if (LANGUAGE_COMPLAINT_RE.test(clean)) return "language_ok";
   return CAPABILITY_RES.some((re) => re.test(clean)) ? "capabilities" : null;
 };
 
