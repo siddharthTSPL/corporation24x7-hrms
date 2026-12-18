@@ -1,0 +1,317 @@
+[
+  {
+    "id": "change_doj",
+    "title": "Date of Joining change karna",
+    "kind": "howto",
+    "aliases": [
+      "doj",
+      "doj kaha badlu",
+      "date of joining",
+      "joining date",
+      "joining date galat hai",
+      "join date edit",
+      "date of joining edit",
+      "doj change",
+      "joining date change karni hai",
+      "doj update"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee"
+        ],
+        "path": "Settings > Contact info > Date of joining",
+        "steps": [
+          "Sidebar me Settings kholiye",
+          "Left side me 'Contact info' tab chuniye",
+          "'Date of joining' field me sahi date chuniye",
+          "'Save contact info' button dabaiye"
+        ],
+        "notes": "Ye aapki khud ki profile ka field hai. Onboarding ki Edit screen me kisi aur employee ke liye ye field nahi hai, wo employee apni Settings se khud badalta hai. Ye date dashboard par account creation date ki jagah dikhti hai."
+      },
+      {
+        "roles": [
+          "manager"
+        ],
+        "path": "Settings > Contact & office > Date of joining",
+        "steps": [
+          "Sidebar me Settings kholiye",
+          "'Contact & office' tab chuniye",
+          "'Date of joining' field me sahi date chuniye",
+          "'Save contact info' button dabaiye"
+        ],
+        "notes": "Ye aapki khud ki profile ka field hai. Onboarding ki Edit screen me kisi aur employee ke liye ye field nahi hai, wo employee apni Settings se khud badalta hai."
+      },
+      {
+        "roles": [
+          "admin"
+        ],
+        "path": "Settings > Contact > Date of joining",
+        "steps": [
+          "Sidebar me Settings kholiye",
+          "'Contact' tab chuniye",
+          "'Date of joining' field me sahi date chuniye",
+          "'Save contact info' button dabaiye"
+        ],
+        "notes": "Ye aapki khud ki profile ka field hai. Onboarding ki Edit screen me kisi aur employee ke liye ye field nahi hai, wo employee apni Settings se khud badalta hai."
+      }
+    ],
+    "not_allowed_note": "Super Admin ke Settings page par ye field is tarah nahi milta. Employee, Manager ya Admin apni Settings > Contact tab se ise badal sakte hain.",
+    "related": [
+      "change_dob",
+      "update_phone_numbers"
+    ]
+  },
+  {
+    "id": "change_dob",
+    "title": "Date of Birth change karna",
+    "kind": "howto",
+    "aliases": [
+      "dob",
+      "date of birth",
+      "birth date",
+      "janam tithi",
+      "dob galat hai",
+      "dob kaha badlu",
+      "date of birth edit",
+      "birthday date change",
+      "dob update",
+      "janmdin ki date"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee"
+        ],
+        "path": "Settings > Contact info > Date of birth",
+        "steps": [
+          "Sidebar me Settings kholiye",
+          "'Contact info' tab chuniye",
+          "'Date of birth' field me date chuniye",
+          "'Save contact info' dabaiye"
+        ],
+        "notes": "Date of birth future ki nahi ho sakti. Isi date par team ko birthday wish jaati hai."
+      },
+      {
+        "roles": [
+          "manager"
+        ],
+        "path": "Settings > Contact & office > Date of birth",
+        "steps": [
+          "Sidebar me Settings kholiye",
+          "'Contact & office' tab chuniye",
+          "'Date of birth' field me date chuniye",
+          "'Save contact info' dabaiye"
+        ],
+        "notes": "Date of birth future ki nahi ho sakti."
+      },
+      {
+        "roles": [
+          "admin"
+        ],
+        "path": "Settings > Contact > Date of birth",
+        "steps": [
+          "Sidebar me Settings kholiye",
+          "'Contact' tab chuniye",
+          "'Date of birth' field me date chuniye",
+          "'Save contact info' dabaiye"
+        ],
+        "notes": "Date of birth future ki nahi ho sakti."
+      }
+    ],
+    "related": [
+      "change_doj"
+    ]
+  },
+  {
+    "id": "update_phone_numbers",
+    "title": "Phone number ya emergency contact badalna",
+    "kind": "howto",
+    "aliases": [
+      "phone number",
+      "mobile number change",
+      "number badalna",
+      "contact number update",
+      "personal contact",
+      "emergency contact",
+      "e contact",
+      "phone number galat hai",
+      "mobile no update",
+      "emergency number add"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee"
+        ],
+        "path": "Settings > Contact info",
+        "steps": [
+          "Sidebar me Settings kholiye",
+          "'Contact info' tab chuniye",
+          "'Personal contact' ya 'Emergency contact' me naya 10 digit number likhiye",
+          "'Save contact info' dabaiye"
+        ],
+        "notes": "Dono number exactly 10 digit ke hone chahiye aur emergency contact personal contact se alag hona chahiye."
+      },
+      {
+        "roles": [
+          "manager"
+        ],
+        "path": "Settings > Contact & office",
+        "steps": [
+          "Sidebar me Settings kholiye",
+          "'Contact & office' tab chuniye",
+          "'Personal contact' ya 'Emergency contact' me naya 10 digit number likhiye",
+          "'Save contact info' dabaiye"
+        ],
+        "notes": "Dono number exactly 10 digit ke hone chahiye aur emergency contact personal contact se alag hona chahiye."
+      },
+      {
+        "roles": [
+          "admin"
+        ],
+        "path": "Settings > Contact",
+        "steps": [
+          "Sidebar me Settings kholiye",
+          "'Contact' tab chuniye",
+          "'Personal contact' ya 'Emergency contact' me naya 10 digit number likhiye",
+          "'Save contact info' dabaiye"
+        ],
+        "notes": "Dono number exactly 10 digit ke hone chahiye aur emergency contact personal contact se alag hona chahiye."
+      }
+    ],
+    "related": [
+      "change_doj"
+    ]
+  },
+  {
+    "id": "change_profile_photo",
+    "title": "Profile photo ya avatar badalna",
+    "kind": "howto",
+    "aliases": [
+      "profile photo",
+      "profile picture",
+      "photo change",
+      "dp badalni hai",
+      "avatar",
+      "profile pic upload",
+      "photo upload karna",
+      "avatar change",
+      "apni photo lagani hai",
+      "profile image"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin"
+        ],
+        "path": "Settings > Avatar",
+        "steps": [
+          "Sidebar me Settings kholiye",
+          "'Avatar' tab chuniye",
+          "Photo upload kijiye, ya 'Choose a style' se koi avatar style chuniye",
+          "Photo hatani ho to 'Remove avatar' dabaiye"
+        ],
+        "notes": "Avatar na lagaya ho to initials wala default avatar dikhta hai."
+      }
+    ]
+  },
+  {
+    "id": "update_bank_details",
+    "title": "Bank account details add ya update karna",
+    "kind": "howto",
+    "aliases": [
+      "bank details",
+      "bank account",
+      "account number update",
+      "ifsc code",
+      "bank name badlna",
+      "salary account change",
+      "bank details galat hai",
+      "bank account add karna",
+      "account holder name",
+      "banking details"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "admin"
+        ],
+        "path": "Settings > Documents & Banking",
+        "steps": [
+          "Sidebar me Settings kholiye",
+          "'Documents & Banking' tab chuniye",
+          "Bank name, Account holder name, Account number aur IFSC code bhariye",
+          "'Save banking details' dabaiye"
+        ],
+        "notes": "Account number 9 se 18 digit ka hona chahiye aur IFSC code sahi format me (jaise ABCD0123456)."
+      },
+      {
+        "roles": [
+          "manager"
+        ],
+        "path": "Settings > Documents",
+        "steps": [
+          "Sidebar me Settings kholiye",
+          "'Documents' tab chuniye",
+          "Banking section me Bank name, Account holder name, Account number aur IFSC code bhariye",
+          "'Save banking details' dabaiye"
+        ],
+        "notes": "Account number 9 se 18 digit ka hona chahiye aur IFSC code sahi format me (jaise ABCD0123456)."
+      }
+    ],
+    "related": [
+      "upload_profile_documents"
+    ]
+  },
+  {
+    "id": "upload_profile_documents",
+    "title": "Resume, Aadhaar, PAN ya experience letter upload karna",
+    "kind": "howto",
+    "aliases": [
+      "resume upload",
+      "aadhaar upload",
+      "pan card upload",
+      "experience letter upload",
+      "documents upload profile",
+      "aadhar card add",
+      "kyc documents",
+      "apna resume daalna",
+      "pan card lagana",
+      "personal documents"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "admin"
+        ],
+        "path": "Settings > Documents & Banking",
+        "steps": [
+          "Sidebar me Settings kholiye",
+          "'Documents & Banking' tab chuniye",
+          "Resume, Aadhaar card, PAN card ya Experience letter wali field me file upload kijiye",
+          "'Save documents' dabaiye"
+        ]
+      },
+      {
+        "roles": [
+          "manager"
+        ],
+        "path": "Settings > Documents",
+        "steps": [
+          "Sidebar me Settings kholiye",
+          "'Documents' tab chuniye",
+          "Resume ya baaki documents wali field me file upload kijiye",
+          "'Save documents' dabaiye"
+        ]
+      }
+    ],
+    "related": [
+      "upload_documents_files"
+    ]
+  }
+]

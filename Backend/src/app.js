@@ -193,6 +193,7 @@ app.use("/reports", reportsRouter);
 // Chat (1:1 + groups), voice/video call history + ICE config, and meeting scheduling.
 // Live messaging and call signalling run over Socket.IO (config/chatSocket.js).
 app.use("/chat", chatRouter);
+app.use("/chatbot", require("../chatbot/routes/chatbot.routes"));
 app.use("/meetings", meetingRouter);
 // Rewards & Gamification: XP, levels, badges, quests, streaks, leaderboards, kudos, store, seasons.
 app.use("/gamification", gamificationRouter);

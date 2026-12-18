@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+  <system.webServer>
+    <rewrite>
+      <rules>
+        <rule name="socketio" stopProcessing="true">
+          <match url="^socket\.io/(.*)" />
+          <action type="Rewrite" url="http://127.0.0.1:5000/socket.io/{R:1}" />
+        </rule>
+        <rule name="chatbot-stream" stopProcessing="true">
+          <match url="^chatbot/(.*)" />
+          <action type="Rewrite" url="http://127.0.0.1:5000/chatbot/{R:1}" />
+        </rule>
+        <rule name="api" stopProcessing="true">
+          <match url="(.*)" />
+          <action type="Rewrite" url="http://127.0.0.1:5000/{R:1}" />
+        </rule>
+      </rules>
+    </rewrite>
+    <security>
+      <requestFiltering>
+        <requestLimits maxAllowedContentLength="31457280" />
+      </requestFiltering>
+    </security>
+    <httpProtocol>
+      <customHeaders>
+        <remove name="X-Powered-By" />
+      </customHeaders>
+    </httpProtocol>
+  </system.webServer>
+</configuration>

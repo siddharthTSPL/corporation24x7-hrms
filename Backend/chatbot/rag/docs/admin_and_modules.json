@@ -1,0 +1,626 @@
+[
+  {
+    "id": "add_employee",
+    "title": "Naya employee ya manager add karna",
+    "kind": "howto",
+    "aliases": [
+      "add employee",
+      "naya employee add",
+      "onboarding",
+      "employee onboard karna",
+      "bulk onboard",
+      "add manager",
+      "naya banda add karna",
+      "employee create",
+      "employees upload excel",
+      "naye joiner ko add karna"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "admin"
+        ],
+        "path": "Onboarding",
+        "steps": [
+          "Sidebar me Onboarding kholiye",
+          "'Add Employee' ya 'Add Manager' dabaiye, bahut saare log ho to 'Bulk Onboard'",
+          "Form bhariye aur save kijiye"
+        ],
+        "notes": "Onboarding page ka access Admin ke paas hota hai, ya us employee/manager ke paas jise Admin ne onboarding ka access diya ho."
+      }
+    ],
+    "not_allowed_note": "Naye employee add karna Admin/HR ka kaam hai. Aapko Onboarding sidebar me dikhta ho to hi aapko access mila hai.",
+    "related": [
+      "edit_employee_details"
+    ]
+  },
+  {
+    "id": "edit_employee_details",
+    "title": "Employee ki details edit karna",
+    "kind": "howto",
+    "aliases": [
+      "employee edit",
+      "employee details edit",
+      "employee ka manager badalna",
+      "reporting manager set",
+      "department badalna",
+      "employee ka naam sahi karna",
+      "office location edit",
+      "employee ka email edit",
+      "employee profile edit admin",
+      "onboarding edit"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "admin"
+        ],
+        "path": "Onboarding > Edit",
+        "steps": [
+          "Sidebar me Onboarding kholiye",
+          "Employee ki row par 'Edit' dabaiye",
+          "Naam, work email, contact, department, reporting manager jaisi fields badaliye",
+          "Save kijiye"
+        ],
+        "notes": "Date of joining is Edit screen me nahi hai, wo employee apni Settings se badalta hai."
+      }
+    ],
+    "not_allowed_note": "Employee ki details Admin/HR badalta hai. Apni phone, date of birth jaisi details Settings se aap khud badal sakte hain.",
+    "related": [
+      "add_employee",
+      "change_doj"
+    ]
+  },
+  {
+    "id": "set_holidays",
+    "title": "Holidays add karna",
+    "kind": "howto",
+    "aliases": [
+      "holiday add",
+      "holidays set",
+      "holiday list",
+      "company holidays",
+      "holiday calendar",
+      "chhutti ki list banana",
+      "holidays upload",
+      "festival holiday add",
+      "holiday kaha set hote hain",
+      "holiday management"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "admin"
+        ],
+        "path": "TorchX Management > Holidays",
+        "steps": [
+          "Sidebar me TorchX Management kholiye",
+          "'Holidays' tab chuniye",
+          "Holiday add kijiye (ek saath kai holidays bhi add ho sakte hain)",
+          "Save kijiye"
+        ]
+      }
+    ],
+    "not_allowed_note": "Holidays Admin set karta hai (ya jise TorchX Management ka access mila ho).",
+    "related": [
+      "set_shifts",
+      "weekoff_policy"
+    ]
+  },
+  {
+    "id": "set_shifts",
+    "title": "Shift banana ya edit karna",
+    "kind": "howto",
+    "aliases": [
+      "shift",
+      "shift timing",
+      "shift create",
+      "shift set karna",
+      "office timing set",
+      "working hours shift",
+      "naya shift banana",
+      "shift management",
+      "shift kaha banate hain",
+      "duty timing"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "admin"
+        ],
+        "path": "TorchX Management > Shifts",
+        "steps": [
+          "Sidebar me TorchX Management kholiye",
+          "'Shifts' tab chuniye",
+          "Naya shift banaiye aur timing bhariye",
+          "Save kijiye"
+        ]
+      }
+    ],
+    "not_allowed_note": "Shifts Admin set karta hai (ya jise TorchX Management ka access mila ho).",
+    "related": [
+      "weekoff_policy",
+      "set_holidays"
+    ]
+  },
+  {
+    "id": "weekoff_policy",
+    "title": "Week-off policy set karna",
+    "kind": "howto",
+    "aliases": [
+      "week off",
+      "weekly off",
+      "weekoff policy",
+      "saturday sunday off",
+      "week off set karna",
+      "off days",
+      "weekly holiday",
+      "sunday off kaise set kare",
+      "alternate saturday",
+      "week-off policy"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "admin"
+        ],
+        "path": "TorchX Management > Week-off policy",
+        "steps": [
+          "Sidebar me TorchX Management kholiye",
+          "'Week-off policy' tab chuniye",
+          "Apne organisation ke weekly off days set kijiye",
+          "Save kijiye"
+        ]
+      }
+    ],
+    "not_allowed_note": "Week-off policy Admin set karta hai (ya jise TorchX Management ka access mila ho).",
+    "related": [
+      "set_shifts",
+      "set_holidays"
+    ]
+  },
+  {
+    "id": "manage_departments",
+    "title": "Department banana ya manage karna",
+    "kind": "howto",
+    "aliases": [
+      "department",
+      "department create",
+      "naya department",
+      "departments add karna",
+      "department list",
+      "department management",
+      "dept banana",
+      "department kaha banate hain",
+      "team department set",
+      "department edit"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "admin"
+        ],
+        "path": "TorchX Management > Departments",
+        "steps": [
+          "Sidebar me TorchX Management kholiye",
+          "'Departments' tab chuniye",
+          "Naya department banaiye",
+          "Save kijiye"
+        ]
+      }
+    ],
+    "not_allowed_note": "Departments Admin manage karta hai (ya jise TorchX Management ka access mila ho)."
+  },
+  {
+    "id": "approval_flow_setup",
+    "title": "Approval flow set karna",
+    "kind": "howto",
+    "aliases": [
+      "approval flow",
+      "approval chain",
+      "kaun approve karega",
+      "leave approval flow set",
+      "approval setting",
+      "approver set karna",
+      "approval workflow",
+      "co admin approval",
+      "approval kaise set kare",
+      "approval flow change"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "admin"
+        ],
+        "path": "TorchX Management > Approval Flow",
+        "steps": [
+          "Sidebar me TorchX Management kholiye",
+          "'Approval Flow' tab chuniye",
+          "Requests kis order me approve hongi ye set kijiye",
+          "Save kijiye"
+        ],
+        "notes": "Leave requests isi flow ke hisaab se Manager, Co-Admin ya Admin ke paas jaati hain."
+      }
+    ],
+    "not_allowed_note": "Approval flow Admin set karta hai (ya jise TorchX Management ka access mila ho).",
+    "related": [
+      "approve_leave"
+    ]
+  },
+  {
+    "id": "manage_teams",
+    "title": "Teams ya groups banana",
+    "kind": "howto",
+    "aliases": [
+      "team banana",
+      "teams",
+      "group create",
+      "team members add karna",
+      "naya team",
+      "group banana",
+      "team management",
+      "team me member jodna",
+      "teams tab",
+      "work group"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "admin"
+        ],
+        "path": "TorchX Management > Teams",
+        "steps": [
+          "Sidebar me TorchX Management kholiye",
+          "'Teams' tab chuniye",
+          "Naya team banaiye",
+          "Team me members jodiye"
+        ]
+      }
+    ],
+    "not_allowed_note": "Teams Admin banata hai (ya jise TorchX Management ka access mila ho)."
+  },
+  {
+    "id": "recruitment_overview",
+    "title": "Recruitment aur candidates track karna",
+    "kind": "howto",
+    "aliases": [
+      "recruitment",
+      "hiring",
+      "candidate add",
+      "hiring requisition",
+      "interview schedule",
+      "offer letter",
+      "naya hire",
+      "candidate status",
+      "requisition banana",
+      "recruitment kaha hai"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "admin"
+        ],
+        "path": "Recruitment",
+        "steps": [
+          "Sidebar me Recruitment kholiye",
+          "Tabs: Requisitions, Offer Approvals, Salary Structure, Pending Requests",
+          "Requisition banaiye aur candidates add kijiye",
+          "Candidate kholkar Profile, Timeline, Offer aur Move Stage dekhiye"
+        ],
+        "notes": "Recruitment Basic plan me locked hota hai."
+      },
+      {
+        "roles": [
+          "manager"
+        ],
+        "path": "Recruitment",
+        "steps": [
+          "Sidebar me Recruitment kholiye",
+          "Hiring requisitions aur candidates track kijiye"
+        ],
+        "notes": "Recruitment Basic plan me locked hota hai."
+      },
+      {
+        "roles": [
+          "superadmin"
+        ],
+        "path": "Recruitment",
+        "steps": [
+          "Sidebar me Recruitment kholiye",
+          "Requisitions, candidates, interviews dekhiye aur offer letters approve kijiye"
+        ],
+        "notes": "Recruitment Basic plan me locked hota hai."
+      }
+    ],
+    "not_allowed_note": "Recruitment Admin, Manager aur Super Admin ke menu me aata hai."
+  },
+  {
+    "id": "training",
+    "title": "Training assignments dekhna ya manage karna",
+    "kind": "howto",
+    "aliases": [
+      "training",
+      "training assigned",
+      "training sessions",
+      "training certificate",
+      "training management",
+      "trainer",
+      "training complete",
+      "mere training",
+      "training approve",
+      "training kaha hai"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee"
+        ],
+        "path": "Training",
+        "steps": [
+          "Sidebar me Training kholiye",
+          "Apne training assignments, schedules aur certificates dekhiye"
+        ]
+      },
+      {
+        "roles": [
+          "manager"
+        ],
+        "path": "Training",
+        "steps": [
+          "Sidebar me Training kholiye",
+          "Jin trainings me aap trainer hain unke sessions manage kijiye"
+        ]
+      },
+      {
+        "roles": [
+          "admin"
+        ],
+        "path": "Training",
+        "steps": [
+          "Sidebar me Training kholiye",
+          "Training assign kijiye, stages manage kijiye aur completion approve kijiye"
+        ]
+      },
+      {
+        "roles": [
+          "superadmin"
+        ],
+        "path": "Training Management",
+        "steps": [
+          "Sidebar me Training Management kholiye",
+          "Organisation ke training assignments, approval history aur certificates dekhiye"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "field_operations",
+    "title": "Field duty aur field operations",
+    "kind": "howto",
+    "aliases": [
+      "field duty",
+      "field operations",
+      "field team",
+      "visit record karna",
+      "location share duty",
+      "field staff",
+      "field work",
+      "customer visit",
+      "live location duty",
+      "field duty start"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee"
+        ],
+        "path": "Field Duty",
+        "steps": [
+          "Sidebar me Field Duty kholiye",
+          "Field duty start kijiye aur duty ke dauran location share kijiye",
+          "Customer visits record kijiye"
+        ],
+        "notes": "Ye menu tabhi dikhta hai jab aapki organisation me Field Operations on ho aur aap kisi field team me assigned ho."
+      },
+      {
+        "roles": [
+          "manager"
+        ],
+        "path": "Field Operations",
+        "steps": [
+          "Sidebar me Field Operations kholiye",
+          "Apni assigned field teams ki live location, visits aur progress dekhiye"
+        ],
+        "notes": "Ye menu tabhi dikhta hai jab organisation me Field Operations on ho aur aap team ke manager ho."
+      },
+      {
+        "roles": [
+          "admin",
+          "superadmin"
+        ],
+        "path": "Field Operations",
+        "steps": [
+          "Sidebar me Field Operations kholiye",
+          "Field teams banaiye aur live duty locations aur visits monitor kijiye"
+        ],
+        "notes": "Ye menu tabhi dikhta hai jab organisation me Field Operations on ho. Iska master on/off Settings page me hota hai."
+      }
+    ]
+  },
+  {
+    "id": "contractor_flow",
+    "title": "Contractor onboarding, portal aur invoices",
+    "kind": "howto",
+    "aliases": [
+      "contractor",
+      "contractor onboarding",
+      "contractor invoice",
+      "contract employee",
+      "contractor portal",
+      "contractor agreement sign",
+      "vendor invoice",
+      "contractor payout",
+      "consultant onboard",
+      "contractor add"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "admin"
+        ],
+        "path": "Contractors",
+        "steps": [
+          "Sidebar me Contractors kholiye",
+          "Contractor ke contracts, e-signatures, onboarding, invoices aur payouts yahin se manage hote hain"
+        ]
+      },
+      {
+        "roles": [
+          "manager"
+        ],
+        "path": "Contractor Invoices",
+        "steps": [
+          "Sidebar me Contractor Invoices kholiye",
+          "Apni team ke contractors ke invoices approve kijiye"
+        ]
+      },
+      {
+        "roles": [
+          "employee"
+        ],
+        "path": "Contractor Portal",
+        "steps": [
+          "Sidebar me Contractor Portal kholiye",
+          "Agreement sign kijiye, onboarding track kijiye aur invoice raise kijiye"
+        ],
+        "notes": "Contractor Portal sirf contractor accounts ko dikhta hai."
+      }
+    ]
+  },
+  {
+    "id": "gamification",
+    "title": "Recognition aur Rewards",
+    "kind": "howto",
+    "aliases": [
+      "rewards",
+      "recognition",
+      "xp points",
+      "leaderboard",
+      "kudos",
+      "badges",
+      "rewards redeem",
+      "recognition and rewards",
+      "challenges",
+      "points kaise milte hain"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager"
+        ],
+        "path": "Recognition & Rewards",
+        "steps": [
+          "Sidebar me Recognition & Rewards kholiye",
+          "Goals, XP, kudos, leaderboard aur rewards store yahin dikhte hain",
+          "Rewards redeem karne ke liye Rewards/Store tab dekhiye"
+        ],
+        "notes": "Ye menu tabhi dikhta hai jab Super Admin ne organisation ke liye Rewards on kiya ho."
+      },
+      {
+        "roles": [
+          "admin"
+        ],
+        "path": "Recognition & Rewards / Rewards Admin",
+        "steps": [
+          "Sidebar me Recognition & Rewards kholkar goals, XP, leaderboard aur rewards dekhiye",
+          "Setup ke liye Rewards Admin kholiye: points configure kijiye, challenges aur seasons chalaiye aur reward redemptions approve kijiye"
+        ],
+        "notes": "Ye menu tabhi dikhta hai jab Super Admin ne organisation ke liye Rewards on kiya ho."
+      },
+      {
+        "roles": [
+          "superadmin"
+        ],
+        "path": "Rewards Admin",
+        "steps": [
+          "Sidebar me Rewards Admin kholiye",
+          "Points configure kijiye, challenges aur seasons chalaiye aur reward redemptions approve kijiye"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "privacy_my_data",
+    "title": "Privacy, consent aur data download",
+    "kind": "howto",
+    "aliases": [
+      "privacy",
+      "my data",
+      "data download",
+      "consent",
+      "privacy request",
+      "mera data delete",
+      "dpdp",
+      "data privacy",
+      "privacy and my data",
+      "consent withdraw"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin"
+        ],
+        "path": "Privacy & My Data",
+        "steps": [
+          "Sidebar me Privacy & My Data kholiye",
+          "Wahan consent, apna data download aur privacy requests ke options milte hain"
+        ]
+      },
+      {
+        "roles": [
+          "superadmin"
+        ],
+        "path": "Settings > DPDP & Privacy",
+        "steps": [
+          "Sidebar me Settings kholiye",
+          "'DPDP & Privacy' tab chuniye"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "help_support",
+    "title": "Help, product tour aur support",
+    "kind": "howto",
+    "aliases": [
+      "help",
+      "support",
+      "product tour",
+      "technical support",
+      "documentation",
+      "tour dobara dekhna",
+      "support se baat",
+      "help kaha milegi",
+      "guide",
+      "app kaise use kare"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help button (sidebar)",
+        "steps": [
+          "Sidebar me Help button dabaiye",
+          "Product tour dobara dekhne, Documentation kholne ya Technical Support ko message bhejne ka option chuniye"
+        ]
+      }
+    ]
+  }
+]

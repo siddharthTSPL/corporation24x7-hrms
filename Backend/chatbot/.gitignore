@@ -1,0 +1,5 @@
+rag/.cache/
+
+tests/golden/reports/
+tests/load/reports/
+config/rollout.json
