@@ -3,7 +3,6 @@ import { useGetMeAdmin } from "../../auth/server-state/adminauth/adminauth.hook"
 import RejectReasonModal from "../../components/leave/RejectReasonModal";
 import {
   LeaveTrackerDropdown,
-  LeaveTrackerTimeline,
   getLeaveStatusLabel,
 } from "../../components/leave/LeaveTracker";
 import {
@@ -426,15 +425,6 @@ const FormField = ({ label, error, children }) => (
     </label>
     {children}
     {error && <span className="text-[10px] sm:text-[11px] text-[#EF4444]">{error}</span>}
-  </div>
-);
-
-const LeaveTimeline = ({ leave }) => (
-  <div className="mt-3 pt-3" style={{ borderTop: "1px dashed #EDE6F5" }}>
-    <div className="text-[10px] sm:text-[11px] font-semibold text-[#9B8BAE] uppercase tracking-[0.5px] mb-3">
-      Application Timeline
-    </div>
-    <LeaveTrackerTimeline leave={leave} />
   </div>
 );
 
@@ -1080,7 +1070,6 @@ const ApplyLeavePanel = ({ admin, leaveBalance, showToast }) => {
                         </div>
                       )}
                       <SupportingDocumentBox document={leave.supportingDocument} />
-                      <LeaveTimeline leave={leave} />
                     </div>
                     <div className="flex flex-row sm:flex-col items-start sm:items-end gap-2 flex-shrink-0 w-full sm:w-auto">
                       {canManageOwnLeave && (
