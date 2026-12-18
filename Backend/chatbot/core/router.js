@@ -119,6 +119,9 @@ const routeMessage = async ({
         signal,
       });
     } catch (err) {
+      // First call after idle can time out while the model loads into memory. The model keeps
+      // loading, so one more try usually succeeds instead of showing "assistant not available".
+      if (err.code === "OLLAMA_TIMEOUT" && attempt < 2) continue;
       return { ok: false, error: err.code || "ROUTER_FAILED", attempts: attempt };
     }
 

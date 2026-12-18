@@ -358,7 +358,7 @@ test("pipeline: someone else's leave data is refused, even if the LLM picked a t
 test("pipeline: write tools stay unsupported in Phase 5, superadmin gets role reply", async () => {
   const d = makePipelineDeps({ route: async () => ({ ok: true, route: { intent: "action", tool: "apply_leave", topic: null, params: { startDate: "kal" }, emotion: "neutral", language: "hinglish", confidence: 0.95, lowConfidence: false } }) });
   const r = await processMessage(makeCtx(), null, "kal ki sick leave laga do", d);
-  assert.strictEqual(r.handler, "not_supported_action");
+  assert.strictEqual(r.handler, "actions_off");
 
   const sa = await processMessage(makeCtx({ role: "superadmin" }), null, "mera leave balance", makePipelineDeps());
   assert.strictEqual(sa.errorCode, "ROLE_NOT_ALLOWED");

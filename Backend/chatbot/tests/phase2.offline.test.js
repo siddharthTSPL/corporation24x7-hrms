@@ -275,7 +275,7 @@ test("pipeline: action/howto unsupported in phase 2; 3 unresolved -> support off
   const deps = makeDeps(ok({ intent: "action", tool: "apply_leave" }));
   const ctx = makeCtx();
   const r1 = await processMessage(ctx, null, "kal ki leave apply karo", deps);
-  assert.ok(r1.reply.includes("supported nahi"));
+  assert.ok(r1.reply.includes("actions") && r1.reply.includes("band"));
   await processMessage(ctx, null, "kal ki leave apply karo", deps);
   const r3 = await processMessage(ctx, null, "kal ki leave apply karo", deps);
   assert.ok(r3.reply.includes("support@example.com"));

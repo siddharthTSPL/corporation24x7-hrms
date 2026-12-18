@@ -20,6 +20,24 @@ const { getRegistry } = require("../tools");
 const writeOffReply = (lang) =>
   L(lang, "Abhi chatbot se actions band hain. Ye kaam app ke andar se kijiye.", "Actions through the chatbot are switched off right now. Please do this from the app.", "अभी चैटबॉट से एक्शन बंद हैं। यह काम ऐप के अंदर से कीजिए।");
 
+const APPROVE_WORD_RE = /\b(approve|approval|manzoor|sanction)\w*/i;
+
+const unsupportedActionReply = (route, ctx, lang, writeEnabled, text = "") => {
+  const registry = getRegistry();
+  const tool = route && route.tool ? registry.get(route.tool) : null;
+  if (tool && !tool.roles.includes(ctx.role)) {
+    if ((tool.name === "approve_request" || tool.name === "reject_request") && ctx.role === "employee") {
+      return { key: "approve_not_for_employee" };
+    }
+    return { key: "role_not_allowed" };
+  }
+  if (tool && registry.isWrite(tool.name) && !writeEnabled) {
+    return { key: "actions_off" };
+  }
+  if (!tool && ctx.role === "employee" && APPROVE_WORD_RE.test(text)) return { key: "approve_not_for_employee" };
+  return { key: "not_supported_action" };
+};
+
 const pickLanguage = (heuristic, routed) => {
   if (heuristic === "hindi") return "hindi";
   return routed || heuristic;
@@ -217,8 +235,10 @@ const processMessage = async (ctx, session, text, deps = {}) => {
     case "clarify":
       return handleUnresolved(ctx, "clarify", lang, "low_confidence", null, d, { ...base, intent: route.intent, lead, tail });
 
-    case "unsupported_action":
-      return handleUnresolved(ctx, "not_supported_action", lang, "ok", null, d, { ...base, intent: route.intent, lead, tail });
+    case "unsupported_action": {
+      const why = unsupportedActionReply(route, ctx, lang, d.writeEnabled, pre.clean);
+      return handleUnresolved(ctx, why.key, lang, "ok", null, d, { ...base, intent: route.intent, lead, tail });
+    }
 
     case "unsupported_howto":
       return handleUnresolved(ctx, "not_supported_howto", lang, "ok", null, d, { ...base, intent: route.intent, lead, tail });
@@ -267,6 +287,10 @@ const handleTool = async (ctx, question, route, lang, d, extra) => {
   }
 
   const outcome = await d.runTool({ toolName: route.tool, ctx, routeParams: route.params, utterance: question, lang, deps: d.toolDeps });
+
+  if (outcome.status === "denied" && (route.tool === "approve_request" || route.tool === "reject_request") && ctx.role === "employee") {
+    return finish({ ...rest, handler: "tool", reply: emotionLib.joinReply(lead, t("approve_not_for_employee", lang), tail), status: "rejected", errorCode: "ROLE_NOT_ALLOWED" });
+  }
 
   if (outcome.status === "unknown_tool" || outcome.status === "not_enabled") {
     return handleUnresolved(ctx, "not_supported_action", lang, "ok", outcome.errorCode, d, { ...rest, lead, tail });

@@ -312,7 +312,23 @@ test("write actions are not routed to tools when writes are off", async () => {
   const { deps, calls } = makeDeps({ writeEnabled: false, route: async () => route({ intent: "action", tool: "apply_leave" }) });
   const res = await processMessage(makeCtx(), { pending: {}, collecting: {} }, "kal ki leave laga do please", deps);
   assert.strictEqual(calls.runTool.length, 0);
-  assert.strictEqual(res.handler, "not_supported_action");
+  assert.strictEqual(res.handler, "actions_off");
+});
+
+test("capabilities question is answered without the LLM", async () => {
+  const { deps, calls } = makeDeps({ route: async () => { throw new Error("router must not be called"); } });
+  for (const q of ["ap kya kya kr skte hai", "what things you can do ?", "you can do anything ?"]) {
+    const res = await processMessage(makeCtx(), { pending: {}, collecting: {} }, q, deps);
+    assert.strictEqual(res.handler, "smalltalk");
+    assert.ok(/leave/i.test(res.reply));
+  }
+  assert.strictEqual(calls.runTool.length, 0);
+});
+
+test("employee asking to approve leave gets a clear answer, not a generic one", async () => {
+  const { deps } = makeDeps({ writeEnabled: true, route: async () => route({ intent: "action", tool: null }) });
+  const res = await processMessage(makeCtx(), { pending: {}, collecting: {} }, "mujhe meri leave approve karwani hai", deps);
+  assert.ok(/manager|HR/.test(res.reply));
 });
 
 test("metrics: totals, rates and percentiles", () => {

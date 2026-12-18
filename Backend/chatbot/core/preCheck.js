@@ -112,6 +112,22 @@ const detectSmalltalk = (clean) => {
   return null;
 };
 
+const CAPABILITY_RES = [
+  /\bwhat\b.{0,20}\b(you|u)\s+can\s+do\b/i,
+  /\bwhat\s+(can|could)\s+(you|u)\s+do\b/i,
+  /\b(you|u)\s+can\s+do\s+(anything|everything)\b/i,
+  /\b(how|what)\b.{0,15}\b(can|will)\s+(you|u)\s+help\b/i,
+  /\b(aap|ap|tum|tu)\b.{0,15}\bkya\b.{0,12}\b(kar|kr)\s*(sakte|skte|sakta|skta|sakti|skti|paate|pate)\b/i,
+  /\bkya\s+(kya\s+)?(kar|kr)\s*(sakte|skte|sakta|skta)\s*(ho|hai|hain|h)\b/i,
+  /\b(aapki|apki|tumhari)\s+(capabilities|capability|features?|khasiyat)\b/i,
+  /^\s*(help|help\s+me|madad|menu|features?|capabilities)\s*[?.!]*\s*$/i,
+];
+
+const detectCapabilities = (clean) => {
+  if (tokens(clean).length > 12) return null;
+  return CAPABILITY_RES.some((re) => re.test(clean)) ? "capabilities" : null;
+};
+
 const preCheck = (text, { maxLength = 1000 } = {}) => {
   const clean = normalize(text);
   const language = detectLanguage(clean);
@@ -127,7 +143,7 @@ const preCheck = (text, { maxLength = 1000 } = {}) => {
   const abuse = findAbuse(clean);
   if (abuse) return { ok: false, flag: "abuse", clean, language, matched: abuse };
 
-  return { ok: true, flag: null, clean, language, smalltalk: detectSmalltalk(clean) };
+  return { ok: true, flag: null, clean, language, smalltalk: detectSmalltalk(clean) || detectCapabilities(clean) };
 };
 
-module.exports = { preCheck, detectLanguage, detectSmalltalk, normalize };
+module.exports = { preCheck, detectLanguage, detectSmalltalk, detectCapabilities, normalize };

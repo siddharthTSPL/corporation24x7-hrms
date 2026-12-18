@@ -119,6 +119,26 @@ const T = {
     english: "Hello! I'm TorchX Assistant. How can I help you with HR or TorchX Talent?",
     hindi: "नमस्ते! मैं TorchX Assistant हूँ। HR या TorchX Talent से जुड़े काम में कैसे मदद करूँ?",
   },
+  capabilities: {
+    hinglish: "Main TorchX Talent me aapki ye madad kar sakta hoon:\n- Leave balance, leave history, holidays\n- Attendance, missing punch, working hours, shift\n- Payslip, salary breakup, deductions\n- Profile, team, birthdays, announcements\n- Leave / WFH / comp-off apply ya cancel (agar aapke liye on hai)\n- Manager/Admin ke liye: pending approvals dekhna, ek request approve ya reject karna\n- Kisi bhi feature ko kaise use karein (step-by-step)\nBas simple likhiye, jaise: 'meri leave balance kitni hai'.",
+    english: "Here's what I can help with in TorchX Talent:\n- Leave balance, leave history, holidays\n- Attendance, missing punches, working hours, shift\n- Payslip, salary breakup, deductions\n- Profile, team, birthdays, announcements\n- Apply or cancel leave / WFH / comp-off (if enabled for you)\n- For managers/admins: view pending approvals, approve or reject a single request\n- How to use any feature, step by step\nJust type it simply, for example: 'what is my leave balance'.",
+    hindi: "मैं TorchX Talent में आपकी ये मदद कर सकता हूँ:\n- लीव बैलेंस, लीव हिस्ट्री, छुट्टियाँ\n- अटेंडेंस, मिसिंग पंच, वर्किंग आवर्स, शिफ़्ट\n- पेस्लिप, सैलरी ब्रेकअप, डिडक्शन\n- प्रोफ़ाइल, टीम, बर्थडे, अनाउंसमेंट\n- लीव / WFH / कंप-ऑफ़ अप्लाई या कैंसल (अगर आपके लिए चालू है)\n- मैनेजर/एडमिन के लिए: पेंडिंग अप्रूवल देखना, एक रिक्वेस्ट अप्रूव या रिजेक्ट करना\n- किसी भी फ़ीचर का इस्तेमाल कैसे करें (स्टेप-बाय-स्टेप)\nबस सीधे लिखिए, जैसे: 'मेरी लीव बैलेंस कितनी है'।",
+  },
+  approve_not_for_employee: {
+    hinglish: "Leave approve karna aapke manager ya HR ka kaam hai, chatbot se aap khud approve nahi kar sakte. Aap ye kar sakte hain: 'leave apply karni hai' likhkar nayi leave lagayein, ya 'meri leave history' se apni request ka status dekhein. Jaldi chahiye to apne manager se kahiye.",
+    english: "Approving leave is done by your manager or HR, so you can't approve it yourself through the chatbot. You can apply for leave by typing 'I want to apply leave', or check your request with 'my leave history'. If it's urgent, please ask your manager.",
+    hindi: "लीव अप्रूव करना आपके मैनेजर या HR का काम है, आप चैटबॉट से खुद अप्रूव नहीं कर सकते। आप 'लीव अप्लाई करनी है' लिखकर नई लीव लगा सकते हैं, या 'मेरी लीव हिस्ट्री' से अपनी रिक्वेस्ट का स्टेटस देख सकते हैं। जल्दी हो तो अपने मैनेजर से कहिए।",
+  },
+  actions_off: {
+    hinglish: "Abhi chatbot se actions (leave apply, approve wagairah) band hain. Ye kaam TorchX Talent app ke andar se kijiye.",
+    english: "Actions through the chatbot (apply leave, approve, etc.) are switched off right now. Please do this from inside the TorchX Talent app.",
+    hindi: "अभी चैटबॉट से एक्शन (लीव अप्लाई, अप्रूव आदि) बंद हैं। यह काम TorchX Talent ऐप के अंदर से कीजिए।",
+  },
+  role_not_allowed: {
+    hinglish: "Ye kaam aapke role ke liye chatbot se available nahi hai. Aap ise TorchX Talent app me jaakar ya HR se karwa sakte hain.",
+    english: "This isn't available through the chatbot for your role. You can do it from the TorchX Talent app or ask HR.",
+    hindi: "यह काम आपके रोल के लिए चैटबॉट से उपलब्ध नहीं है। आप इसे TorchX Talent ऐप में जाकर या HR से करवा सकते हैं।",
+  },
   thanks: {
     hinglish: "Koi baat nahi! Aur kuch chahiye to bataiye.",
     english: "You're welcome! Let me know if you need anything else.",
