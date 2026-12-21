@@ -452,7 +452,7 @@ function ChatPanel({ onClose }) {
                 }
                 style={m.role === "user" ? { background: "linear-gradient(135deg, #730042 0%, #9B2554 100%)" } : undefined}
               >
-                {m.content || (m.streaming ? <span className="inline-block animate-pulse text-gray-400">Soch raha hu...</span> : null)}
+                {m.content || (m.streaming ? <span className="inline-block animate-pulse text-gray-400">Thinking...</span> : null)}
               </div>
 
               {m.role === "assistant" && <ChatCard card={m.card} />}
