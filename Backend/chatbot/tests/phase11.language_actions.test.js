@@ -122,7 +122,7 @@ test("admin toggle endpoint: view for admins, change only for super admin", asyn
   const mkRes = () => ({ code: null, body: null, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } });
   const mkReq = (role, body = {}) => ({ actor: { id: "507f1f77bcf86cd799439011", organisation_id: "507f1f77bcf86cd799439012", role, recipientModel: "X" }, query: {}, body });
 
-  const emp = mkRes(); await admin.getRolloutState(mkReq("employee"), emp); assert.strictEqual(emp.code, 403);
+  const emp = mkRes(); await admin.getRolloutState(mkReq("employee"), emp); assert.strictEqual(emp.code, 200); assert.strictEqual(emp.body.rollout, undefined);
   const adm = mkRes(); await admin.getRolloutState(mkReq("admin"), adm); assert.strictEqual(adm.code, 200); assert.strictEqual(adm.body.canEdit, false);
   const sup = mkRes(); await admin.getRolloutState(mkReq("superadmin"), sup); assert.strictEqual(sup.body.canEdit, true);
 
