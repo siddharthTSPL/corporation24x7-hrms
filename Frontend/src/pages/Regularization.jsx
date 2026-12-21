@@ -27,7 +27,7 @@ export default function Regularization() {
 
   const row = (r, actions) => (
     <li key={r._id} className="border rounded p-3 flex flex-wrap gap-3 items-center">
-      <span>{actions && <b>{r.requester?.f_name} {r.requester?.l_name} · </b>}{r.dateKey} · {time(r.checkIn)} – {time(r.checkOut)} · {r.reason}</span>
+      <span>{actions && <b>{r.requester?.f_name} {r.requester?.l_name} · </b>}{r.dateKey} · {time(r.checkIn)} – {time(r.checkOut)}{new Date(r.checkOut).toDateString() !== new Date(r.checkIn).toDateString() && " (next day)"} · {r.reason}</span>
       {actions ? ["approve", "reject"].map((d) => (
         <button key={d} className="border rounded px-3 py-1 capitalize" onClick={() => run(() => api.put(`regularization/${role}/${r._id}`, { decision: d }), "Saved")}>{d}</button>
       )) : <b className="capitalize">{r.status}</b>}

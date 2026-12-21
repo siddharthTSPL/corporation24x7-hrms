@@ -1,6 +1,7 @@
 const { z, reject, sanitizeReason, dateLabel } = require("../leave/writeCommon");
 const { pickDates, extractReason } = require("../leave/writeExtract");
 const { L } = require("../i18n");
+const { accessFrom } = require("../access");
 
 const MODEL = { employee: "User", manager: "Manager", admin: "Admin" };
 const pad = (n) => String(n).padStart(2, "0");
@@ -15,12 +16,15 @@ const pickTimes = (text) => {
     if (ap) h = (h % 12) + (ap === "pm" ? 12 : 0);
     return { h, min: Number(m[2] || 0), ap };
   });
-  if (!b.ap && b.h <= a.h && b.h < 12) b.h += 12;
+  if (!b.ap && b.h <= a.h && b.h < 12 && b.h + 12 > a.h) b.h += 12;
   return { checkIn: `${pad(a.h)}:${pad(a.min)}`, checkOut: `${pad(b.h)}:${pad(b.min)}` };
 };
 
 const create = async (ctx, body, deps) => {
   if (deps && deps.createRegularization) return deps.createRegularization(ctx, body);
+  const access = accessFrom(deps);
+  if (!(await access.plan(ctx))) return { success: false, message: "Regularization is not available on your plan" };
+  if (ctx.role !== "admin" && !(await access.permission(ctx, "attendance.can_regularize", { legacyDefault: true }))) return { success: false, message: "You don't have permission to request regularization" };
   const Person = require(`../../../Models/${{ employee: "user", manager: "manager", admin: "Admin" }[ctx.role]}.model`);
   const me = await Person.findOne({ _id: ctx.userId, organisation_id: ctx.orgId });
   if (!me) return { success: false, message: "Profile not found" };
@@ -59,7 +63,7 @@ module.exports = {
     details: [
       { label: "Date", value: dateLabel(d.date) },
       { label: "Check-in", value: d.checkIn },
-      { label: "Check-out", value: d.checkOut },
+      { label: "Check-out", value: d.checkOut < d.checkIn ? `${d.checkOut} (next day)` : d.checkOut },
       { label: "Reason", value: d.reason },
     ],
   }),

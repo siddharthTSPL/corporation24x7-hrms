@@ -151,7 +151,7 @@ const buildDecisionTool = (decision) => {
       if (!found.ok) return found;
       const item = found.item;
       if (!isReject && item.kind === "reimbursement") {
-        return reject("VALIDATION_FAILED", "Reimbursement approve karne ke liye bill dekhna zaroori hai, jo chat me nahi dikhta. Please app me approve kijiye. Chahein to reject chat se kar sakte hain.", "Approving a reimbursement needs you to see the bill, which isn't shown in chat. Please approve it in the app. You can reject it here if you want.", "रीइंबर्समेंट अप्रूव करने के लिए बिल देखना ज़रूरी है, जो चैट में नहीं दिखता। कृपया ऐप में अप्रूव कीजिए। चाहें तो रिजेक्ट चैट से कर सकते हैं।");
+        return reject("VALIDATION_FAILED", "Reimbursement approve karne se pehle bill dekhna zaroori hai. 'pending bills dikhao' likhiye, bill kholkar wahin se approve kijiye.", "Please see the bill before approving. Type 'show pending bills', open the bill and approve it there.", "अप्रूव करने से पहले बिल देखना ज़रूरी है। 'pending bills dikhao' लिखिए और बिल खोलकर वहीं से अप्रूव कीजिए।");
       }
       return { ok: true, data: { item: { kind: item.kind, id: item.id, requester: item.requester, data: item.data }, requestId: item.id, kind: item.kind, reason, key: `${item.kind}:${item.id}:${decision}` } };
     },
@@ -184,7 +184,7 @@ const buildDecisionTool = (decision) => {
       let text = d === "reject"
         ? L(lang, `${who} ki ${kind} request reject ho gayi.`, `${who}'s ${kind} request has been rejected.`, `${who} की ${kind} रिक्वेस्ट रिजेक्ट हो गई।`)
         : L(lang, `${who} ki ${kind} request approve ho gayi.`, `${who}'s ${kind} request has been approved.`, `${who} की ${kind} रिक्वेस्ट अप्रूव हो गई।`);
-      if (item.kind !== "reimbursement") text += L(lang, " Employee ko notification bhej diya gaya.", " The employee has been notified.", " कर्मचारी को नोटिफ़िकेशन भेज दिया गया।");
+      if (item.kind !== "reimbursement" && item.kind !== "regularization") text += L(lang, " Employee ko notification bhej diya gaya.", " The employee has been notified.", " कर्मचारी को नोटिफ़िकेशन भेज दिया गया।");
       if (deductionFailed) text += L(lang, " Dhyan dein: leave balance ka deduction nahi ho paya, please HR/app me check kijiye.", " Note: the leave balance deduction didn't complete, please check it in the app.", " ध्यान दें: लीव बैलेंस की कटौती नहीं हो पाई, कृपया ऐप में जाँचिए।");
       const items = [
         { label: L(lang, "Type", "Type", "प्रकार"), value: kind },

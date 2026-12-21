@@ -8,6 +8,7 @@ const FEATURE_LABELS = {
   asset: "Asset Management",
   tickets: "TorchX Voice",
   single_sign_in: "Single Sign-In",
+  regularization: "Attendance Regularization",
 };
 
 // Plans that unlock the gated features below (Review, Timesheet, Recruitment,

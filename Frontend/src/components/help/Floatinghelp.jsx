@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { FaQuestion, FaTimes, FaMapSigns, FaHeadset, FaBook, FaRobot, FaPaperPlane, FaThumbsUp, FaThumbsDown, FaTrashAlt } from "react-icons/fa";
+import { ClaimForm, ClaimsReview, Reminders } from "./ChatActions";
 
 const SIZE = 56;
 const MARGIN = 20;
@@ -93,6 +94,8 @@ async function readSse(res, onEvent) {
 function ChatCard({ card }) {
   if (!card || !card.data) return null;
   const { type, data } = card;
+  if (type === "claim_form") return <ClaimForm api={CHAT_API} data={data} />;
+  if (type === "claims_review") return <ClaimsReview api={CHAT_API} data={data} />;
   const wrap = "mt-2 rounded-xl border border-[#F4C0D1] bg-[#FFF8FB] overflow-hidden text-xs";
   const title = data.title ? (
     <div className="px-3 py-2 font-semibold text-[#730042] border-b border-[#F4C0D1] bg-[#FBEAF0]">{data.title}</div>
@@ -427,6 +430,8 @@ function ChatPanel({ onClose }) {
 
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-3 py-3 space-y-3 bg-[#FFFAFC]">
         {loadingHistory && <div className="text-center text-xs text-gray-400 py-6">Loading...</div>}
+
+        {!loadingHistory && <Reminders api={CHAT_API} onPick={send} disabled={busy} />}
 
         {!loadingHistory && messages.length === 0 && (
           <div className="pt-4">

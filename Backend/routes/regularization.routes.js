@@ -7,6 +7,11 @@ const { resolveDirectReportingManager } = require("../utils/reportingChain.utils
 const { parseISTDateOnly } = require("../utils/Istdate.utils");
 const { getShiftThresholds } = require("../utils/shift.utils");
 const { calculateStatus, updateSummary } = require("../automatic/monthattendanceupdate");
+const { restrictPlanFeature } = require("../middleware/auth/planFeatureGate.middleware");
+const checkPermission = require("../middleware/auth/Checkpermission.middleware");
+
+const MAX_SHIFT_MS = 16 * 60 * 60 * 1000;
+const planGate = restrictPlanFeature("regularization");
 
 const fail = (res, code, message) => res.status(code).json({ success: false, message });
 const at = (key, hhmm) => new Date(`${key}T${hhmm}:00+05:30`);
@@ -17,9 +22,10 @@ const createRequest = async (me, model, body) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(checkIn) || !/^\d{2}:\d{2}$/.test(checkOut) || !String(reason || "").trim())
     return fail(res, 400, "date, checkIn (HH:mm), checkOut (HH:mm) and reason are required");
   const inAt = at(date, checkIn);
-  const outAt = at(date, checkOut);
-  // Same-day shifts only; night shifts are not handled here.
-  if (!(outAt > inAt) || outAt > new Date()) return fail(res, 400, "Check-out must be after check-in and not in the future");
+  let outAt = at(date, checkOut);
+  if (outAt < inAt) outAt = new Date(outAt.getTime() + 86400000);
+  if (!(outAt > inAt) || outAt - inAt > MAX_SHIFT_MS || outAt > new Date())
+    return fail(res, 400, "Shift must be up to 16 hours and check-out cannot be in the future");
 
   let target;
   if (model === "User") target = me.Under_manager && { handler: me.Under_manager, model: "Manager" };
@@ -52,17 +58,15 @@ const list = (prop, model) => wrap(async (req, res) => {
   res.json({ success: true, mine, pending });
 });
 
-const decide = (prop, model) => wrap(async (req, res) => {
-  const { me, org } = who(prop, model)(req);
-  const { decision, remarks } = req.body;
-  if (!["approve", "reject"].includes(decision)) return fail(res, 400, "decision must be approve or reject");
+const decideRequest = async ({ org, meId, model }, id, decision, remarks) => {
+  if (!["approve", "reject"].includes(decision)) return { code: 400, success: false, message: "decision must be approve or reject" };
   // Atomic claim so two clicks cannot decide twice.
   const reg = await Reg.findOneAndUpdate(
-    { _id: req.params.id, organisation_id: org, handler: me._id, handlerModel: model, status: "pending" },
+    { _id: id, organisation_id: org, handler: meId, handlerModel: model, status: "pending" },
     { status: decision === "approve" ? "approved" : "rejected", decidedAt: new Date(), remarks },
     { new: true },
   );
-  if (!reg) return fail(res, 404, "No pending request in your queue");
+  if (!reg) return { code: 404, success: false, message: "No pending request in your queue" };
 
   if (decision === "approve") {
     const day = parseISTDateOnly(reg.dateKey);
@@ -80,7 +84,13 @@ const decide = (prop, model) => wrap(async (req, res) => {
     await reg.save();
     await updateSummary(row);
   }
-  res.json({ success: true, request: reg });
+  return { code: 200, success: true, request: reg };
+};
+
+const decide = (prop, model) => wrap(async (req, res) => {
+  const { me, org } = who(prop, model)(req);
+  const { code, ...body } = await decideRequest({ org, meId: me._id, model }, req.params.id, req.body.decision, req.body.remarks);
+  res.status(code).json(body);
 });
 
 for (const [path, prop, model, file] of [
@@ -90,9 +100,11 @@ for (const [path, prop, model, file] of [
   ["superadmin", "superAdmin", "SuperAdmin", "superadmin"],
 ]) {
   const auth = require(`../middleware/auth/${file}.middleware`);
-  if (model !== "SuperAdmin") router.post(`/${path}`, auth, apply(prop, model));
-  router.get(`/${path}`, auth, list(prop, model));
-  if (model !== "User") router.put(`/${path}/:id`, auth, decide(prop, model));
+  const canRequest = model === "User" || model === "Manager" ? [checkPermission("attendance.can_regularize")] : [];
+  if (model !== "SuperAdmin") router.post(`/${path}`, auth, planGate, ...canRequest, apply(prop, model));
+  router.get(`/${path}`, auth, planGate, list(prop, model));
+  if (model !== "User") router.put(`/${path}/:id`, auth, planGate, decide(prop, model));
 }
 router.createRequest = createRequest;
+router.decideRequest = decideRequest;
 module.exports = router;

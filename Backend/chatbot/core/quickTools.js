@@ -13,6 +13,17 @@ const REJECT_CMD_RE = /\b(reject|decline)\s+(?:kar|karo|kardo|kr|kro|krdo|krde|k
 const APPROVAL_LIST_RE = /\b(pending\s+(?:\w+\s+)?approvals?|approvals?\s+(?:\w+\s+)?pending|(?:koi|any|meri|mere|my|show)\s+(?:\w+\s+){0,2}approvals?|approvals?\s+(?:requests?|dikha\w*|hai|h|hain)|approve\s+(?:karne\s+)?(?:ke\s+liye\s+)?(?:requests?|wali)|pending\s+(?:leave|wfh|timesheet|reimbursement)\s+requests?\s+(?:to\s+approve|approve))\b/i;
 const APPROVAL_NOT_LIST_RE = /\b(kaise|how|kaha|kahan|flow|setup|policy|meri\s+leave|my\s+leave|offer|training)\b/i;
 
+const ASK = "(?:chahiye|request|apply|lagao|laga\\s*do|lagana|karna|karni|daal\\w*|need|mang\\w*)";
+const EXTRA_RULES = [
+  ["apply_regularization", /\bregulari[sz]\w*\b.{0,30}\b(?:karni|karna|karo|kar\s*do|chahiye|apply|request)\b|\b(?:apply|request)\b.{0,30}\bregulari[sz]/i],
+  ["get_pending_claims", /\b(?:pending\s+(?:bills?|claims?|reimbursements?)|(?:bills?|claims?)\s+(?:approve|approval|dikha\w*|review))\b/i],
+  ["get_ticket_status", /\btickets?\b.{0,30}\b(?:status|update|kya\s+hua|kahan\s+tak)\b|\b(?:status|update)\b.{0,20}\btickets?\b/i],
+  ["apply_on_duty", new RegExp(`\\bon[\\s-]?duty\\b.*\\b${ASK}\\b|\\b${ASK}\\b.*\\bon[\\s-]?duty\\b`, "i")],
+  ["apply_overtime", new RegExp(`\\b(?:overtime|ot)\\b.*\\b${ASK}\\b|\\b${ASK}\\b.*\\bovertime\\b`, "i")],
+  ["request_document", new RegExp(`\\b(?:(?:salary|experience|employment|bonafide)\\s+(?:certificate|letter)|address\\s+proof|noc)\\b.*\\b${ASK}\\b|\\b${ASK}\\b.*\\b(?:salary|experience|employment|bonafide)\\s+(?:certificate|letter)\\b`, "i")],
+  ["request_asset", /\b(?:naya|nayi|new)\s+(?:laptop|mouse|keyboard|monitor|headset|charger)\b|\b(?:laptop|mouse|keyboard|monitor|headset|charger)\s+(?:chahiye|request)\b/i],
+];
+
 const HOLIDAY_RE = /\b(holidays?|holiday\s*list|chhutti\s+list|chutti\s+list|festivals?|tyohar|tyauhar|public\s+holidays?)\b/i;
 const HOLIDAY_NOT_LIST_RE = /\b(add|adding|edit|update|change|create|banao|badl\w*|configure|upload|can\s+i|could\s+i|allowed|policy|rules?|sakta|sakti|milta|milegi|milti)\b/i;
 const TEAM_WORD_RE = /\bteam\b/i;
@@ -71,6 +82,8 @@ const quickTool = (text, { now = new Date() } = {}) => {
     if (REJECT_CMD_RE.test(s)) return { tool: "reject_request", reason: "reject_words" };
     if (APPROVAL_LIST_RE.test(s)) return { tool: "get_pending_approvals", reason: "approval_list_words" };
   }
+  const extra = !APPROVAL_NOT_LIST_RE.test(s) && EXTRA_RULES.find(([, re]) => re.test(s) && !/\b(kaise|how|kaha|kahan|policy)\b/i.test(s));
+  if (extra) return { tool: extra[0], reason: "request_words" };
   if (FRUSTRATED_RE.test(s)) return null;
   if (ACTION_RE.test(s)) return null;
   if (mentionsOtherPerson(s)) return null;

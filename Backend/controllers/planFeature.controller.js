@@ -26,6 +26,7 @@ const GATED_FEATURES = [
   "asset",
   "tickets",
   "single_sign_in",
+  "regularization",
 ];
 
 // Field Operations is NOT plan-tier gated like the list above — it's an

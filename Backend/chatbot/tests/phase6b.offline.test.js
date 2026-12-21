@@ -43,8 +43,8 @@ const access = (over = {}) => ({ permission: async (ctx, path) => (over.perms &&
 const deps = (o = {}) => ({ payrollRepo: payRepo(o.pay), miscRepo: miscRepo(o.misc), leaveRepo: leaveRepo(), access: access(o.access) });
 const run = (toolName, utterance, o = {}) => runner.run({ toolName, ctx: o.ctx || makeCtx(), utterance, lang: o.lang || "hinglish", deps: o.deps || deps(o.d) });
 
-test("registry: 29 read-only tools plus 14 write tools", () => {
-  assert.strictEqual(getRegistry().size, 43);
+test("registry: 31 read-only tools plus 18 write tools", () => {
+  assert.strictEqual(getRegistry().size, 49);
 });
 
 test("access: permission legacy defaults and plan gate", async () => {

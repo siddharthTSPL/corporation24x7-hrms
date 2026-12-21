@@ -27,6 +27,8 @@ const defaultModels = () => ({
   Manager: require("../../../Models/manager.model"),
   Admin: require("../../../Models/Admin.model"),
   SuperAdmin: require("../../../Models/superadmin.model"),
+  Regularization: require("../../../Models/attendanceRegularization.model"),
+  ServiceRequest: require("../../../Models/serviceRequest.model"),
 });
 
 const defaultUtils = () => {
@@ -165,6 +167,35 @@ const createApprovalsStore = ({ models, utils } = {}) => {
     $nor: [{ requester: ctx.userId, requesterModel: model }],
   });
 
+  const clock = (d) => new Date(d).toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" });
+  const EXTRA_KINDS = ["regularization", "on_duty", "asset", "document"];
+
+  const listExtras = async (ctx) => {
+    const model = PERSON[ctx.role] || "SuperAdmin";
+    const { Regularization, ServiceRequest } = M();
+    const [regs, requests] = await Promise.all([
+      Regularization ? Regularization.find({ organisation_id: ctx.orgId, handler: ctx.userId, handlerModel: model, status: "pending" }).sort({ createdAt: 1 }).limit(LIMIT).lean() : [],
+      ServiceRequest ? ServiceRequest.find(require("../../../utils/serviceRequest.utils").pendingFilter({ orgId: ctx.orgId, meId: ctx.userId, model })).sort({ createdAt: 1 }).limit(LIMIT).lean() : [],
+    ]);
+    if (!regs.length && !requests.length) return [];
+    const nameOf = await nameResolver(ctx, [...regs, ...requests].map((x) => ({ model: x.requesterModel, id: x.requester })));
+    return [
+      ...regs.map((x) => ({ kind: "regularization", id: String(x._id), requester: nameOf(x.requesterModel, x.requester), data: { dateKey: x.dateKey, checkIn: clock(x.checkIn), checkOut: clock(x.checkOut), reason: x.reason } })),
+      ...requests.map((x) => ({ kind: x.kind, id: String(x._id), requester: nameOf(x.requesterModel, x.requester), data: { item: x.item, startKey: x.startKey, endKey: x.endKey, reason: x.reason } })),
+    ];
+  };
+
+  const decideExtra = async (ctx, item, decision, reason) => {
+    const model = PERSON[ctx.role] || "SuperAdmin";
+    const injected = utils && utils.extraDecider;
+    const res = injected
+      ? await injected(ctx, item, decision, reason)
+      : item.kind === "regularization"
+        ? await require("../../../routes/regularization.routes").decideRequest({ org: ctx.orgId, meId: ctx.userId, model }, item.id, decision, reason)
+        : await require("../../../utils/serviceRequest.utils").decideRequest({ orgId: ctx.orgId, meId: ctx.userId, model }, item.id, decision, reason);
+    return res.success ? { ok: true, result: {} } : fail("VALIDATION_FAILED", "processed");
+  };
+
   const listForSuperadmin = async (ctx) => {
     const where = { organisation_id: ctx.orgId, status: "pending_superadmin" };
     const groups = await Promise.all(
@@ -179,7 +210,9 @@ const createApprovalsStore = ({ models, utils } = {}) => {
     const claims = await M().Reimbursement.find({ organisation_id: ctx.orgId, isDeleted: false, status: "submitted", approverModel: "SuperAdmin" }).select("employeeName reimbursementType amountClaimed expenseDate").limit(LIMIT).lean();
     const nameOf = await nameResolver(ctx, [...sheets.map((s) => ({ model: s.owner_model, id: s.owner })), ...leaves.map((l) => ({ model: l.person, id: l.id })), ...wfhs.map((w) => ({ model: w.requesterModel, id: w.requester }))]);
     const span = (x) => ({ startKey: dateToKey(x.startDate), endKey: dateToKey(x.endDate), days: x.days });
+    const extras = await listExtras(ctx);
     return [
+      ...extras,
       ...leaves.map((l) => ({ kind: "leave", id: String(l.x._id), requester: nameOf(l.person, l.id), data: { source: l.source, leaveType: l.x.leaveType, ...span(l.x) } })),
       ...wfhs.map((w) => ({ kind: "wfh", id: String(w._id), requester: nameOf(w.requesterModel, w.requester), data: span(w) })),
       ...sheets.map((s) => ({ kind: "timesheet", id: String(s._id), requester: nameOf(s.owner_model, s.owner), data: { weekKey: dateToKey(s.week_start), totalMinutes: s.total_minutes || 0, overtimeMinutes: s.overtime_minutes || 0 } })),
@@ -237,11 +270,14 @@ const createApprovalsStore = ({ models, utils } = {}) => {
       ...sheets.map((x) => ({ model: x.owner_model, id: x.owner })),
     ]);
 
+    const extras = await listExtras(ctx);
+
     return [
       ...leaves.map((x) => ({ kind: "leave", id: String(x._id), requester: nameOf(LEAVE_SOURCES[x.source].person, x[LEAVE_SOURCES[x.source].field]), data: { source: x.source, leaveType: x.leaveType, startKey: dateToKey(x.startDate), endKey: dateToKey(x.endDate), days: x.days } })),
       ...wfhs.map((x) => ({ kind: "wfh", id: String(x._id), requester: nameOf(x.requesterModel, x.requester), data: { startKey: dateToKey(x.startDate), endKey: dateToKey(x.endDate), days: x.days } })),
       ...sheets.map((x) => ({ kind: "timesheet", id: String(x._id), requester: nameOf(x.owner_model, x.owner), data: { weekKey: dateToKey(x.week_start), totalMinutes: x.total_minutes || 0, overtimeMinutes: x.overtime_minutes || 0 } })),
       ...claims.map((x) => ({ kind: "reimbursement", id: String(x._id), requester: x.employeeName || "", data: { claimType: x.reimbursementType, amount: x.amountClaimed, expenseKey: x.expenseDate ? dateToKey(x.expenseDate) : "" } })),
+      ...extras,
     ];
   };
 
@@ -433,6 +469,7 @@ const createApprovalsStore = ({ models, utils } = {}) => {
   };
 
   const approve = (ctx, item) => {
+    if (EXTRA_KINDS.includes(item.kind)) return decideExtra(ctx, item, "approve", "");
     if (ctx.role === "superadmin") return decideAsSuperadmin(ctx, item, "approve", "");
     if (item.kind === "leave") return approveLeave(ctx, item);
     if (item.kind === "wfh") return decideWfh(ctx, item, "approve", "");
@@ -441,6 +478,7 @@ const createApprovalsStore = ({ models, utils } = {}) => {
   };
 
   const reject = (ctx, item, reason) => {
+    if (EXTRA_KINDS.includes(item.kind)) return decideExtra(ctx, item, "reject", reason);
     if (ctx.role === "superadmin") return decideAsSuperadmin(ctx, item, "reject", reason);
     if (item.kind === "leave") return rejectLeave(ctx, item, reason);
     if (item.kind === "wfh") return decideWfh(ctx, item, "reject", reason);

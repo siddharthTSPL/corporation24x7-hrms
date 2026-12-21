@@ -191,7 +191,7 @@ const processMessage = async (ctx, session, text, deps = {}) => {
 
   const quick = quickTool(pre.clean, { now: typeof ctx.now === "function" ? ctx.now() : new Date() });
   if (quick) {
-    const quickIntent = quick.tool === "approve_request" || quick.tool === "reject_request" ? "action" : "query";
+    const quickIntent = /^(approve|reject|apply|request)_/.test(quick.tool) ? "action" : "query";
     const quickRoute = { intent: quickIntent, tool: quick.tool, topic: null, params: {}, emotion: "neutral", language: lang, confidence: 0.9, lowConfidence: false };
     return handleTool(ctx, pre.clean, quickRoute, lang, d, { language: lang, emotion: "neutral", confidence: 0.9, tool: quick.tool, topic: null, params: {}, intent: quickIntent, lead: "", tail: "", quick: quick.reason });
   }

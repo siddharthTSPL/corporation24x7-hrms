@@ -123,3 +123,16 @@ test("apply_comp_off: allowed only against unused worked off days", async () => 
 test("registry has the three Phase 8A tools as confirmed write tools", () => {
   ["apply_wfh", "cancel_wfh", "apply_comp_off"].forEach((n) => assert.ok(getRegistry().isWrite(n), n));
 });
+
+test("new request tools: phrases route and extract", () => {
+  const { quickTool } = require("../core/quickTools");
+  const cases = [
+    ["naya laptop chahiye", "request_asset"],
+    ["salary certificate chahiye", "request_document"],
+    ["kal on duty lagana hai", "apply_on_duty"],
+    ["kal ka 2 ghante overtime lagana hai", "apply_overtime"],
+    ["mere ticket ka status kya hai", "get_ticket_status"],
+    ["pending bills dikhao", "get_pending_claims"],
+  ];
+  cases.forEach(([text, tool]) => assert.strictEqual((quickTool(text) || {}).tool, tool, text));
+});

@@ -62,6 +62,10 @@ const permissionSchema = new mongoose.Schema(
       can_apply_leave: { type: Boolean, default: true },
     },
 
+    attendance: {
+      can_regularize: { type: Boolean, default: true },
+    },
+
     reimbursement: {
       can_submit_claim: { type: Boolean, default: true },
     },
