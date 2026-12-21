@@ -151,7 +151,7 @@ export default function ConvsFrame() {
           title="TorchX Convs"
           src={CONVS_EMBED_URL}
           onLoad={() => setLoaded(true)}
-          allow="camera; microphone; display-capture; autoplay; clipboard-write; fullscreen; notifications"
+          allow="camera; microphone; display-capture; autoplay; clipboard-write; fullscreen"
           className="absolute inset-0 w-full h-full border-0"
         />
       </div>
