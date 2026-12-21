@@ -9,7 +9,7 @@ const PLANNED_TOOLS = [
   "get_my_profile", "get_team_members", "get_birthdays_anniversaries", "get_shift_timing",
   "get_payslip", "get_salary_breakup", "get_deductions_summary", "get_salary_date",
   "get_announcements", "get_pending_items", "get_my_assets", "get_timesheet_status",
-  "apply_leave", "cancel_leave", "apply_half_day", "apply_regularization", "apply_wfh", "cancel_wfh", "apply_comp_off",
+  "apply_leave", "cancel_leave", "apply_half_day", "apply_regularization", "apply_wfh", "cancel_wfh", "apply_comp_off", "forward_request",
   "apply_on_duty", "submit_reimbursement", "request_asset", "request_document", "request_profile_update",
   "create_ticket", "submit_feedback", "submit_timesheet",
   "get_pending_approvals", "approve_request", "reject_request", "get_team_attendance_today",

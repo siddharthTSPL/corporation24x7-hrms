@@ -74,7 +74,7 @@ test("registry: ticket, feedback and timesheet are write tools with confirm and 
   ["create_ticket", "submit_feedback", "submit_timesheet"].forEach((n) => {
     assert.ok(reg.isWrite(n), n);
     assert.strictEqual(reg.get(n).confirm, true);
-    assert.deepStrictEqual(reg.get(n).roles, n === "create_ticket" ? ["employee", "manager", "admin"] : ["employee"]);
+    assert.deepStrictEqual(reg.get(n).roles, n !== "submit_feedback" ? ["employee", "manager", "admin"] : ["employee"]);
     assert.strictEqual(typeof reg.get(n).confirmDetails, "function");
   });
   assert.strictEqual(typeof reg.get("create_ticket").redactParams, "function");
@@ -332,7 +332,7 @@ test("submit_timesheet: no approver set is shown as auto-approved; gates; role",
   assert.strictEqual(noPerm.errorCode, "ROLE_NOT_ALLOWED");
   const noPlan = await setup({ plan: false }).start("submit_timesheet", "timesheet submit karo");
   assert.strictEqual(noPlan.errorCode, "ROLE_NOT_ALLOWED");
-  const mgr = await setup().start("submit_timesheet", "timesheet submit karo", { role: "manager" });
+  const mgr = await setup().start("submit_timesheet", "timesheet submit karo", { role: "superadmin" });
   assert.strictEqual(mgr.status, "denied");
 });
 

@@ -30,7 +30,7 @@ const noDrafts = (weekKey, existingStatus, lastWeekHasDrafts) => {
 module.exports = {
   name: "submit_timesheet",
   description: "Submits the user's own draft time logs for this week or last week as a timesheet for approval, after they confirm. It does not fill or change hours; those are logged in the app.",
-  roles: ["employee"],
+  roles: ["employee", "manager", "admin"],
   params: z.object({ weekStart: dateKey.optional(), dateInvalid: z.boolean().optional() }).strict(),
   required: [],
   askFor: {},

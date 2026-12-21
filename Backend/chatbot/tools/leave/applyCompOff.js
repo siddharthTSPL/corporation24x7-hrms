@@ -26,7 +26,7 @@ const earnedBalance = async (ctx, deps) => {
 module.exports = {
   name: "apply_comp_off",
   description: "Applies a compensatory off leave against week offs or holidays the user already worked, after they confirm. Needs start date, optional end date and a reason.",
-  roles: ["employee"],
+  roles: ["employee", "manager", "admin"],
   params: z
     .object({
       startDate: dateKey.optional(),
