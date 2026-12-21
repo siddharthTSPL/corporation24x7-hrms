@@ -1,7 +1,7 @@
 [
   {
     "id": "mark_attendance",
-    "title": "Attendance check-in aur check-out",
+    "title": "Attendance check-in and check-out",
     "kind": "howto",
     "aliases": [
       "check in",
@@ -13,7 +13,11 @@
       "aaj ki attendance",
       "check in kaise kare",
       "attendance lagani hai",
-      "checkout kaise kare"
+      "checkout kaise kare",
+      "how to check in",
+      "clock in",
+      "mark my attendance",
+      "हाजिरी लगाएं"
     ],
     "variants": [
       {
@@ -24,12 +28,12 @@
         ],
         "path": "Dashboard > Check In (Mark Attendance page)",
         "steps": [
-          "Sidebar me Dashboard kholiye",
-          "'Check In' button dabaiye, Mark Attendance page khulega",
-          "Wahan 'Check In' dabakar din ki attendance shuru kijiye",
-          "Din ke ant me 'Check Out' dabaiye aur 'Yes, Check Out' se confirm kijiye"
+          "Open Dashboard from the sidebar.",
+          "Click the 'Check In' button; the Mark Attendance page opens.",
+          "Click 'Check In' there to start your day.",
+          "At the end of the day, click 'Check Out' and confirm with 'Yes, Check Out'."
         ],
-        "notes": "Leave wale din Check In block ho jata hai. Aapke organisation ki setting ke hisaab se selfie ya location jaisa extra verification bhi maang sakta hai."
+        "notes": "Check In is blocked on a leave day. Depending on your organisation's settings, extra verification such as a selfie or location may be required."
       }
     ],
     "related": [
@@ -39,7 +43,7 @@
   },
   {
     "id": "face_attendance",
-    "title": "Face attendance enroll karna",
+    "title": "Enrol faces for face attendance",
     "kind": "howto",
     "aliases": [
       "face attendance",
@@ -51,7 +55,8 @@
       "face register",
       "live attendance kiosk",
       "face scan attendance",
-      "face data enroll"
+      "face data enroll",
+      "enroll face"
     ],
     "variants": [
       {
@@ -60,18 +65,18 @@
         ],
         "path": "Face Attendance",
         "steps": [
-          "Sidebar me 'Face Attendance' kholiye",
-          "Employees ke faces enroll kijiye",
-          "Enroll hone ke baad employee kiosk screen par face se attendance laga sakte hain"
+          "Open 'Face Attendance' from the sidebar.",
+          "Enrol the employees' faces.",
+          "Once enrolled, employees can mark attendance by face on the kiosk screen."
         ],
-        "notes": "Ye kiosk-based attendance ke liye hai."
+        "notes": "This is for kiosk-based attendance."
       }
     ],
-    "not_allowed_note": "Face enrollment Admin karta hai. Apna face enroll karwane ke liye HR/Admin se kahiye."
+    "not_allowed_note": "Face enrolment is done by the Admin. Ask HR/Admin to enrol your face."
   },
   {
     "id": "attendance_missed_punch",
-    "title": "Attendance galat ya check-out chhoot gaya",
+    "title": "Wrong attendance or forgot to check out",
     "kind": "howto",
     "aliases": [
       "attendance regularization",
@@ -83,7 +88,13 @@
       "punch miss ho gaya",
       "forgot to check out",
       "attendance sudhaarni hai",
-      "absent lag gaya"
+      "absent lag gaya",
+      "forgot to punch out",
+      "attendance is wrong",
+      "attendance correction",
+      "regularisation",
+      "fix my attendance",
+      "हाजिरी सही कराएं"
     ],
     "variants": [
       {
@@ -94,12 +105,12 @@
         ],
         "path": "TorchX Voice > Submit New",
         "steps": [
-          "Is app me attendance regularization ka alag self-service option nahi hai",
-          "Sidebar me TorchX Voice kholiye",
-          "'Submit New' tab me ticket banaiye aur date, galti aur sahi time likhiye",
-          "HR/Admin check karke attendance sahi karwa denge"
+          "There is no separate self-service attendance regularisation option in this app.",
+          "Open TorchX Voice from the sidebar.",
+          "In the 'Submit New' tab, raise a ticket stating the date, the mistake and the correct time.",
+          "HR/Admin will review it and correct your attendance."
         ],
-        "notes": "TorchX Voice plan ke hisaab se khulta hai. Na khule to seedha HR se baat kijiye."
+        "notes": "TorchX Voice is available depending on your plan. If it does not open, speak to HR directly."
       }
     ],
     "related": [

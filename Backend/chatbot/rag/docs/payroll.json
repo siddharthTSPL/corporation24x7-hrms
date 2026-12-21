@@ -1,7 +1,7 @@
 [
   {
     "id": "view_payslip",
-    "title": "Payslip dekhna ya download karna",
+    "title": "View or download your payslip",
     "kind": "howto",
     "aliases": [
       "payslip",
@@ -13,7 +13,10 @@
       "meri payslip",
       "payslip nahi dikh rahi",
       "payslip dekhni hai",
-      "salary slip kaha se nikale"
+      "salary slip kaha se nikale",
+      "download payslip",
+      "वेतन पर्ची",
+      "सैलरी स्लिप"
     ],
     "variants": [
       {
@@ -23,11 +26,11 @@
         ],
         "path": "Self Service Portal > My Payslip",
         "steps": [
-          "Sidebar me Self Service Portal kholiye",
-          "'My Payslip' card me year aur month filter lagaiye",
-          "Month ki payslip kholkar details dekhiye aur download kijiye"
+          "Open Self Service Portal from the sidebar.",
+          "In the 'My Payslip' card, apply the year and month filter.",
+          "Open the payslip for the month to see the details and download it."
         ],
-        "notes": "Payslip tabhi dikhti hai jab payroll us month ko Paid mark kar de. 'My Payslip' card dikhne ke liye payslip dekhne ki permission zaroori hai."
+        "notes": "A payslip appears only after payroll marks that month as Paid. The 'My Payslip' card needs the permission to view payslips."
       },
       {
         "roles": [
@@ -35,13 +38,13 @@
         ],
         "path": "Self Service Portal > My Payslip",
         "steps": [
-          "Sidebar me Self Service Portal kholiye",
-          "'My Payslip' card me year aur month filter lagaiye",
-          "Month ki payslip kholkar download kijiye"
+          "Open Self Service Portal from the sidebar.",
+          "In the 'My Payslip' card, apply the year and month filter.",
+          "Open the payslip for the month and download it."
         ]
       }
     ],
-    "not_allowed_note": "Admin/HR payroll aur payslips Payroll page se manage karte hain.",
+    "not_allowed_note": "Admin/HR manage payroll and payslips from the Payroll page.",
     "related": [
       "payroll_overview_admin",
       "self_service_portal"
@@ -49,7 +52,7 @@
   },
   {
     "id": "payroll_overview_admin",
-    "title": "Payroll page aur uske sections",
+    "title": "The Payroll page and its sections",
     "kind": "howto",
     "aliases": [
       "payroll page",
@@ -61,7 +64,10 @@
       "statutory components pf esi",
       "salary components",
       "payslip setup",
-      "payroll settings"
+      "payroll settings",
+      "run payroll",
+      "generate payroll",
+      "payroll setup"
     ],
     "variants": [
       {
@@ -71,15 +77,15 @@
         ],
         "path": "Payroll",
         "steps": [
-          "Sidebar me Payroll kholiye",
-          "Upar ke tabs: Setup Payslip, Pay Schedule, Statutory Components, Salary Components, Claims & Declarations, Salary Structures, Generate Payroll, Payroll Records, Full & Final",
-          "Pehle Pay Schedule, Salary Components aur Salary Structures set kijiye",
-          "Phir Generate Payroll se month ka payroll banta hai aur Payroll Records me dikhta hai"
+          "Open Payroll from the sidebar.",
+          "Tabs at the top: Setup Payslip, Pay Schedule, Statutory Components, Salary Components, Claims & Declarations, Salary Structures, Generate Payroll, Payroll Records, Full & Final.",
+          "First set up Pay Schedule, Salary Components and Salary Structures.",
+          "Then use Generate Payroll to create the month's payroll; it appears in Payroll Records."
         ],
-        "notes": "Statutory Components me EPF, ESI, Professional Tax, Labour Welfare Fund, Statutory Bonus aur Timesheet Overtime ki settings hoti hain."
+        "notes": "Statutory Components hold the settings for EPF, ESI, Professional Tax, Labour Welfare Fund, Statutory Bonus and Timesheet Overtime."
       }
     ],
-    "not_allowed_note": "Payroll page sirf Admin/HR ko dikhta hai (ya jise Admin ne access diya ho). Apni payslip ke liye Self Service Portal > My Payslip dekhiye.",
+    "not_allowed_note": "The Payroll page is visible only to Admin/HR (or someone the Admin has given access). For your own payslip, open Self Service Portal > My Payslip.",
     "related": [
       "view_payslip"
     ]

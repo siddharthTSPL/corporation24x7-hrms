@@ -1,7 +1,7 @@
 [
   {
     "id": "change_doj",
-    "title": "Date of Joining change karna",
+    "title": "Change the Date of Joining",
     "kind": "howto",
     "aliases": [
       "doj",
@@ -13,7 +13,13 @@
       "date of joining edit",
       "doj change",
       "joining date change karni hai",
-      "doj update"
+      "doj update",
+      "joining date is wrong",
+      "edit date of joining",
+      "update doj",
+      "wrong joining date",
+      "जॉइनिंग डेट बदलें",
+      "date of joining कहाँ बदलें"
     ],
     "variants": [
       {
@@ -22,12 +28,12 @@
         ],
         "path": "Settings > Contact info > Date of joining",
         "steps": [
-          "Sidebar me Settings kholiye",
-          "Left side me 'Contact info' tab chuniye",
-          "'Date of joining' field me sahi date chuniye",
-          "'Save contact info' button dabaiye"
+          "Open Settings from the sidebar.",
+          "Select the 'Contact info' tab on the left.",
+          "Choose the correct date in the 'Date of joining' field.",
+          "Click 'Save contact info'."
         ],
-        "notes": "Ye aapki khud ki profile ka field hai. Onboarding ki Edit screen me kisi aur employee ke liye ye field nahi hai, wo employee apni Settings se khud badalta hai. Ye date dashboard par account creation date ki jagah dikhti hai."
+        "notes": "This is a field on your own profile. The Onboarding Edit screen does not have it for other employees; each employee changes it from their own Settings. The date is shown on the dashboard instead of the account creation date."
       },
       {
         "roles": [
@@ -35,12 +41,12 @@
         ],
         "path": "Settings > Contact & office > Date of joining",
         "steps": [
-          "Sidebar me Settings kholiye",
-          "'Contact & office' tab chuniye",
-          "'Date of joining' field me sahi date chuniye",
-          "'Save contact info' button dabaiye"
+          "Open Settings from the sidebar.",
+          "Select the 'Contact & office' tab.",
+          "Choose the correct date in the 'Date of joining' field.",
+          "Click 'Save contact info'."
         ],
-        "notes": "Ye aapki khud ki profile ka field hai. Onboarding ki Edit screen me kisi aur employee ke liye ye field nahi hai, wo employee apni Settings se khud badalta hai."
+        "notes": "This is a field on your own profile. The Onboarding Edit screen does not have it for other employees; each employee changes it from their own Settings."
       },
       {
         "roles": [
@@ -48,15 +54,15 @@
         ],
         "path": "Settings > Contact > Date of joining",
         "steps": [
-          "Sidebar me Settings kholiye",
-          "'Contact' tab chuniye",
-          "'Date of joining' field me sahi date chuniye",
-          "'Save contact info' button dabaiye"
+          "Open Settings from the sidebar.",
+          "Select the 'Contact' tab.",
+          "Choose the correct date in the 'Date of joining' field.",
+          "Click 'Save contact info'."
         ],
-        "notes": "Ye aapki khud ki profile ka field hai. Onboarding ki Edit screen me kisi aur employee ke liye ye field nahi hai, wo employee apni Settings se khud badalta hai."
+        "notes": "This is a field on your own profile. The Onboarding Edit screen does not have it for other employees; each employee changes it from their own Settings."
       }
     ],
-    "not_allowed_note": "Super Admin ke Settings page par ye field is tarah nahi milta. Employee, Manager ya Admin apni Settings > Contact tab se ise badal sakte hain.",
+    "not_allowed_note": "This field is not available this way on the Super Admin Settings page. Employees, Managers and Admins can change it from their own Settings > Contact tab.",
     "related": [
       "change_dob",
       "update_phone_numbers"
@@ -64,7 +70,7 @@
   },
   {
     "id": "change_dob",
-    "title": "Date of Birth change karna",
+    "title": "Change the Date of Birth",
     "kind": "howto",
     "aliases": [
       "dob",
@@ -76,7 +82,11 @@
       "date of birth edit",
       "birthday date change",
       "dob update",
-      "janmdin ki date"
+      "janmdin ki date",
+      "birthday is wrong",
+      "update dob",
+      "edit date of birth",
+      "जन्मतिथि बदलें"
     ],
     "variants": [
       {
@@ -85,12 +95,12 @@
         ],
         "path": "Settings > Contact info > Date of birth",
         "steps": [
-          "Sidebar me Settings kholiye",
-          "'Contact info' tab chuniye",
-          "'Date of birth' field me date chuniye",
-          "'Save contact info' dabaiye"
+          "Open Settings from the sidebar.",
+          "Select the 'Contact info' tab.",
+          "Choose the date in the 'Date of birth' field.",
+          "Click 'Save contact info'."
         ],
-        "notes": "Date of birth future ki nahi ho sakti. Isi date par team ko birthday wish jaati hai."
+        "notes": "The date of birth cannot be in the future. Birthday wishes to your team go out on this date."
       },
       {
         "roles": [
@@ -98,12 +108,12 @@
         ],
         "path": "Settings > Contact & office > Date of birth",
         "steps": [
-          "Sidebar me Settings kholiye",
-          "'Contact & office' tab chuniye",
-          "'Date of birth' field me date chuniye",
-          "'Save contact info' dabaiye"
+          "Open Settings from the sidebar.",
+          "Select the 'Contact & office' tab.",
+          "Choose the date in the 'Date of birth' field.",
+          "Click 'Save contact info'."
         ],
-        "notes": "Date of birth future ki nahi ho sakti."
+        "notes": "The date of birth cannot be in the future."
       },
       {
         "roles": [
@@ -111,12 +121,12 @@
         ],
         "path": "Settings > Contact > Date of birth",
         "steps": [
-          "Sidebar me Settings kholiye",
-          "'Contact' tab chuniye",
-          "'Date of birth' field me date chuniye",
-          "'Save contact info' dabaiye"
+          "Open Settings from the sidebar.",
+          "Select the 'Contact' tab.",
+          "Choose the date in the 'Date of birth' field.",
+          "Click 'Save contact info'."
         ],
-        "notes": "Date of birth future ki nahi ho sakti."
+        "notes": "The date of birth cannot be in the future."
       }
     ],
     "related": [
@@ -125,7 +135,7 @@
   },
   {
     "id": "update_phone_numbers",
-    "title": "Phone number ya emergency contact badalna",
+    "title": "Update your phone number or emergency contact",
     "kind": "howto",
     "aliases": [
       "phone number",
@@ -137,7 +147,11 @@
       "e contact",
       "phone number galat hai",
       "mobile no update",
-      "emergency number add"
+      "emergency number add",
+      "change mobile number",
+      "update phone",
+      "mobile number",
+      "फोन नंबर बदलें"
     ],
     "variants": [
       {
@@ -146,12 +160,12 @@
         ],
         "path": "Settings > Contact info",
         "steps": [
-          "Sidebar me Settings kholiye",
-          "'Contact info' tab chuniye",
-          "'Personal contact' ya 'Emergency contact' me naya 10 digit number likhiye",
-          "'Save contact info' dabaiye"
+          "Open Settings from the sidebar.",
+          "Select the 'Contact info' tab.",
+          "Enter the new 10-digit number in 'Personal contact' or 'Emergency contact'.",
+          "Click 'Save contact info'."
         ],
-        "notes": "Dono number exactly 10 digit ke hone chahiye aur emergency contact personal contact se alag hona chahiye."
+        "notes": "Both numbers must be exactly 10 digits, and the emergency contact must be different from the personal contact."
       },
       {
         "roles": [
@@ -159,12 +173,12 @@
         ],
         "path": "Settings > Contact & office",
         "steps": [
-          "Sidebar me Settings kholiye",
-          "'Contact & office' tab chuniye",
-          "'Personal contact' ya 'Emergency contact' me naya 10 digit number likhiye",
-          "'Save contact info' dabaiye"
+          "Open Settings from the sidebar.",
+          "Select the 'Contact & office' tab.",
+          "Enter the new 10-digit number in 'Personal contact' or 'Emergency contact'.",
+          "Click 'Save contact info'."
         ],
-        "notes": "Dono number exactly 10 digit ke hone chahiye aur emergency contact personal contact se alag hona chahiye."
+        "notes": "Both numbers must be exactly 10 digits, and the emergency contact must be different from the personal contact."
       },
       {
         "roles": [
@@ -172,12 +186,12 @@
         ],
         "path": "Settings > Contact",
         "steps": [
-          "Sidebar me Settings kholiye",
-          "'Contact' tab chuniye",
-          "'Personal contact' ya 'Emergency contact' me naya 10 digit number likhiye",
-          "'Save contact info' dabaiye"
+          "Open Settings from the sidebar.",
+          "Select the 'Contact' tab.",
+          "Enter the new 10-digit number in 'Personal contact' or 'Emergency contact'.",
+          "Click 'Save contact info'."
         ],
-        "notes": "Dono number exactly 10 digit ke hone chahiye aur emergency contact personal contact se alag hona chahiye."
+        "notes": "Both numbers must be exactly 10 digits, and the emergency contact must be different from the personal contact."
       }
     ],
     "related": [
@@ -186,7 +200,7 @@
   },
   {
     "id": "change_profile_photo",
-    "title": "Profile photo ya avatar badalna",
+    "title": "Change your profile photo or avatar",
     "kind": "howto",
     "aliases": [
       "profile photo",
@@ -198,7 +212,10 @@
       "photo upload karna",
       "avatar change",
       "apni photo lagani hai",
-      "profile image"
+      "profile image",
+      "change photo",
+      "upload picture",
+      "प्रोफाइल फोटो"
     ],
     "variants": [
       {
@@ -209,18 +226,18 @@
         ],
         "path": "Settings > Avatar",
         "steps": [
-          "Sidebar me Settings kholiye",
-          "'Avatar' tab chuniye",
-          "Photo upload kijiye, ya 'Choose a style' se koi avatar style chuniye",
-          "Photo hatani ho to 'Remove avatar' dabaiye"
+          "Open Settings from the sidebar.",
+          "Select the 'Avatar' tab.",
+          "Upload a photo, or pick an avatar with 'Choose a style'.",
+          "To remove the photo, click 'Remove avatar'."
         ],
-        "notes": "Avatar na lagaya ho to initials wala default avatar dikhta hai."
+        "notes": "If no avatar is set, a default avatar with your initials is shown."
       }
     ]
   },
   {
     "id": "update_bank_details",
-    "title": "Bank account details add ya update karna",
+    "title": "Add or update bank account details",
     "kind": "howto",
     "aliases": [
       "bank details",
@@ -232,7 +249,11 @@
       "bank details galat hai",
       "bank account add karna",
       "account holder name",
-      "banking details"
+      "banking details",
+      "change bank account",
+      "ifsc",
+      "salary account",
+      "बैंक डिटेल"
     ],
     "variants": [
       {
@@ -242,12 +263,12 @@
         ],
         "path": "Settings > Documents & Banking",
         "steps": [
-          "Sidebar me Settings kholiye",
-          "'Documents & Banking' tab chuniye",
-          "Bank name, Account holder name, Account number aur IFSC code bhariye",
-          "'Save banking details' dabaiye"
+          "Open Settings from the sidebar.",
+          "Select the 'Documents & Banking' tab.",
+          "Enter Bank name, Account holder name, Account number and IFSC code.",
+          "Click 'Save banking details'."
         ],
-        "notes": "Account number 9 se 18 digit ka hona chahiye aur IFSC code sahi format me (jaise ABCD0123456)."
+        "notes": "The account number must be 9 to 18 digits and the IFSC code must be in the correct format (for example ABCD0123456)."
       },
       {
         "roles": [
@@ -255,12 +276,12 @@
         ],
         "path": "Settings > Documents",
         "steps": [
-          "Sidebar me Settings kholiye",
-          "'Documents' tab chuniye",
-          "Banking section me Bank name, Account holder name, Account number aur IFSC code bhariye",
-          "'Save banking details' dabaiye"
+          "Open Settings from the sidebar.",
+          "Select the 'Documents' tab.",
+          "In the Banking section, enter Bank name, Account holder name, Account number and IFSC code.",
+          "Click 'Save banking details'."
         ],
-        "notes": "Account number 9 se 18 digit ka hona chahiye aur IFSC code sahi format me (jaise ABCD0123456)."
+        "notes": "The account number must be 9 to 18 digits and the IFSC code must be in the correct format (for example ABCD0123456)."
       }
     ],
     "related": [
@@ -269,7 +290,7 @@
   },
   {
     "id": "upload_profile_documents",
-    "title": "Resume, Aadhaar, PAN ya experience letter upload karna",
+    "title": "Upload resume, Aadhaar, PAN or experience letter",
     "kind": "howto",
     "aliases": [
       "resume upload",
@@ -281,7 +302,11 @@
       "kyc documents",
       "apna resume daalna",
       "pan card lagana",
-      "personal documents"
+      "personal documents",
+      "upload aadhaar",
+      "upload pan",
+      "upload resume",
+      "experience letter"
     ],
     "variants": [
       {
@@ -291,10 +316,10 @@
         ],
         "path": "Settings > Documents & Banking",
         "steps": [
-          "Sidebar me Settings kholiye",
-          "'Documents & Banking' tab chuniye",
-          "Resume, Aadhaar card, PAN card ya Experience letter wali field me file upload kijiye",
-          "'Save documents' dabaiye"
+          "Open Settings from the sidebar.",
+          "Select the 'Documents & Banking' tab.",
+          "Upload the file in the Resume, Aadhaar card, PAN card or Experience letter field.",
+          "Click 'Save documents'."
         ]
       },
       {
@@ -303,10 +328,10 @@
         ],
         "path": "Settings > Documents",
         "steps": [
-          "Sidebar me Settings kholiye",
-          "'Documents' tab chuniye",
-          "Resume ya baaki documents wali field me file upload kijiye",
-          "'Save documents' dabaiye"
+          "Open Settings from the sidebar.",
+          "Select the 'Documents' tab.",
+          "Upload the file in the Resume or other document field.",
+          "Click 'Save documents'."
         ]
       }
     ],

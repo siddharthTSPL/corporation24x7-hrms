@@ -1,3 +1,4 @@
+process.env.CHATBOT_HINGLISH_REPLY = "hinglish";
 const test = require("node:test");
 const assert = require("node:assert");
 const { z } = require("zod");
@@ -149,7 +150,7 @@ test("runner: tool exceptions become a safe reply, no stack leaks", async () => 
 test("check_leave_on_date: asks for the missing date, then resumes from the answer", async () => {
   const first = await runner.run({ toolName: "check_leave_on_date", ctx: makeCtx(), utterance: "meri leave hai kya", deps: deps() });
   assert.strictEqual(first.status, "ask");
-  assert.ok(first.reply.includes("Kis date"));
+  assert.ok(/Kis date|Which date/.test(first.reply));
   assert.deepStrictEqual(first.collecting.missing, ["startDate"]);
 
   const next = await runner.resume({ collecting: first.collecting, ctx: makeCtx(), utterance: "15 dec", deps: deps() });
@@ -327,7 +328,7 @@ test("pipeline: missing date -> ask, saved; next message resumes", async () => {
   const d = makePipelineDeps({ route: async () => ({ ok: true, route: { intent: "query", tool: "check_leave_on_date", topic: null, params: {}, emotion: "neutral", language: "hinglish", confidence: 0.9, lowConfidence: false } }) });
   const first = await processMessage(makeCtx(), null, "check my leave please", d);
   assert.strictEqual(first.status, "ok");
-  assert.ok(first.reply.includes("Kis date"));
+  assert.ok(/Kis date|Which date/.test(first.reply));
   const collecting = d.saved[d.saved.length - 1];
   assert.strictEqual(collecting.tool, "check_leave_on_date");
 

@@ -72,4 +72,45 @@ const resolveUnanswered = async (req, res) => {
   return res.status(200).json({ success: true, updated: result.modifiedCount || 0 });
 };
 
-module.exports = { metrics, unanswered, resolveUnanswered };
+const getRolloutState = async (req, res) => {
+  const ctx = requireAdmin(req, res);
+  if (!ctx) return;
+  const state = getRollout().getState();
+  return res.status(200).json({
+    success: true,
+    canEdit: ctx.role === "superadmin",
+    rollout: state,
+    envLocks: { chatbotEnabled: !!config.enabled, writeToolsEnabled: !!config.writeToolsEnabled },
+  });
+};
+
+const setRolloutState = async (req, res) => {
+  const ctx = requireAdmin(req, res);
+  if (!ctx) return;
+  if (ctx.role !== "superadmin") return fail(res, 403, "ROLE_NOT_ALLOWED", "Only a Super Admin can switch chatbot features on or off.");
+  const body = req.body || {};
+  const patch = {};
+  for (const key of ["enabled", "writeEnabled"]) {
+    if (body[key] === undefined) continue;
+    if (typeof body[key] !== "boolean") return fail(res, 400, "VALIDATION_FAILED", `${key} must be true or false.`);
+    patch[key] = body[key];
+  }
+  if (body.writeRoles !== undefined) {
+    if (!Array.isArray(body.writeRoles)) return fail(res, 400, "VALIDATION_FAILED", "writeRoles must be a list.");
+    patch.writeRoles = body.writeRoles;
+  }
+  if (!Object.keys(patch).length) return fail(res, 400, "VALIDATION_FAILED", "Nothing to change.");
+  patch.note = `changed by superadmin at ${new Date().toISOString()}`;
+  let state;
+  try {
+    state = getRollout().updateFile(patch);
+  } catch (err) {
+    logger.error("rollout update failed:", err.message);
+    return fail(res, 500, "ROLLOUT_WRITE_FAILED", "Could not save the setting on the server. Check that chatbot/config is writable.");
+  }
+  await ChatAudit.record({ orgId: ctx.orgId, userId: ctx.userId, userModel: ctx.accountType, role: ctx.role, event: "admin_rollout", status: "ok", message: JSON.stringify(patch).slice(0, 200) });
+  const locked = (patch.writeEnabled === true && !config.writeToolsEnabled) || (patch.enabled === true && !config.enabled);
+  return res.status(200).json({ success: true, rollout: state, warning: locked ? "The server .env has this feature disabled (CHATBOT_ENABLED / CHATBOT_WRITE_TOOLS_ENABLED). Set it to true there and restart." : null });
+};
+
+module.exports = { metrics, unanswered, resolveUnanswered, getRolloutState, setRolloutState };

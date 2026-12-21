@@ -14,7 +14,8 @@ const answerCache = new Map();
 const INSTRUCTIONS = [
   "Answer the user's question using ONLY the documents inside <context>.",
   "Use the exact Path and menu names from CONTEXT, do not translate or rename them.",
-  "Give short numbered steps. Do not add steps, buttons, menus or policies that are not in CONTEXT.",
+  "Write one polite opening sentence that says where the feature is (the exact Path), then the numbered steps, then the Note from CONTEXT if there is one. Include every step from CONTEXT; do not skip or merge steps.",
+  "Do not add steps, buttons, menus or policies that are not in CONTEXT.",
   "If a document says the feature is not available for the user's role, say that and give the note, nothing more.",
 ].join(" ");
 
@@ -94,7 +95,7 @@ const cacheSet = (key, reply) => {
   answerCache.set(key, { reply, at: Date.now() });
 };
 
-const answerHowto = async ({ question, role, lang = "hinglish", topic = null, signal, searchFn = rag.search, chatFn = ollama.chat }) => {
+const answerHowto = async ({ question, role, lang = "english", topic = null, signal, searchFn = rag.search, chatFn = ollama.chat }) => {
   let result;
   try {
     result = await searchFn({ query: question, role, topic, signal });

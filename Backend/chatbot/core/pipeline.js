@@ -14,11 +14,12 @@ const ChatSession = require("../models/ChatSession");
 const UnansweredQuery = require("../models/UnansweredQuery");
 const { logger } = require("../utils/logger");
 const { getRollout } = require("../config/rollout");
+const { replyLang } = require("./lang");
 const { L } = require("../tools/i18n");
 const { getRegistry } = require("../tools");
 
 const writeOffReply = (lang) =>
-  L(lang, "Abhi chatbot se actions band hain. Ye kaam app ke andar se kijiye.", "Actions through the chatbot are switched off right now. Please do this from the app.", "अभी चैटबॉट से एक्शन बंद हैं। यह काम ऐप के अंदर से कीजिए।");
+  L(lang, "Abhi chatbot se actions band hain. Ye kaam app ke andar se kijiye.", "Actions through this assistant are switched off right now. Please complete this in the TorchX Talent app.", "अभी चैटबॉट से एक्शन बंद हैं। यह काम ऐप के अंदर से कीजिए।");
 
 const APPROVE_WORD_RE = /\b(approve|approval|manzoor|sanction)\w*/i;
 
@@ -38,10 +39,7 @@ const unsupportedActionReply = (route, ctx, lang, writeEnabled, text = "") => {
   return { key: "not_supported_action" };
 };
 
-const pickLanguage = (heuristic, routed) => {
-  if (heuristic === "hindi") return "hindi";
-  return routed || heuristic;
-};
+const pickLanguage = (heuristic) => replyLang(heuristic);
 
 const finish = (result) => {
   const checked = postCheck(result.reply);
@@ -105,7 +103,7 @@ const processMessage = async (ctx, session, text, deps = {}) => {
   };
 
   const pre = preCheck(text, { maxLength: config.maxMessageLength });
-  let lang = pre.language;
+  let lang = replyLang(pre.language);
   ctx.lang = lang;
 
   if (pre.flag === "empty" || pre.flag === "too_long") {

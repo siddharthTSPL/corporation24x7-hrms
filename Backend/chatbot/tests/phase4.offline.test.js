@@ -1,3 +1,4 @@
+process.env.CHATBOT_HINGLISH_REPLY = "hinglish";
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");
@@ -116,7 +117,7 @@ test("answerHowto: ungrounded or failed LLM falls back to template", async () =>
   const bad = await answerHowto({ question: "date of joining edit", role: "admin", chatFn: async () => ({ content: "Bas Profile me dekh lijiye." }) });
   assert.strictEqual(bad.source, "template_ungrounded");
   assert.ok(bad.reply.includes("Settings > Contact > Date of joining"));
-  assert.ok(bad.reply.includes("1. Sidebar me Settings kholiye"));
+  assert.ok(bad.reply.includes("1. Open Settings from the sidebar."));
   const err = await answerHowto({ question: "date of joining edit", role: "admin", chatFn: async () => { throw Object.assign(new Error("x"), { code: "OLLAMA_TIMEOUT" }); } });
   assert.strictEqual(err.source, "template_llm_error");
 });
@@ -173,7 +174,7 @@ test("pipeline: unknown howto logs unanswered, says pata nahi, escalates after 3
   const deps = makeDeps({ status: "no_match", reason: "no_match", best: { id: "view_payslip", score: 0.31 } });
   const r1 = await processMessage(makeCtx(), null, "koi alag feature kaise use kare", deps);
   assert.strictEqual(r1.handler, "howto_unknown");
-  assert.ok(r1.reply.includes("pakka pata nahi"));
+  assert.ok(/not sure|pakka pata nahi/.test(r1.reply));
   await new Promise((res) => setImmediate(res));
   assert.strictEqual(deps.logged.length, 1);
   assert.strictEqual(deps.logged[0].bestDocId, "view_payslip");

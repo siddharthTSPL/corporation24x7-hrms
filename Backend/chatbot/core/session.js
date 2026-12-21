@@ -19,7 +19,7 @@ const SESSION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
 
 const normalizeRole = (rawRole) => ROLE_MAP[String(rawRole || "").toLowerCase()] || null;
 
-const buildCtx = (req, { sessionId = null, lang = "hinglish" } = {}) => {
+const buildCtx = (req, { sessionId = null, lang = "english" } = {}) => {
   const actor = req.actor;
   if (!actor || !actor.id || !actor.organisation_id) return null;
   const role = normalizeRole(actor.role);

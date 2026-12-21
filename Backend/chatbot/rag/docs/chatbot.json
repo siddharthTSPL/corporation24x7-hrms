@@ -1,0 +1,42 @@
+[
+  {
+    "id": "chatbot_approvals",
+    "title": "Approve or reject requests in this chat",
+    "kind": "howto",
+    "aliases": ["approve in chat", "approve through chatbot", "approve request with assistant", "reject request in chat", "show my pending approvals", "chatbot se approve kaise kare", "approve kaise kare chat me", "approve leave using assistant", "how do I approve leave here", "pending approvals via assistant"],
+    "variants": [
+      {
+        "roles": ["manager", "admin"],
+        "path": "TorchX Assistant (this chat)",
+        "steps": [
+          "Type 'show my pending approvals' to see the requests waiting for you.",
+          "Type 'approve request 1' (use the number or the employee's name from the list) to approve a request.",
+          "To reject, type 'reject request 2 because <reason>'. A reason is mandatory.",
+          "I will show a confirmation card each time; choose Yes to complete the action."
+        ],
+        "notes": "Requests are handled one at a time and bulk approve or reject is not available. You can only act on your own team's requests, and the same email and in-app notifications are sent as when you approve from the app."
+      }
+    ],
+    "not_allowed_note": "Approving requests is done by managers and admins. You can apply for leave here by typing, for example, 'apply sick leave for tomorrow', and check the status of your requests with 'show my leave history'.",
+    "related": ["approve_leave", "leave_status"]
+  },
+  {
+    "id": "chatbot_capabilities",
+    "title": "What this assistant can do",
+    "kind": "howto",
+    "aliases": ["what can you do", "what can you help me with", "assistant features", "chatbot help", "list of things you can do", "how to use this chat", "commands", "help me with chatbot", "kya kya kar sakte ho", "आप क्या कर सकते हैं"],
+    "variants": [
+      {
+        "roles": ["employee", "manager", "admin", "superadmin"],
+        "path": "TorchX Assistant (this chat)",
+        "steps": [
+          "Ask about your data, for example: 'What is my leave balance?', 'Show my payslip for November' or 'How many hours did I work this week?'.",
+          "Ask me to do something, for example: 'Apply sick leave for tomorrow' or 'Request work from home on Monday'. I will ask for any missing detail and show a confirmation card before submitting.",
+          "Ask how to do anything in the app, for example: 'Where can I change my date of joining?'."
+        ],
+        "notes": "I can only show your own data. Actions available depend on your role and on what your organisation has enabled. Managers and admins can also review and approve or reject requests here."
+      }
+    ],
+    "related": ["chatbot_approvals"]
+  }
+]

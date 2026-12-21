@@ -1,7 +1,7 @@
 [
   {
     "id": "add_employee",
-    "title": "Naya employee ya manager add karna",
+    "title": "Add a new employee or manager",
     "kind": "howto",
     "aliases": [
       "add employee",
@@ -13,7 +13,12 @@
       "naya banda add karna",
       "employee create",
       "employees upload excel",
-      "naye joiner ko add karna"
+      "naye joiner ko add karna",
+      "how to add an employee",
+      "create new employee",
+      "onboard a new joiner",
+      "add new user",
+      "नया कर्मचारी जोड़ें"
     ],
     "variants": [
       {
@@ -22,21 +27,21 @@
         ],
         "path": "Onboarding",
         "steps": [
-          "Sidebar me Onboarding kholiye",
-          "'Add Employee' ya 'Add Manager' dabaiye, bahut saare log ho to 'Bulk Onboard'",
-          "Form bhariye aur save kijiye"
+          "Open Onboarding from the sidebar.",
+          "Click 'Add Employee' or 'Add Manager'. For many people at once, use 'Bulk Onboard'.",
+          "Fill in the form and save."
         ],
-        "notes": "Onboarding page ka access Admin ke paas hota hai, ya us employee/manager ke paas jise Admin ne onboarding ka access diya ho."
+        "notes": "The Onboarding page is available to Admins, or to an employee or manager whom the Admin has given onboarding access."
       }
     ],
-    "not_allowed_note": "Naye employee add karna Admin/HR ka kaam hai. Aapko Onboarding sidebar me dikhta ho to hi aapko access mila hai.",
+    "not_allowed_note": "Adding employees is done by Admin/HR. If Onboarding appears in your sidebar, you have been given access.",
     "related": [
       "edit_employee_details"
     ]
   },
   {
     "id": "edit_employee_details",
-    "title": "Employee ki details edit karna",
+    "title": "Edit an employee's details",
     "kind": "howto",
     "aliases": [
       "employee edit",
@@ -48,7 +53,12 @@
       "office location edit",
       "employee ka email edit",
       "employee profile edit admin",
-      "onboarding edit"
+      "onboarding edit",
+      "edit employee",
+      "update employee details",
+      "change reporting manager",
+      "change employee department",
+      "कर्मचारी की जानकारी बदलें"
     ],
     "variants": [
       {
@@ -57,15 +67,15 @@
         ],
         "path": "Onboarding > Edit",
         "steps": [
-          "Sidebar me Onboarding kholiye",
-          "Employee ki row par 'Edit' dabaiye",
-          "Naam, work email, contact, department, reporting manager jaisi fields badaliye",
-          "Save kijiye"
+          "Open Onboarding from the sidebar.",
+          "Click 'Edit' on the employee's row.",
+          "Update fields such as name, work email, contact, department or reporting manager.",
+          "Save your changes."
         ],
-        "notes": "Date of joining is Edit screen me nahi hai, wo employee apni Settings se badalta hai."
+        "notes": "Date of joining is not on this Edit screen; each employee changes it from their own Settings."
       }
     ],
-    "not_allowed_note": "Employee ki details Admin/HR badalta hai. Apni phone, date of birth jaisi details Settings se aap khud badal sakte hain.",
+    "not_allowed_note": "Employee details are changed by Admin/HR. You can change your own phone number, date of birth and similar details from Settings.",
     "related": [
       "add_employee",
       "change_doj"
@@ -73,7 +83,7 @@
   },
   {
     "id": "set_holidays",
-    "title": "Holidays add karna",
+    "title": "Add holidays",
     "kind": "howto",
     "aliases": [
       "holiday add",
@@ -85,7 +95,11 @@
       "holidays upload",
       "festival holiday add",
       "holiday kaha set hote hain",
-      "holiday management"
+      "holiday management",
+      "how to add holidays",
+      "add holiday list",
+      "create holiday",
+      "छुट्टियां जोड़ें"
     ],
     "variants": [
       {
@@ -94,14 +108,14 @@
         ],
         "path": "TorchX Management > Holidays",
         "steps": [
-          "Sidebar me TorchX Management kholiye",
-          "'Holidays' tab chuniye",
-          "Holiday add kijiye (ek saath kai holidays bhi add ho sakte hain)",
-          "Save kijiye"
+          "Open TorchX Management from the sidebar.",
+          "Select the 'Holidays' tab.",
+          "Add the holiday (several holidays can be added at once).",
+          "Save."
         ]
       }
     ],
-    "not_allowed_note": "Holidays Admin set karta hai (ya jise TorchX Management ka access mila ho).",
+    "not_allowed_note": "Holidays are set by the Admin (or someone who has been given TorchX Management access).",
     "related": [
       "set_shifts",
       "weekoff_policy"
@@ -109,7 +123,7 @@
   },
   {
     "id": "set_shifts",
-    "title": "Shift banana ya edit karna",
+    "title": "Create or edit a shift",
     "kind": "howto",
     "aliases": [
       "shift",
@@ -121,7 +135,11 @@
       "naya shift banana",
       "shift management",
       "shift kaha banate hain",
-      "duty timing"
+      "duty timing",
+      "create shift",
+      "change shift timing",
+      "add new shift",
+      "शिफ्ट बनाएं"
     ],
     "variants": [
       {
@@ -130,14 +148,14 @@
         ],
         "path": "TorchX Management > Shifts",
         "steps": [
-          "Sidebar me TorchX Management kholiye",
-          "'Shifts' tab chuniye",
-          "Naya shift banaiye aur timing bhariye",
-          "Save kijiye"
+          "Open TorchX Management from the sidebar.",
+          "Select the 'Shifts' tab.",
+          "Create a new shift and enter its timings.",
+          "Save."
         ]
       }
     ],
-    "not_allowed_note": "Shifts Admin set karta hai (ya jise TorchX Management ka access mila ho).",
+    "not_allowed_note": "Shifts are set by the Admin (or someone who has been given TorchX Management access).",
     "related": [
       "weekoff_policy",
       "set_holidays"
@@ -145,7 +163,7 @@
   },
   {
     "id": "weekoff_policy",
-    "title": "Week-off policy set karna",
+    "title": "Set the week-off policy",
     "kind": "howto",
     "aliases": [
       "week off",
@@ -157,7 +175,10 @@
       "weekly holiday",
       "sunday off kaise set kare",
       "alternate saturday",
-      "week-off policy"
+      "week-off policy",
+      "weekly off setting",
+      "set saturday sunday off",
+      "साप्ताहिक अवकाश सेट करें"
     ],
     "variants": [
       {
@@ -166,14 +187,14 @@
         ],
         "path": "TorchX Management > Week-off policy",
         "steps": [
-          "Sidebar me TorchX Management kholiye",
-          "'Week-off policy' tab chuniye",
-          "Apne organisation ke weekly off days set kijiye",
-          "Save kijiye"
+          "Open TorchX Management from the sidebar.",
+          "Select the 'Week-off policy' tab.",
+          "Set your organisation's weekly off days.",
+          "Save."
         ]
       }
     ],
-    "not_allowed_note": "Week-off policy Admin set karta hai (ya jise TorchX Management ka access mila ho).",
+    "not_allowed_note": "The week-off policy is set by the Admin (or someone who has been given TorchX Management access).",
     "related": [
       "set_shifts",
       "set_holidays"
@@ -181,7 +202,7 @@
   },
   {
     "id": "manage_departments",
-    "title": "Department banana ya manage karna",
+    "title": "Create or manage departments",
     "kind": "howto",
     "aliases": [
       "department",
@@ -193,7 +214,10 @@
       "dept banana",
       "department kaha banate hain",
       "team department set",
-      "department edit"
+      "department edit",
+      "add department",
+      "create department",
+      "विभाग बनाएं"
     ],
     "variants": [
       {
@@ -202,18 +226,18 @@
         ],
         "path": "TorchX Management > Departments",
         "steps": [
-          "Sidebar me TorchX Management kholiye",
-          "'Departments' tab chuniye",
-          "Naya department banaiye",
-          "Save kijiye"
+          "Open TorchX Management from the sidebar.",
+          "Select the 'Departments' tab.",
+          "Create a new department.",
+          "Save."
         ]
       }
     ],
-    "not_allowed_note": "Departments Admin manage karta hai (ya jise TorchX Management ka access mila ho)."
+    "not_allowed_note": "Departments are managed by the Admin (or someone who has been given TorchX Management access)."
   },
   {
     "id": "approval_flow_setup",
-    "title": "Approval flow set karna",
+    "title": "Set up the approval flow",
     "kind": "howto",
     "aliases": [
       "approval flow",
@@ -225,7 +249,11 @@
       "approval workflow",
       "co admin approval",
       "approval kaise set kare",
-      "approval flow change"
+      "approval flow change",
+      "change approver",
+      "who approves leave setup",
+      "configure approvals",
+      "अप्रूवल फ्लो सेट करें"
     ],
     "variants": [
       {
@@ -234,22 +262,22 @@
         ],
         "path": "TorchX Management > Approval Flow",
         "steps": [
-          "Sidebar me TorchX Management kholiye",
-          "'Approval Flow' tab chuniye",
-          "Requests kis order me approve hongi ye set kijiye",
-          "Save kijiye"
+          "Open TorchX Management from the sidebar.",
+          "Select the 'Approval Flow' tab.",
+          "Set the order in which requests are approved.",
+          "Save."
         ],
-        "notes": "Leave requests isi flow ke hisaab se Manager, Co-Admin ya Admin ke paas jaati hain."
+        "notes": "Leave requests follow this flow and go to the Manager, Co-Admin or Admin accordingly."
       }
     ],
-    "not_allowed_note": "Approval flow Admin set karta hai (ya jise TorchX Management ka access mila ho).",
+    "not_allowed_note": "The approval flow is set by the Admin (or someone who has been given TorchX Management access).",
     "related": [
       "approve_leave"
     ]
   },
   {
     "id": "manage_teams",
-    "title": "Teams ya groups banana",
+    "title": "Create teams or groups",
     "kind": "howto",
     "aliases": [
       "team banana",
@@ -261,7 +289,10 @@
       "team management",
       "team me member jodna",
       "teams tab",
-      "work group"
+      "work group",
+      "create team",
+      "add team members",
+      "टीम बनाएं"
     ],
     "variants": [
       {
@@ -270,18 +301,18 @@
         ],
         "path": "TorchX Management > Teams",
         "steps": [
-          "Sidebar me TorchX Management kholiye",
-          "'Teams' tab chuniye",
-          "Naya team banaiye",
-          "Team me members jodiye"
+          "Open TorchX Management from the sidebar.",
+          "Select the 'Teams' tab.",
+          "Create a new team.",
+          "Add members to the team."
         ]
       }
     ],
-    "not_allowed_note": "Teams Admin banata hai (ya jise TorchX Management ka access mila ho)."
+    "not_allowed_note": "Teams are created by the Admin (or someone who has been given TorchX Management access)."
   },
   {
     "id": "recruitment_overview",
-    "title": "Recruitment aur candidates track karna",
+    "title": "Track recruitment and candidates",
     "kind": "howto",
     "aliases": [
       "recruitment",
@@ -293,7 +324,9 @@
       "naya hire",
       "candidate status",
       "requisition banana",
-      "recruitment kaha hai"
+      "recruitment kaha hai",
+      "candidate tracking",
+      "रिक्रूटमेंट"
     ],
     "variants": [
       {
@@ -302,12 +335,12 @@
         ],
         "path": "Recruitment",
         "steps": [
-          "Sidebar me Recruitment kholiye",
-          "Tabs: Requisitions, Offer Approvals, Salary Structure, Pending Requests",
-          "Requisition banaiye aur candidates add kijiye",
-          "Candidate kholkar Profile, Timeline, Offer aur Move Stage dekhiye"
+          "Open Recruitment from the sidebar.",
+          "Tabs available: Requisitions, Offer Approvals, Salary Structure, Pending Requests.",
+          "Create a requisition and add candidates.",
+          "Open a candidate to see Profile, Timeline, Offer and Move Stage."
         ],
-        "notes": "Recruitment Basic plan me locked hota hai."
+        "notes": "Recruitment is locked on the Basic plan."
       },
       {
         "roles": [
@@ -315,10 +348,10 @@
         ],
         "path": "Recruitment",
         "steps": [
-          "Sidebar me Recruitment kholiye",
-          "Hiring requisitions aur candidates track kijiye"
+          "Open Recruitment from the sidebar.",
+          "Track hiring requisitions and candidates."
         ],
-        "notes": "Recruitment Basic plan me locked hota hai."
+        "notes": "Recruitment is locked on the Basic plan."
       },
       {
         "roles": [
@@ -326,17 +359,17 @@
         ],
         "path": "Recruitment",
         "steps": [
-          "Sidebar me Recruitment kholiye",
-          "Requisitions, candidates, interviews dekhiye aur offer letters approve kijiye"
+          "Open Recruitment from the sidebar.",
+          "View requisitions, candidates and interviews, and approve offer letters."
         ],
-        "notes": "Recruitment Basic plan me locked hota hai."
+        "notes": "Recruitment is locked on the Basic plan."
       }
     ],
-    "not_allowed_note": "Recruitment Admin, Manager aur Super Admin ke menu me aata hai."
+    "not_allowed_note": "Recruitment appears in the menu for Admin, Manager and Super Admin."
   },
   {
     "id": "training",
-    "title": "Training assignments dekhna ya manage karna",
+    "title": "View or manage training assignments",
     "kind": "howto",
     "aliases": [
       "training",
@@ -348,7 +381,10 @@
       "training complete",
       "mere training",
       "training approve",
-      "training kaha hai"
+      "training kaha hai",
+      "my trainings",
+      "assign training",
+      "ट्रेनिंग"
     ],
     "variants": [
       {
@@ -357,8 +393,8 @@
         ],
         "path": "Training",
         "steps": [
-          "Sidebar me Training kholiye",
-          "Apne training assignments, schedules aur certificates dekhiye"
+          "Open Training from the sidebar.",
+          "See your training assignments, schedules and certificates."
         ]
       },
       {
@@ -367,8 +403,8 @@
         ],
         "path": "Training",
         "steps": [
-          "Sidebar me Training kholiye",
-          "Jin trainings me aap trainer hain unke sessions manage kijiye"
+          "Open Training from the sidebar.",
+          "Manage the sessions of the trainings where you are the trainer."
         ]
       },
       {
@@ -377,8 +413,8 @@
         ],
         "path": "Training",
         "steps": [
-          "Sidebar me Training kholiye",
-          "Training assign kijiye, stages manage kijiye aur completion approve kijiye"
+          "Open Training from the sidebar.",
+          "Assign training, manage stages and approve completion."
         ]
       },
       {
@@ -387,15 +423,15 @@
         ],
         "path": "Training Management",
         "steps": [
-          "Sidebar me Training Management kholiye",
-          "Organisation ke training assignments, approval history aur certificates dekhiye"
+          "Open Training Management from the sidebar.",
+          "View the organisation's training assignments, approval history and certificates."
         ]
       }
     ]
   },
   {
     "id": "field_operations",
-    "title": "Field duty aur field operations",
+    "title": "Field duty and field operations",
     "kind": "howto",
     "aliases": [
       "field duty",
@@ -407,7 +443,9 @@
       "field work",
       "customer visit",
       "live location duty",
-      "field duty start"
+      "field duty start",
+      "field team location",
+      "customer visits"
     ],
     "variants": [
       {
@@ -416,11 +454,11 @@
         ],
         "path": "Field Duty",
         "steps": [
-          "Sidebar me Field Duty kholiye",
-          "Field duty start kijiye aur duty ke dauran location share kijiye",
-          "Customer visits record kijiye"
+          "Open Field Duty from the sidebar.",
+          "Start your field duty and share your location during the duty.",
+          "Record your customer visits."
         ],
-        "notes": "Ye menu tabhi dikhta hai jab aapki organisation me Field Operations on ho aur aap kisi field team me assigned ho."
+        "notes": "This menu appears only when Field Operations is on for your organisation and you are assigned to a field team."
       },
       {
         "roles": [
@@ -428,10 +466,10 @@
         ],
         "path": "Field Operations",
         "steps": [
-          "Sidebar me Field Operations kholiye",
-          "Apni assigned field teams ki live location, visits aur progress dekhiye"
+          "Open Field Operations from the sidebar.",
+          "View the live location, visits and progress of your assigned field teams."
         ],
-        "notes": "Ye menu tabhi dikhta hai jab organisation me Field Operations on ho aur aap team ke manager ho."
+        "notes": "This menu appears only when Field Operations is on for your organisation and you manage a team."
       },
       {
         "roles": [
@@ -440,16 +478,16 @@
         ],
         "path": "Field Operations",
         "steps": [
-          "Sidebar me Field Operations kholiye",
-          "Field teams banaiye aur live duty locations aur visits monitor kijiye"
+          "Open Field Operations from the sidebar.",
+          "Create field teams and monitor live duty locations and visits."
         ],
-        "notes": "Ye menu tabhi dikhta hai jab organisation me Field Operations on ho. Iska master on/off Settings page me hota hai."
+        "notes": "This menu appears only when Field Operations is on for your organisation. The master on/off switch is on the Settings page."
       }
     ]
   },
   {
     "id": "contractor_flow",
-    "title": "Contractor onboarding, portal aur invoices",
+    "title": "Contractor onboarding, portal and invoices",
     "kind": "howto",
     "aliases": [
       "contractor",
@@ -470,8 +508,8 @@
         ],
         "path": "Contractors",
         "steps": [
-          "Sidebar me Contractors kholiye",
-          "Contractor ke contracts, e-signatures, onboarding, invoices aur payouts yahin se manage hote hain"
+          "Open Contractors from the sidebar.",
+          "Contracts, e-signatures, onboarding, invoices and payouts for contractors are managed here."
         ]
       },
       {
@@ -480,8 +518,8 @@
         ],
         "path": "Contractor Invoices",
         "steps": [
-          "Sidebar me Contractor Invoices kholiye",
-          "Apni team ke contractors ke invoices approve kijiye"
+          "Open Contractor Invoices from the sidebar.",
+          "Approve the invoices of your team's contractors."
         ]
       },
       {
@@ -490,16 +528,16 @@
         ],
         "path": "Contractor Portal",
         "steps": [
-          "Sidebar me Contractor Portal kholiye",
-          "Agreement sign kijiye, onboarding track kijiye aur invoice raise kijiye"
+          "Open Contractor Portal from the sidebar.",
+          "Sign your agreement, track onboarding and raise invoices."
         ],
-        "notes": "Contractor Portal sirf contractor accounts ko dikhta hai."
+        "notes": "Contractor Portal is visible only to contractor accounts."
       }
     ]
   },
   {
     "id": "gamification",
-    "title": "Recognition aur Rewards",
+    "title": "Recognition and Rewards",
     "kind": "howto",
     "aliases": [
       "rewards",
@@ -511,7 +549,8 @@
       "rewards redeem",
       "recognition and rewards",
       "challenges",
-      "points kaise milte hain"
+      "points kaise milte hain",
+      "redeem rewards"
     ],
     "variants": [
       {
@@ -521,11 +560,11 @@
         ],
         "path": "Recognition & Rewards",
         "steps": [
-          "Sidebar me Recognition & Rewards kholiye",
-          "Goals, XP, kudos, leaderboard aur rewards store yahin dikhte hain",
-          "Rewards redeem karne ke liye Rewards/Store tab dekhiye"
+          "Open Recognition & Rewards from the sidebar.",
+          "Goals, XP, kudos, the leaderboard and the rewards store are all here.",
+          "To redeem rewards, open the Rewards/Store tab."
         ],
-        "notes": "Ye menu tabhi dikhta hai jab Super Admin ne organisation ke liye Rewards on kiya ho."
+        "notes": "This menu appears only when the Super Admin has turned on Rewards for the organisation."
       },
       {
         "roles": [
@@ -533,10 +572,10 @@
         ],
         "path": "Recognition & Rewards / Rewards Admin",
         "steps": [
-          "Sidebar me Recognition & Rewards kholkar goals, XP, leaderboard aur rewards dekhiye",
-          "Setup ke liye Rewards Admin kholiye: points configure kijiye, challenges aur seasons chalaiye aur reward redemptions approve kijiye"
+          "Open Recognition & Rewards from the sidebar to see goals, XP, the leaderboard and rewards.",
+          "For setup, open Rewards Admin: configure points, run challenges and seasons, and approve reward redemptions."
         ],
-        "notes": "Ye menu tabhi dikhta hai jab Super Admin ne organisation ke liye Rewards on kiya ho."
+        "notes": "This menu appears only when the Super Admin has turned on Rewards for the organisation."
       },
       {
         "roles": [
@@ -544,15 +583,15 @@
         ],
         "path": "Rewards Admin",
         "steps": [
-          "Sidebar me Rewards Admin kholiye",
-          "Points configure kijiye, challenges aur seasons chalaiye aur reward redemptions approve kijiye"
+          "Open Rewards Admin from the sidebar.",
+          "Configure points, run challenges and seasons, and approve reward redemptions."
         ]
       }
     ]
   },
   {
     "id": "privacy_my_data",
-    "title": "Privacy, consent aur data download",
+    "title": "Privacy, consent and data download",
     "kind": "howto",
     "aliases": [
       "privacy",
@@ -564,7 +603,8 @@
       "dpdp",
       "data privacy",
       "privacy and my data",
-      "consent withdraw"
+      "consent withdraw",
+      "download my data"
     ],
     "variants": [
       {
@@ -575,8 +615,8 @@
         ],
         "path": "Privacy & My Data",
         "steps": [
-          "Sidebar me Privacy & My Data kholiye",
-          "Wahan consent, apna data download aur privacy requests ke options milte hain"
+          "Open Privacy & My Data from the sidebar.",
+          "You will find options for consent, downloading your data and privacy requests there."
         ]
       },
       {
@@ -585,15 +625,15 @@
         ],
         "path": "Settings > DPDP & Privacy",
         "steps": [
-          "Sidebar me Settings kholiye",
-          "'DPDP & Privacy' tab chuniye"
+          "Open Settings from the sidebar.",
+          "Select the 'DPDP & Privacy' tab."
         ]
       }
     ]
   },
   {
     "id": "help_support",
-    "title": "Help, product tour aur support",
+    "title": "Help, product tour and support",
     "kind": "howto",
     "aliases": [
       "help",
@@ -605,7 +645,8 @@
       "support se baat",
       "help kaha milegi",
       "guide",
-      "app kaise use kare"
+      "app kaise use kare",
+      "contact support"
     ],
     "variants": [
       {
@@ -617,8 +658,8 @@
         ],
         "path": "Help button (sidebar)",
         "steps": [
-          "Sidebar me Help button dabaiye",
-          "Product tour dobara dekhne, Documentation kholne ya Technical Support ko message bhejne ka option chuniye"
+          "Click the Help button in the sidebar.",
+          "Choose to replay the product tour, open the Documentation, or message Technical Support."
         ]
       }
     ]

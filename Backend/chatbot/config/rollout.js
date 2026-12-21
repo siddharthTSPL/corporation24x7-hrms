@@ -97,7 +97,32 @@ const createRollout = ({ baseConfig = config, readFile = (p) => fs.readFileSync(
     cache = { checkedAt: -Infinity, mtimeMs: -1, overrides: null };
   };
 
-  return { getState, chatAllowed, writeAllowed, reset };
+  const ALLOWED_PATCH = ["enabled", "writeEnabled", "writeRoles", "roles", "note"];
+
+  const updateFile = (patch, { writeFile = (p, d) => fs.writeFileSync(p, d), renameFile = (a, b) => fs.renameSync(a, b) } = {}) => {
+    const file = filePath();
+    let current = {};
+    try {
+      current = JSON.parse(readFile(file));
+      if (!current || typeof current !== "object" || Array.isArray(current)) current = {};
+    } catch (err) {
+      current = {};
+    }
+    const next = { ...current };
+    for (const key of ALLOWED_PATCH) {
+      if (patch[key] === undefined) continue;
+      if (key === "enabled" || key === "writeEnabled") next[key] = !!patch[key];
+      else if (key === "note") next[key] = String(patch[key]).slice(0, 200);
+      else next[key] = cleanRoles((Array.isArray(patch[key]) ? patch[key] : []).map((v) => String(v).toLowerCase()), key);
+    }
+    const tmp = `${file}.tmp`;
+    writeFile(tmp, `${JSON.stringify(next, null, 2)}\n`);
+    renameFile(tmp, file);
+    reset();
+    return getState();
+  };
+
+  return { getState, chatAllowed, writeAllowed, reset, updateFile };
 };
 
 let defaultRollout = null;
