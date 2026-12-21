@@ -173,6 +173,8 @@ const search = async ({ query, role, topic = null, limit = config.rag.topK, sign
     const vec = mode === "hybrid" ? vectorScore(qvec, doc.id) : 0;
     let score = mode === "hybrid" ? combine(lex, vec) : lex;
     if (topic && topic === doc.id) score = Math.min(1, score + TOPIC_BOOST);
+    // Hand-written how-to docs win over imported documentation on close matches.
+    if (doc.sections) score *= 0.92;
     return { doc, score, lex, vec };
   });
 

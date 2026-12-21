@@ -36,6 +36,7 @@ const setup = (o = {}) => {
     wfhWriter: {
       getApplicant: async () => person,
       getRouting: async () => null,
+      getDirectTarget: async () => (person.Under_manager ? { handler: "m1", model: "Manager" } : null),
       createWfh: async (ctx, d) => { state.wfh.push(d); return { ok: true, wfh: { id: "W1", ...d, status: "pending_manager", routedTo: "manager" } }; },
       findOwnWfh: async () => state.rows,
       deleteOwnPending: async (ctx, id) => { state.deleted.push(id); return { id }; },
@@ -85,7 +86,7 @@ test("apply_wfh: rejects past date, holiday, overlaps, long range, no manager, o
   assert.strictEqual((await ask(setup({ overlaps: [{ ...span, leaveType: "el" }] }), "kal wfh")).errorCode, "OVERLAP");
   assert.strictEqual((await ask(setup(), "16 dec se 30 jan wfh")).errorCode, "VALIDATION_FAILED");
   assert.strictEqual((await ask(setup({ noManager: true }), "kal wfh")).errorCode, "VALIDATION_FAILED");
-  assert.strictEqual((await ask(setup(), "kal wfh", { role: "manager" })).errorCode, "ROLE_NOT_ALLOWED");
+  assert.strictEqual((await ask(setup(), "kal wfh", { role: "superadmin" })).errorCode, "ROLE_NOT_ALLOWED");
 });
 
 test("apply_wfh: confirmation expires after 2 minutes", async () => {

@@ -1,7 +1,7 @@
 const { z, writerFrom, reject, dateLabel } = require("./writeCommon");
 const { pickDates, pickType } = require("./writeExtract");
 const { typeLabel, statusLabel, daysText } = require("./text");
-const { CANCELLABLE_STATUS } = require("./leaveWriter");
+const { cancellableFor } = require("./leaveWriter");
 const { L } = require("../i18n");
 
 const dateKey = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -10,7 +10,7 @@ const range = (x) => (x.startKey === x.endKey ? dateLabel(x.startKey) : `${dateL
 module.exports = {
   name: "cancel_leave",
   description: "Cancels one of the user's own pending leave requests (not yet processed by the manager) on a given date, after the user confirms.",
-  roles: ["employee"],
+  roles: ["employee", "manager", "admin"],
   params: z
     .object({
       startDate: dateKey.optional(),
@@ -35,7 +35,7 @@ module.exports = {
     if (!matching.length) {
       return reject("NOT_FOUND", `${dateLabel(p.startDate)} ke liye aapki koi leave nahi mili.`, `I couldn't find any leave of yours for ${dateLabel(p.startDate)}.`, `${dateLabel(p.startDate)} के लिए आपकी कोई छुट्टी नहीं मिली।`);
     }
-    const cancellable = matching.filter((x) => x.status === CANCELLABLE_STATUS);
+    const cancellable = matching.filter((x) => cancellableFor(ctx.role).includes(x.status));
     if (!cancellable.length) {
       const x = matching[0];
       return reject(

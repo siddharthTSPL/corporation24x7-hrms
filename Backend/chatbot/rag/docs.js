@@ -51,6 +51,7 @@ const normalizeDoc = (doc) => ({
   })),
   not_allowed_note: doc.not_allowed_note ? doc.not_allowed_note.trim() : null,
   related: Array.isArray(doc.related) ? doc.related.filter(isStr) : [],
+  sections: Array.isArray(doc.sections) ? doc.sections : null,
 });
 
 const readDocFiles = (dir = DOCS_DIR) => {

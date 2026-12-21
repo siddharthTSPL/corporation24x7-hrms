@@ -74,7 +74,7 @@ test("registry: ticket, feedback and timesheet are write tools with confirm and 
   ["create_ticket", "submit_feedback", "submit_timesheet"].forEach((n) => {
     assert.ok(reg.isWrite(n), n);
     assert.strictEqual(reg.get(n).confirm, true);
-    assert.deepStrictEqual(reg.get(n).roles, ["employee"]);
+    assert.deepStrictEqual(reg.get(n).roles, n === "create_ticket" ? ["employee", "manager", "admin"] : ["employee"]);
     assert.strictEqual(typeof reg.get(n).confirmDetails, "function");
   });
   assert.strictEqual(typeof reg.get("create_ticket").redactParams, "function");
@@ -174,9 +174,9 @@ test("create_ticket: too short title or description is asked again", async () =>
   assert.strictEqual(r.status, "confirm");
 });
 
-test("create_ticket: manager role cannot use it, confirm twice makes one ticket, expiry works", async () => {
+test("create_ticket: superadmin cannot use it, confirm twice makes one ticket, expiry works", async () => {
   const s = setup();
-  const denied = await s.start("create_ticket", "ticket banana hai", { role: "manager" });
+  const denied = await s.start("create_ticket", "ticket banana hai", { role: "superadmin" });
   assert.strictEqual(denied.status, "denied");
 
   await s.flow("create_ticket", "wifi issue ticket", "Wifi down", "Wifi 2 din se down hai office me.");

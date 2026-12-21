@@ -9,6 +9,18 @@ const STORAGE_KEY = "floatingHelpPos_v2"; // bumped: invalidates any stale/overl
 
 const clamp = (v, min, max) => Math.min(Math.max(v, min), max);
 
+// Shows the bot's **bold** text and ### headings. Lists and line breaks are kept by whitespace-pre-wrap.
+const renderRich = (text) =>
+  text.split("\n").map((line, i) => {
+    const heading = line.startsWith("### ");
+    const parts = (heading ? line.slice(4) : line).split(/\*\*(.+?)\*\*/g);
+    return (
+      <span key={i} className={heading ? "block font-bold text-[#730042] mb-1" : "block min-h-[1em]"}>
+        {parts.map((part, j) => (j % 2 ? <strong key={j}>{part}</strong> : part))}
+      </span>
+    );
+  });
+
 // Default resting spot: bottom-right corner, same place the old static
 // button used to sit.
 function defaultPos() {
@@ -452,7 +464,7 @@ function ChatPanel({ onClose }) {
                 }
                 style={m.role === "user" ? { background: "linear-gradient(135deg, #730042 0%, #9B2554 100%)" } : undefined}
               >
-                {m.content || (m.streaming ? <span className="inline-block animate-pulse text-gray-400">Thinking...</span> : null)}
+                {(m.role === "assistant" && m.content ? renderRich(m.content) : m.content) || (m.streaming ? <span className="inline-block animate-pulse text-gray-400">Thinking...</span> : null)}
               </div>
 
               {m.role === "assistant" && <ChatCard card={m.card} />}

@@ -17,6 +17,15 @@ const defaultUtils = () => ({
 });
 
 const CANCELLABLE_STATUS = "pending_manager";
+// Same statuses the app's own delete-leave screens allow, per role.
+const CANCELLABLE = {
+  employee: [CANCELLABLE_STATUS],
+  manager: ["pending_reporting_manager", "pending_admin", "pending_coadmin"],
+  admin: ["pending_superadmin", "pending_reporting_manager"],
+};
+const cancellableFor = (role) => CANCELLABLE[role] || CANCELLABLE.employee;
+const OWN_LEAVE = { manager: ["ManagerLeave", "manager"], admin: ["AdminLeave", "admin"] };
+const ownLeaveOf = (ctx) => OWN_LEAVE[ctx.role] || ["Leave", "employee"];
 
 const createLeaveWriter = ({ models, utils } = {}) => {
   let m = models || null;
@@ -161,8 +170,9 @@ const createLeaveWriter = ({ models, utils } = {}) => {
 
   const findOwnLeaves = async (ctx, startKey, endKey) => {
     const { keyToDate, keyToEndDate } = require("../../core/dateParser");
+    const [model, field] = ownLeaveOf(ctx);
     const rows = await M()
-      .Leave.find({ organisation_id: ctx.orgId, employee: ctx.userId, startDate: { $lte: keyToEndDate(endKey) }, endDate: { $gte: keyToDate(startKey) } })
+      [model].find({ organisation_id: ctx.orgId, [field]: ctx.userId, startDate: { $lte: keyToEndDate(endKey) }, endDate: { $gte: keyToDate(startKey) } })
       .select("leaveType startDate endDate days status reason")
       .sort({ startDate: 1 })
       .limit(20)
@@ -173,7 +183,8 @@ const createLeaveWriter = ({ models, utils } = {}) => {
   };
 
   const deleteOwnPending = async (ctx, id) => {
-    const doc = await M().Leave.findOneAndDelete({ _id: id, organisation_id: ctx.orgId, employee: ctx.userId, status: CANCELLABLE_STATUS }).lean();
+    const [model, field] = ownLeaveOf(ctx);
+    const doc = await M()[model].findOneAndDelete({ _id: id, organisation_id: ctx.orgId, [field]: ctx.userId, status: cancellableFor(ctx.role).length === 1 ? cancellableFor(ctx.role)[0] : { $in: cancellableFor(ctx.role) } }).lean();
     return doc ? { id: String(doc._id) } : null;
   };
 
@@ -186,4 +197,4 @@ const getDefaultWriter = () => {
   return defaultWriter;
 };
 
-module.exports = { createLeaveWriter, getDefaultWriter, CANCELLABLE_STATUS };
+module.exports = { createLeaveWriter, getDefaultWriter, CANCELLABLE_STATUS, cancellableFor };

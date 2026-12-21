@@ -29,6 +29,18 @@ const renderAllowed = (hit, lang) => {
   return lines.join("\n");
 };
 
+const renderSections = (hit, lang) => {
+  const out = [`### ${hit.doc.title}`, `**${t("howto_label_path", lang)}:** ${hit.variant.path}`];
+  hit.doc.sections.forEach((s) => {
+    out.push("");
+    if (s.heading) out.push(`**${s.heading}**`);
+    if (s.type === "steps") s.items.forEach((x, i) => out.push(`${i + 1}. ${x}`));
+    else if (s.items) s.items.forEach((x) => out.push(`• ${x}`));
+    else out.push(s.type === "note" ? `**${t("howto_label_note", lang)}:** ${s.text}` : s.text);
+  });
+  return out.join("\n");
+};
+
 const renderDenied = (hit, lang) => {
   const note = hit.doc.not_allowed_note ? ` ${hit.doc.not_allowed_note}` : t("howto_denied_ticket", lang);
   return t("howto_denied", lang, { title: hit.doc.title, roles: roleList(hit.roles), note });
@@ -115,6 +127,11 @@ const answerHowto = async ({ question, role, lang = "english", topic = null, sig
 
   if (!top.allowed) {
     return { status: "answered", reply: renderDenied(top, lang), source: "template_denied", ...meta };
+  }
+
+  // Documentation articles are shown in full, without the LLM, so nothing gets cut or rewritten.
+  if (top.doc.sections) {
+    return { status: "answered", reply: renderSections(top, lang), source: "documentation", ...meta };
   }
 
   const contextHits = pickContextHits(hits);
