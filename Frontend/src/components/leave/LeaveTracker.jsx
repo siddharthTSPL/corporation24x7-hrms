@@ -39,10 +39,37 @@ const ROLE_FROM_SUFFIX = (status = "") => {
 const personText = (name, role) =>
   name ? (role ? `${name} (${role})` : name) : role || "";
 
-const personName = (p) =>
-  p && typeof p === "object"
-    ? `${p.f_name || ""} ${p.l_name || ""}`.trim()
-    : "";
+// Name from a populated user object ({f_name,l_name} / {name} / {fullName}) or a plain
+// name string (a bare Mongo id is ignored). Used so OLD leaves (no statusHistory /
+// no saved names) still show the person's name and not only the role.
+const personName = (p) => {
+  if (!p) return "";
+  if (typeof p === "string") return /^[a-f0-9]{24}$/i.test(p.trim()) ? "" : p.trim();
+  if (typeof p !== "object") return "";
+  const full = `${p.f_name || p.firstName || ""} ${p.l_name || p.lastName || ""}`.trim();
+  return full || p.name || p.fullName || p.full_name || "";
+};
+
+const firstName = (...cands) => {
+  for (const c of cands) {
+    const n = personName(c);
+    if (n) return n;
+  }
+  return "";
+};
+
+// Who the leave is currently sitting with (field names differ between API versions)
+const currentHandlerName = (leave) =>
+  firstName(
+    leave.handlerName,
+    leave.handler,
+    leave.currentHandler,
+    leave.handler_id,
+    leave.assignedTo,
+    leave.reportingManager,
+    leave.manager,
+    leave.managerId,
+  );
 
 const isPendingStatus = (s = "") =>
   s.startsWith("pending_") || s.startsWith("forwarded_");
@@ -52,8 +79,17 @@ const legacyHistory = (leave) => {
   const out = [
     {
       action: "applied",
-      byName: leave.applicantName || null,
+      byName:
+        firstName(
+          leave.applicantName,
+          leave.employee,
+          leave.employeeId,
+          leave.user,
+          leave.userId,
+          leave.applicant,
+        ) || null,
       byRole: leave.applicantRole || "Employee",
+      toName: currentHandlerName(leave) || null,
       at: leave.createdAt,
     },
   ];
@@ -63,7 +99,15 @@ const legacyHistory = (leave) => {
     const actor = approved ? leave.approvedBy : leave.rejectedBy;
     out.push({
       action: approved ? "approved" : "rejected",
-      byName: personName(actor) || null,
+      byName:
+        firstName(
+          actor,
+          approved ? leave.approvedByName : leave.rejectedByName,
+          leave.actionBy,
+          leave.actionByName,
+          leave.handler,
+          leave.handlerName,
+        ) || null,
       byRole: ROLE_FROM_SUFFIX(s),
       note:
         !approved && leave.remarks && !/^rejected by/i.test(leave.remarks)
@@ -74,6 +118,7 @@ const legacyHistory = (leave) => {
   } else if (s.startsWith("forwarded_")) {
     out.push({
       action: "forwarded",
+      toName: currentHandlerName(leave) || null,
       toRole: ROLE_FROM_SUFFIX(s),
       at: leave.handler_assigned_at || null,
     });
@@ -81,9 +126,25 @@ const legacyHistory = (leave) => {
   return out;
 };
 
+// Fill in names that an entry is missing (older entries stored only the role).
+const enrichHistory = (leave, list) => {
+  const legacy = legacyHistory(leave);
+  const lastIdx = list.length - 1;
+  return list.map((e, i) => {
+    if (!e) return e;
+    const out = { ...e };
+    const ref = legacy.find((l) => l.action === e.action);
+    if (!out.byName && ref?.byName) out.byName = ref.byName;
+    if (!out.toName && i === lastIdx && isPendingStatus(leave.status || "")) {
+      out.toName = ref?.toName || currentHandlerName(leave) || out.toName;
+    }
+    return out;
+  });
+};
+
 export const getHistory = (leave) =>
   Array.isArray(leave?.statusHistory) && leave.statusHistory.length
-    ? leave.statusHistory
+    ? enrichHistory(leave || {}, leave.statusHistory)
     : legacyHistory(leave || {});
 
 const lastEntry = (leave) => {

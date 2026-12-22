@@ -892,7 +892,7 @@ export default function Dashboard() {
     const d=new Date(joiningDate); d.setHours(0,0,0,0); return d;
   },[joiningDate]);
 
-  const { presentCount, absentCount, halfCount, checkedInCount, attendanceRate }=useMemo(()=>{
+  const { presentCount, absentCount, halfCount, lateCount, checkedInCount, attendanceRate }=useMemo(()=>{
     const year=new Date().getFullYear();
     const today=new Date(); today.setHours(0,0,0,0);
     const weekOffSet = new Set(
@@ -915,7 +915,7 @@ export default function Dashboard() {
         })
         .map(w => new Date(w.date || w.startDate).getDate())
     );
-    let present=0,absent=0,half=0,checkedIn=0,counted=0;
+    let present=0,absent=0,half=0,late=0,checkedIn=0,counted=0;
     const daysInMonth=new Date(year,selectedMonth+1,0).getDate();
     for (let d=1; d<=daysInMonth; d++) {
       const date=new Date(year,selectedMonth,d); date.setHours(0,0,0,0);
@@ -933,11 +933,12 @@ export default function Dashboard() {
       counted++;
       if (status==="present") present++;
       else if (status==="absent"||!status) absent++;
-      else if (status==="halfday"||status==="late") half++;
+      else if (status==="halfday") half++;
+      else if (status==="late") late++;
       else if (status==="checkedin") checkedIn++;
     }
     const rate=counted>0?Math.round(((present+checkedIn)/counted)*100):0;
-    return { presentCount:present, absentCount:absent, halfCount:half, checkedInCount:checkedIn, attendanceRate:rate };
+    return { presentCount:present, absentCount:absent, halfCount:half, lateCount:late, checkedInCount:checkedIn, attendanceRate:rate };
   },[attendanceMap,selectedMonth,approvedLeaves,joiningMidnight,calMeta,approvedWFH]);
 
   const elRemaining=(lb?.EL?.entitled??0)-(lb?.EL?.availed??0);
@@ -1243,8 +1244,8 @@ export default function Dashboard() {
                 <Calendar month={selectedMonth} joiningDate={joiningDate} attendanceMap={attendanceMap} approvedLeaves={approvedLeaves} approvedWFH={approvedWFH} holidays={calMeta?.holidays ?? []} weekOffDates={calMeta?.weekOffDates ?? []} todayShiftEnd={calMeta?.today?.shift?.endTime ?? null} />
               </div>
             </div>
-            <div className="grid grid-cols-5 border-t border-[#f0e8e4] mt-3">
-              {[[presentCount,"#730042","Present"],[absentCount,"#E24B4A","Absent"],[halfCount,"#BA7517","Half/Late"],[checkedInCount,"#1D9E75","Active Now"],[`${attendanceRate}%`,"#378ADD","Rate"]].map(([v,c,l]) => (
+            <div className="grid grid-cols-6 border-t border-[#f0e8e4] mt-3">
+              {[[presentCount,"#730042","Present"],[absentCount,"#E24B4A","Absent"],[halfCount,"#BA7517","Half Day"],[lateCount,"#e65100","Late"],[checkedInCount,"#1D9E75","Active Now"],[`${attendanceRate}%`,"#378ADD","Rate"]].map(([v,c,l]) => (
                 <div key={l} className="py-2.5 text-center border-r border-[#f0e8e4] last:border-0">
                   <div className="text-[15px] font-bold leading-none" style={{ color:c, fontFamily:"'Lora',serif" }}>{v}</div>
                   <div className="text-[10px] text-[#b0948a] mt-1 font-sans">{l}</div>

@@ -1913,7 +1913,13 @@ const ForwardedLeavesPanel = ({ showToast, onlyType }) => {
   const rejectFwdMut = useRejectForwardedLeave();
   const forwardChainMut = useForwardLeaveUpChain();
 
-  const employeeLeaves = rawData?.employeeLeaves?.leaves || [];
+  // A leave that was handled by the employee's own reporting manager
+  // (pending / approved / rejected at the manager stage) was never forwarded
+  // up the chain, so it must not show in the Forwarded Leaves tab.
+  const MANAGER_STAGE_STATUSES = ["pending_manager", "approved_manager", "rejected_manager"];
+  const employeeLeaves = (rawData?.employeeLeaves?.leaves || []).filter(
+    (l) => !MANAGER_STAGE_STATUSES.includes(l.status),
+  );
   const managerLeaves = rawData?.managerLeaves?.leaves || [];
 
   const isActionable = (leave, leaveFor) =>
