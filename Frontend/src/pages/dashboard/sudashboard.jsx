@@ -2420,7 +2420,7 @@ const AttendanceMap = ({ checkins = [], loading }) => {
 
 function StatCard({ icon, label, value, sub, color, bgColor, bar, badge }) {
   return (
-    <div className="bg-white rounded-2xl border border-[#e8d5e2] shadow-sm hover:-translate-y-1 hover:shadow-md transition-all duration-200 overflow-hidden relative p-4 sm:p-5">
+    <div className="bg-white rounded-2xl border border-[#e8d5e2] shadow-sm hover:-translate-y-1 hover:shadow-md transition-all duration-200 overflow-hidden relative p-3 sm:p-5 min-w-0">
       <div
         className="absolute top-0 left-0 right-0 h-[3px]"
         style={{ background: `linear-gradient(90deg, ${color}cc, ${color}44)` }}
@@ -2434,7 +2434,7 @@ function StatCard({ icon, label, value, sub, color, bgColor, bar, badge }) {
       <p className="text-[9px] sm:text-[10px] font-bold tracking-[0.8px] uppercase text-[#7a5568] mb-1">
         {label}
       </p>
-      <div className="flex items-end gap-2">
+      <div className="flex items-end flex-wrap gap-x-2">
         <p className="text-2xl sm:text-3xl font-bold text-[#0d0209] leading-none mb-1">
           {value}
         </p>
@@ -2481,7 +2481,7 @@ function AddAdminButton({ isAtLimit, onClick, variant = "header" }) {
       "bg-[#730042] text-white px-2.5 sm:px-3 py-1.5 sm:py-2 hover:bg-[#4a0029]",
     hero: "bg-white/15 border border-white/25 text-white px-3 py-2 hover:bg-white/25 backdrop-blur-sm",
     heroMobile:
-      "flex-1 bg-white/15 border border-white/25 text-white px-3 py-2.5 hover:bg-white/25 backdrop-blur-sm",
+      "flex-1 min-w-[90px] bg-white/15 border border-white/25 text-white px-3 py-2.5 hover:bg-white/25 backdrop-blur-sm",
   };
 
   const disabledCls = "opacity-50 cursor-not-allowed hover:bg-current";
@@ -2878,7 +2878,7 @@ function SuperAdminDashboard() {
   // between the day-to-day overview and the data-heavy analytics dashboard
   // without leaving the page.
   const ViewToggle = () => (
-    <div className="flex gap-1 bg-white border border-[#ede5e0] rounded-full p-1 shadow-sm">
+    <div className="flex gap-1 bg-white border border-[#ede5e0] rounded-full p-1 shadow-sm max-w-full">
       <button
         onClick={() => setViewMode("overview")}
         className={`flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-semibold rounded-full transition-colors ${
@@ -2904,7 +2904,7 @@ function SuperAdminDashboard() {
 
   if (viewMode === "analytics") {
     return (
-      <div className="min-h-screen bg-[#fdf5f9] p-3 sm:p-5 lg:p-7 font-[system-ui,sans-serif] text-[#0d0209]">
+      <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#fdf5f9] p-3 sm:p-5 lg:p-7 font-[system-ui,sans-serif] text-[#0d0209]">
         <div className="flex justify-between items-center mb-5 flex-wrap gap-3">
           <div>
             <h1
@@ -2926,14 +2926,14 @@ function SuperAdminDashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-[#fdf5f9] p-3 sm:p-5 lg:p-7 font-[system-ui,sans-serif] text-[#0d0209]">
+    <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#fdf5f9] p-3 sm:p-5 lg:p-7 font-[system-ui,sans-serif] text-[#0d0209]">
       <style>{`
         @keyframes modalUp { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
         @keyframes fadeIn  { from { opacity:0; } to { opacity:1; } }
         .animate-\\[modalUp_0\\.22s_ease-out\\] { animation: modalUp 0.22s ease-out; }
       `}</style>
 
-      <div className="relative bg-gradient-to-br from-[#2a0017] via-[#730042] to-[#cd166e] rounded-2xl p-4 sm:p-8 lg:p-10 mb-5 sm:mb-6 shadow-xl">
+      <div className="relative w-full min-w-0 bg-gradient-to-br from-[#2a0017] via-[#730042] to-[#cd166e] rounded-2xl p-4 sm:p-8 lg:p-10 mb-5 sm:mb-6 shadow-xl">
         <div className="absolute inset-0 rounded-2xl overflow-hidden pointer-events-none">
           <div className="absolute top-0 right-0 w-40 sm:w-64 h-40 sm:h-64 rounded-full bg-white/5 -translate-y-1/3 translate-x-1/4" />
           <div className="absolute bottom-0 left-1/3 w-32 sm:w-48 h-32 sm:h-48 rounded-full bg-white/3 translate-y-1/2" />
@@ -2948,14 +2948,14 @@ function SuperAdminDashboard() {
           </div>
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
-              <h1 className="text-xl sm:text-3xl lg:text-4xl font-bold text-white mb-2 leading-tight tracking-tight">
+              <h1 className="text-xl sm:text-3xl lg:text-4xl font-bold text-white mb-2 leading-tight tracking-tight break-words">
                 {greeting}, {displayName}!
               </h1>
               <p className="text-xs sm:text-sm text-white/60 max-w-lg leading-relaxed mb-4 sm:mb-5">
                 "{thought}"
               </p>
             </div>
-            <div className="hidden sm:flex items-center gap-2 flex-shrink-0 mt-1">
+            <div className="hidden sm:flex flex-wrap justify-end items-center gap-2 mt-1 max-w-[65%] lg:max-w-none">
               <ViewToggle />
               <div className="bg-white rounded-full shadow-md">
                 <NotificationBell />
@@ -3004,13 +3004,14 @@ function SuperAdminDashboard() {
             </span>
           </div>
 
-          <div className="flex sm:hidden gap-2 mt-3 items-center">
-            <div className="flex-shrink-0">
+          <div className="flex sm:hidden flex-wrap gap-2 mt-3 items-center">
+            <div className="flex-shrink-0 max-w-full">
               <ViewToggle />
             </div>
             <div className="bg-white rounded-full shadow-md flex-shrink-0">
               <NotificationBell />
             </div>
+            <div className="basis-full h-0" aria-hidden="true" />
             <AddAdminButton
               isAtLimit={isAtLimit}
               onClick={() => setAdminModal({ open: true, editing: null })}
@@ -3018,7 +3019,7 @@ function SuperAdminDashboard() {
             />
             <button
               onClick={() => setReviewModal(true)}
-              className="flex-1 flex items-center justify-center gap-1.5 bg-white/15 border border-white/25 text-white px-3 py-2.5 rounded-xl text-[12px] font-semibold hover:bg-white/25 transition-colors backdrop-blur-sm min-h-[44px]"
+              className="flex-1 min-w-[90px] flex items-center justify-center gap-1.5 bg-white/15 border border-white/25 text-white px-3 py-2.5 rounded-xl text-[12px] font-semibold hover:bg-white/25 transition-colors backdrop-blur-sm min-h-[44px]"
             >
               <FaStar size={9} /> Review
             </button>
@@ -3026,7 +3027,7 @@ function SuperAdminDashboard() {
               href="https://torchxsuite.com/login"
               target="_blank"
               rel="noopener noreferrer"
-              className="flex-1 flex items-center justify-center gap-1.5 bg-white/15 border border-white/25 text-white px-3 py-2.5 rounded-xl text-[12px] font-semibold hover:bg-white/25 transition-colors backdrop-blur-sm min-h-[44px]"
+              className="flex-1 min-w-[90px] flex items-center justify-center gap-1.5 bg-white/15 border border-white/25 text-white px-3 py-2.5 rounded-xl text-[12px] font-semibold hover:bg-white/25 transition-colors backdrop-blur-sm min-h-[44px]"
             >
               <FaGlobe size={9} /> Store
             </a>
@@ -3034,15 +3035,15 @@ function SuperAdminDashboard() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4 mb-5 sm:mb-6">
+      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4 mb-5 sm:mb-6 min-w-0">
         {stats.map((s, i) => (
           <StatCard key={i} {...s} />
         ))}
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-[1fr_360px] gap-4 sm:gap-5 mb-4 sm:mb-5 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-4 sm:gap-5 mb-4 sm:mb-5 items-start">
         <div className="bg-white rounded-2xl border border-[#e8d5e2] shadow-sm overflow-hidden">
-          <div className="px-4 sm:px-5 py-3 sm:py-4 border-b border-[#e8d5e2] flex items-center justify-between gap-2">
+          <div className="px-4 sm:px-5 py-3 sm:py-4 border-b border-[#e8d5e2] flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
               <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse flex-shrink-0" />
               <span className="font-bold text-[13px] sm:text-[15px] text-[#0d0209] truncate">
@@ -3173,7 +3174,7 @@ function SuperAdminDashboard() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 mb-4 sm:mb-5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 mb-4 sm:mb-5 [&>*]:min-w-0">
         <div className="bg-white rounded-2xl border border-[#e8d5e2] shadow-sm overflow-hidden">
           <div className="px-4 sm:px-5 py-3 sm:py-4 border-b border-[#e8d5e2] flex items-center justify-between">
             <div className="flex items-center gap-2 sm:gap-2.5">
