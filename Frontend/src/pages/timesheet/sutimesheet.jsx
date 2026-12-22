@@ -5,6 +5,7 @@ import React, {
   useLayoutEffect,
   useRef,
 } from "react";
+import ApprovedHistory from "./ApprovedHistory";
 import { OffDayTag, OffDayNotice, isOffDay } from "./OffDayTag";
 import {
   TimesheetTrackerDropdown,
@@ -2057,10 +2058,7 @@ function SheetDetailModal({ person, onClose }) {
                     </span>
                     <span className="flex items-center gap-1.5 flex-wrap justify-end">
                       <Badge tw={ss.tw}>{ss.label}</Badge>
-                      <TimesheetTrackerDropdown
-                        timesheet={ts}
-                        showLabel={false}
-                      />
+                      <TimesheetTrackerDropdown timesheet={ts} />
                     </span>
                   </div>
                   <div className="flex items-center gap-4 flex-wrap text-[11px]">
@@ -3409,6 +3407,7 @@ export default function SuperAdminTimesheet() {
                 ))}
               </div>
             )}
+            <ApprovedHistory />
           </div>
         )}
 

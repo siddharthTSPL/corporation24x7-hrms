@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
+import ApprovedHistory from "./ApprovedHistory";
 import { OffDayTag, OffDayNotice, isOffDay } from "./OffDayTag";
 import {
   TimesheetTrackerDropdown,
@@ -2159,6 +2160,7 @@ export default function ManagerTimesheet() {
                 </div>
               ))
             )}
+            <ApprovedHistory />
           </div>
         )}
 
@@ -2350,10 +2352,7 @@ export default function ManagerTimesheet() {
                               Week of {fmtDate(ts.week_start)}
                             </span>
                             <StatusBadge status={ts.status} />
-                            <TimesheetTrackerDropdown
-                              timesheet={ts}
-                              showLabel={false}
-                            />
+                            <TimesheetTrackerDropdown timesheet={ts} />
                           </div>
                           <div className="flex gap-3 text-[12px] flex-wrap">
                             <span className="font-semibold text-[#730042]">
