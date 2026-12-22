@@ -39,6 +39,7 @@ export default function NotificationBell() {
   const [open, setOpen] = useState(false);
   const [selectedFeature, setSelectedFeature] = useState(null);
   const [soundOn, setSoundOn] = useState(isSoundEnabled);
+  const [panelTop, setPanelTop] = useState(64); // phones: panel is fixed under the bell
   const containerRef = useRef(null);
   const navigate = useNavigate();
   const openNotification = useOpenNotification();
@@ -169,7 +170,12 @@ export default function NotificationBell() {
     <div className="relative" ref={containerRef}>
       <FeatureNotificationModal notification={selectedFeature} onClose={() => setSelectedFeature(null)} />
       <button
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={() => {
+          if (containerRef.current) {
+            setPanelTop(Math.round(containerRef.current.getBoundingClientRect().bottom) + 8);
+          }
+          setOpen((prev) => !prev);
+        }}
         className="relative p-2 rounded-full hover:bg-gray-100 transition-colors"
         aria-label="Notifications"
         aria-expanded={open}
@@ -189,7 +195,8 @@ export default function NotificationBell() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -8, scale: 0.97 }}
             transition={{ duration: 0.15 }}
-            className="absolute right-0 mt-2 w-[360px] max-w-[90vw] bg-white rounded-xl shadow-2xl border border-gray-100 overflow-hidden z-50"
+            style={{ "--np-top": `${panelTop}px` }}
+            className="fixed inset-x-2 top-[var(--np-top)] z-50 w-auto max-w-none bg-white rounded-xl shadow-2xl border border-gray-100 overflow-hidden sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-[360px] sm:max-w-[90vw]"
           >
             <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
               <h3 className="font-semibold text-gray-900 text-sm">Notifications</h3>
@@ -214,7 +221,7 @@ export default function NotificationBell() {
               </div>
             </div>
 
-            <div className="max-h-[420px] overflow-y-auto divide-y divide-gray-50">
+            <div className="max-h-[60vh] sm:max-h-[420px] overflow-y-auto overflow-x-hidden break-words divide-y divide-gray-50">
               {isLoading && <BellSkeleton />}
 
               {!isLoading && isError && (
