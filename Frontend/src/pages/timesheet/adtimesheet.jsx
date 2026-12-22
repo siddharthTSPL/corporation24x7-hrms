@@ -3821,6 +3821,7 @@ export default function AdminTimesheet() {
                         </div>
                         <div className="flex gap-1.5 flex-wrap items-center">
                           <Badge status={ts.status} />
+                          <TimesheetTrackerDropdown timesheet={ts} />
                           <Chip color="brand">
                             {fmtDuration(ts.total_minutes)}
                           </Chip>

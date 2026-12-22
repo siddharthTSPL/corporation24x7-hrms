@@ -744,13 +744,14 @@ const EMPLOYEE_MODELS = { User, Manager, Admin };
 // belong to, so resolving a display name means a best-effort lookup across
 // all three actor collections (cached per report run to avoid repeat queries).
 const resolveActorName = async (id, model, cache) => {
-  if (!id || !model) return null;
+  if (!id) return null;
 
   if (model === "SuperAdmin") return "Super Admin";
 
   const Model = EMPLOYEE_MODELS[model];
 
-  if (!Model) return null;
+  // Older timesheets may not store the approver's model: search all of them.
+  if (!Model) return (await resolveHistoryActor(id)).name;
 
   const key = `${model}:${id.toString()}`;
 
@@ -821,14 +822,12 @@ const getTimesheetDetailedReport = async (req, res, next) => {
     });
     teamIds = reports.map((r) => r.id.toString());
     if (!teamIds.length) {
-      return res
-        .status(200)
-        .json({
-          success: true,
-          range: { start: null, end: null },
-          count: 0,
-          rows: [],
-        });
+      return res.status(200).json({
+        success: true,
+        range: { start: null, end: null },
+        count: 0,
+        rows: [],
+      });
     }
   }
 
