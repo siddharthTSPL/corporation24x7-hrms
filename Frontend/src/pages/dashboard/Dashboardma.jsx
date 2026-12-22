@@ -994,7 +994,7 @@ export default function ManagerDashboard() {
   const mgrInitials = manager ? getInitials(manager.f_name, manager.l_name) : "—";
   const fullName    = manager ? `${manager.f_name} ${manager.l_name}` : "—";
 
-  const { presentCount, absentCount, halfCount, checkedInCount, attendanceRate } = useMemo(() => {
+  const { presentCount, absentCount, halfCount, lateCount, checkedInCount, attendanceRate } = useMemo(() => {
     const year = new Date().getFullYear();
     const today = new Date(); today.setHours(0,0,0,0);
 
@@ -1015,7 +1015,7 @@ export default function ManagerDashboard() {
         .map(d => d.getDate())
     );
 
-    let present = 0, absent = 0, half = 0, checkedIn = 0, counted = 0;
+    let present = 0, absent = 0, half = 0, late = 0, checkedIn = 0, counted = 0;
 
     const daysInMonth = new Date(year, selectedMonth + 1, 0).getDate();
 
@@ -1044,12 +1044,13 @@ export default function ManagerDashboard() {
 
       if (status === "present")   present++;
       else if (status === "absent" || !status) absent++;
-      else if (status === "halfday" || status === "late") half++;
+      else if (status === "halfday") half++;
+      else if (status === "late") late++;
       else if (status === "checkedin") checkedIn++;
     }
 
     const rate = counted > 0 ? Math.round(((present + checkedIn) / counted) * 100) : 0;
-    return { presentCount: present, absentCount: absent, halfCount: half, checkedInCount: checkedIn, attendanceRate: rate };
+    return { presentCount: present, absentCount: absent, halfCount: half, lateCount: late, checkedInCount: checkedIn, attendanceRate: rate };
   }, [attendanceMap, selectedMonth, myOwnAppliedLeaves, joiningDate, calMeta]);
 
   const allEmployeeLeaves = useMemo(() => {
@@ -1292,11 +1293,12 @@ export default function ManagerDashboard() {
             />
           </div>
 
-          <div style={{ display:"grid", gridTemplateColumns:"repeat(5,1fr)", borderTop:"0.5px solid #f0e8e4", marginTop:12 }}>
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(6,1fr)", borderTop:"0.5px solid #f0e8e4", marginTop:12 }}>
             {[
               [presentCount,        "#730042", "Present"],
               [absentCount,         "#E24B4A", "Absent"],
-              [halfCount,           "#BA7517", "Half/Late"],
+              [halfCount,           "#BA7517", "Half Day"],
+              [lateCount,           "#e65100", "Late"],
               [checkedInCount,      "#1D9E75", "Active Now"],
               [`${attendanceRate}%`,"#378ADD", "Rate"],
             ].map(([v, c, l]) => (

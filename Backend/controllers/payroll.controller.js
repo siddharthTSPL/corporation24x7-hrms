@@ -8,10 +8,22 @@ const Manager = require("../Models/manager.model");
 const Admin = require("../Models/Admin.model");
 const SuperAdmin = require("../Models/superadmin.model");
 const { getOrCreatePolicy } = require("./payrollpolicy.controller");
-const { calculateSalaryBreakup, calculatePayrollForMonth } = require("../utils/payroll.utils");
-const { getTimesheetOvertimeByEmployee, buildOvertime } = require("../utils/Timesheetovertime.utils");
-const { getOvertimeRequestsByEmployee, linkRequestsToPayroll } = require("../utils/Overtimerequest.utils");
-const { isTimesheetBasis, getTimesheetAttendanceByEmployee } = require("../utils/Timesheetattendance.utils");
+const {
+  calculateSalaryBreakup,
+  calculatePayrollForMonth,
+} = require("../utils/payroll.utils");
+const {
+  getTimesheetOvertimeByEmployee,
+  buildOvertime,
+} = require("../utils/Timesheetovertime.utils");
+const {
+  getOvertimeRequestsByEmployee,
+  linkRequestsToPayroll,
+} = require("../utils/Overtimerequest.utils");
+const {
+  isTimesheetBasis,
+  getTimesheetAttendanceByEmployee,
+} = require("../utils/Timesheetattendance.utils");
 const FieldDutySession = require("../Models/fieldDutySession.model");
 const { istDateFromYMD } = require("../utils/Istdate.utils");
 
@@ -20,13 +32,24 @@ const ALLOWED_EMPLOYEE_MODELS = ["User", "Manager", "Admin", "SuperAdmin"];
 
 const getPayrollPeriodBounds = (month, year) => ({
   start: istDateFromYMD(Number(year), Number(month), 1),
-  end: Number(month) === 12
-    ? istDateFromYMD(Number(year) + 1, 1, 1)
-    : istDateFromYMD(Number(year), Number(month) + 1, 1),
+  end:
+    Number(month) === 12
+      ? istDateFromYMD(Number(year) + 1, 1, 1)
+      : istDateFromYMD(Number(year), Number(month) + 1, 1),
 });
 const MONTH_NAMES = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
 ];
 
 // Regular monthly payroll is only for currently-working people. Once someone
@@ -35,8 +58,12 @@ const MONTH_NAMES = [
 const getWorkingStatusMap = async (employeeModel, employeeIds) => {
   const Model = EMPLOYEE_MODEL_MAP[employeeModel];
   if (!Model || !employeeIds.length) return new Map();
-  const docs = await Model.find({ _id: { $in: employeeIds } }).select("working_status").lean();
-  return new Map(docs.map((d) => [String(d._id), d.working_status || "working"]));
+  const docs = await Model.find({ _id: { $in: employeeIds } })
+    .select("working_status")
+    .lean();
+  return new Map(
+    docs.map((d) => [String(d._id), d.working_status || "working"]),
+  );
 };
 
 const hasBankDetailsForPayroll = (employeeModel, person) => {
@@ -45,25 +72,30 @@ const hasBankDetailsForPayroll = (employeeModel, person) => {
   return !!String(person?.account_number || "").trim();
 };
 
-const getEffectiveJoinDate = (person) => person?.date_of_joining || person?.createdAt || null;
+const getEffectiveJoinDate = (person) =>
+  person?.date_of_joining || person?.createdAt || null;
 
 const isPayrollMonthBeforeJoinDate = (month, year, joinDate) => {
   if (!joinDate) return false;
   const parsed = new Date(joinDate);
   if (Number.isNaN(parsed.getTime())) return false;
-  const payrollMonthStart = new Date(Date.UTC(Number(year), Number(month) - 1, 1));
-  const joinMonthStart = new Date(Date.UTC(parsed.getUTCFullYear(), parsed.getUTCMonth(), 1));
+  const payrollMonthStart = new Date(
+    Date.UTC(Number(year), Number(month) - 1, 1),
+  );
+  const joinMonthStart = new Date(
+    Date.UTC(parsed.getUTCFullYear(), parsed.getUTCMonth(), 1),
+  );
   return payrollMonthStart < joinMonthStart;
 };
 
-const formatMonthYear = (month, year) => `${MONTH_NAMES[Number(month) - 1] || "Unknown"} ${year}`;
-
-
-
+const formatMonthYear = (month, year) =>
+  `${MONTH_NAMES[Number(month) - 1] || "Unknown"} ${year}`;
 
 const getOrganisationSnapshot = async (organisation_id) => {
   const [org, policy] = await Promise.all([
-    SuperAdmin.findById(organisation_id).select("organisation_name company_address email phone").lean(),
+    SuperAdmin.findById(organisation_id)
+      .select("organisation_name company_address email phone")
+      .lean(),
     getOrCreatePolicy(organisation_id),
   ]);
   const settings = policy?.payslipSettings || {};
@@ -83,17 +115,33 @@ const applyOrganisationSnapshot = (payroll, snapshot) => {
   };
 };
 
-
-
-
 const getEmployeeSnapshot = async (employeeModel, employeeId) => {
   const Model = EMPLOYEE_MODEL_MAP[employeeModel];
-  if (!Model) return { name: "", employeeId: "", department: "", designation: "", bankName: "", accountNumber: "" };
-
+  if (!Model)
+    return {
+      name: "",
+      employeeId: "",
+      department: "",
+      designation: "",
+      bankName: "",
+      accountNumber: "",
+    };
 
   if (employeeModel === "SuperAdmin") {
-    const person = await Model.findById(employeeId).select("f_name l_name empid designation organisation_name bank_name account_number").lean();
-    if (!person) return { name: "", employeeId: "", department: "", designation: "", bankName: "", accountNumber: "" };
+    const person = await Model.findById(employeeId)
+      .select(
+        "f_name l_name empid designation organisation_name bank_name account_number",
+      )
+      .lean();
+    if (!person)
+      return {
+        name: "",
+        employeeId: "",
+        department: "",
+        designation: "",
+        bankName: "",
+        accountNumber: "",
+      };
     return {
       name: `${person.f_name || ""} ${person.l_name || ""}`.trim(),
       employeeId: person.empid || "OWNER",
@@ -105,9 +153,19 @@ const getEmployeeSnapshot = async (employeeModel, employeeId) => {
   }
 
   const person = await Model.findById(employeeId)
-    .select("f_name l_name empid uid department designation bank_name account_number")
+    .select(
+      "f_name l_name empid uid department designation bank_name account_number",
+    )
     .lean();
-  if (!person) return { name: "", employeeId: "", department: "", designation: "", bankName: "", accountNumber: "" };
+  if (!person)
+    return {
+      name: "",
+      employeeId: "",
+      department: "",
+      designation: "",
+      bankName: "",
+      accountNumber: "",
+    };
   return {
     name: `${person.f_name || ""} ${person.l_name || ""}`.trim(),
     employeeId: person.empid || person.uid || "",
@@ -117,14 +175,6 @@ const getEmployeeSnapshot = async (employeeModel, employeeId) => {
     accountNumber: person.account_number || "",
   };
 };
-
-
-
-
-
-
-
-
 
 // Payrolls generated earlier saved the SuperAdmin's employee id as the literal
 // "OWNER". Show the SuperAdmin's real empid (profile > Employee ID) instead.
@@ -137,18 +187,22 @@ const fixOwnerEmpId = async (payrolls) => {
       (!p.employeeSnapshot?.employeeId ||
         p.employeeSnapshot.employeeId === "OWNER" ||
         !p.employeeSnapshot?.designation ||
-        p.employeeSnapshot.designation === "Super Admin")
+        p.employeeSnapshot.designation === "Super Admin"),
   );
   if (!stale.length) return;
   const ids = [...new Set(stale.map((p) => String(p.employee)))];
-  const owners = await SuperAdmin.find({ _id: { $in: ids } }).select("empid designation").lean();
+  const owners = await SuperAdmin.find({ _id: { $in: ids } })
+    .select("empid designation")
+    .lean();
   const byId = new Map(owners.map((o) => [String(o._id), o]));
   for (const p of stale) {
     const o = byId.get(String(p.employee));
     if (!o) continue;
     const snap = { ...p.employeeSnapshot };
-    if ((!snap.employeeId || snap.employeeId === "OWNER") && o.empid) snap.employeeId = o.empid;
-    if (!snap.designation || snap.designation === "Super Admin") snap.designation = o.designation || "";
+    if ((!snap.employeeId || snap.employeeId === "OWNER") && o.empid)
+      snap.employeeId = o.empid;
+    if (!snap.designation || snap.designation === "Super Admin")
+      snap.designation = o.designation || "";
     p.employeeSnapshot = snap;
   }
 };
@@ -160,8 +214,13 @@ const fixOwnerEmpId = async (payrolls) => {
 const getOrgOwner = async (req, res) => {
   const organisation_id = req.admin.organisation_id;
 
-  const owner = await SuperAdmin.findById(organisation_id).select("f_name l_name empid designation organisation_name").lean();
-  if (!owner) return res.status(404).json({ success: false, message: "Organisation owner not found" });
+  const owner = await SuperAdmin.findById(organisation_id)
+    .select("f_name l_name empid designation organisation_name")
+    .lean();
+  if (!owner)
+    return res
+      .status(404)
+      .json({ success: false, message: "Organisation owner not found" });
 
   res.status(200).json({
     success: true,
@@ -176,9 +235,6 @@ const getOrgOwner = async (req, res) => {
   });
 };
 
-
-
-
 const applyAttendanceBasis = async (structure, basis) => {
   if (basis === structure.attendanceBasis) return;
   structure.attendanceBasis = basis;
@@ -186,7 +242,10 @@ const applyAttendanceBasis = async (structure, basis) => {
     structure.timesheetBasisFrom = { month: null, year: null };
     return;
   }
-  const lastPaid = await Payroll.findOne({ employee: structure.employee, status: "paid" })
+  const lastPaid = await Payroll.findOne({
+    employee: structure.employee,
+    status: "paid",
+  })
     .sort({ year: -1, month: -1 })
     .select("month year")
     .lean();
@@ -203,13 +262,32 @@ const updateAttendanceBasis = async (req, res) => {
   const { attendanceBasis } = req.body;
 
   if (!["attendance", "timesheet"].includes(attendanceBasis))
-    return res.status(400).json({ success: false, message: "attendanceBasis must be attendance or timesheet" });
+    return res
+      .status(400)
+      .json({
+        success: false,
+        message: "attendanceBasis must be attendance or timesheet",
+      });
 
-  const structure = await SalaryStructure.findOne({ employee, organisation_id });
-  if (!structure) return res.status(404).json({ success: false, message: "Salary structure not found" });
+  const structure = await SalaryStructure.findOne({
+    employee,
+    organisation_id,
+  });
+  if (!structure)
+    return res
+      .status(404)
+      .json({ success: false, message: "Salary structure not found" });
 
-  if (attendanceBasis === "timesheet" && structure.employeeModel === "SuperAdmin")
-    return res.status(400).json({ success: false, message: "Timesheet basis is not available for the organisation owner" });
+  if (
+    attendanceBasis === "timesheet" &&
+    structure.employeeModel === "SuperAdmin"
+  )
+    return res
+      .status(400)
+      .json({
+        success: false,
+        message: "Timesheet basis is not available for the organisation owner",
+      });
 
   await applyAttendanceBasis(structure, attendanceBasis);
   await structure.save();
@@ -227,21 +305,51 @@ const updateAttendanceBasis = async (req, res) => {
 
 const setEmployeeCTC = async (req, res) => {
   const organisation_id = req.admin.organisation_id;
-  const { employee, employeeModel, ctc, annualTaxEstimate, effectiveFrom, attendanceBasis } = req.body;
+  const {
+    employee,
+    employeeModel,
+    ctc,
+    annualTaxEstimate,
+    effectiveFrom,
+    attendanceBasis,
+  } = req.body;
 
   if (!employee || !employeeModel || !ctc)
-    return res.status(400).json({ success: false, message: "employee, employeeModel and ctc are required" });
+    return res
+      .status(400)
+      .json({
+        success: false,
+        message: "employee, employeeModel and ctc are required",
+      });
 
   if (!ALLOWED_EMPLOYEE_MODELS.includes(employeeModel))
-    return res.status(400).json({ success: false, message: "Invalid employeeModel" });
+    return res
+      .status(400)
+      .json({ success: false, message: "Invalid employeeModel" });
 
-  if (ctc <= 0) return res.status(400).json({ success: false, message: "ctc must be greater than 0" });
+  if (ctc <= 0)
+    return res
+      .status(400)
+      .json({ success: false, message: "ctc must be greater than 0" });
 
-  if (attendanceBasis !== undefined && !["attendance", "timesheet"].includes(attendanceBasis))
-    return res.status(400).json({ success: false, message: "attendanceBasis must be attendance or timesheet" });
+  if (
+    attendanceBasis !== undefined &&
+    !["attendance", "timesheet"].includes(attendanceBasis)
+  )
+    return res
+      .status(400)
+      .json({
+        success: false,
+        message: "attendanceBasis must be attendance or timesheet",
+      });
 
   if (attendanceBasis === "timesheet" && employeeModel === "SuperAdmin")
-    return res.status(400).json({ success: false, message: "Timesheet basis is not available for the organisation owner" });
+    return res
+      .status(400)
+      .json({
+        success: false,
+        message: "Timesheet basis is not available for the organisation owner",
+      });
 
   const policy = await getOrCreatePolicy(organisation_id);
   const breakup = calculateSalaryBreakup(ctc, policy);
@@ -268,15 +376,24 @@ const setEmployeeCTC = async (req, res) => {
       });
     }
     existing.ctc = ctc;
-    existing.annualTaxEstimate = annualTaxEstimate ?? existing.annualTaxEstimate;
+    existing.annualTaxEstimate =
+      annualTaxEstimate ?? existing.annualTaxEstimate;
     if (attendanceBasis) await applyAttendanceBasis(existing, attendanceBasis);
-    existing.effectiveFrom = effectiveFrom ? new Date(effectiveFrom) : new Date();
+    existing.effectiveFrom = effectiveFrom
+      ? new Date(effectiveFrom)
+      : new Date();
     existing.breakup = breakup;
     existing.policySnapshot = policySnapshot;
     existing.setBy = req.admin._id;
     existing.setByModel = req.actorModel || "Admin";
     await existing.save();
-    return res.status(200).json({ success: true, structure: existing, message: "CTC revised and breakup recalculated" });
+    return res
+      .status(200)
+      .json({
+        success: true,
+        structure: existing,
+        message: "CTC revised and breakup recalculated",
+      });
   }
 
   const structure = await SalaryStructure.create({
@@ -293,7 +410,9 @@ const setEmployeeCTC = async (req, res) => {
     setByModel: req.actorModel || "Admin",
   });
 
-  res.status(201).json({ success: true, structure, message: "Salary structure created" });
+  res
+    .status(201)
+    .json({ success: true, structure, message: "Salary structure created" });
 };
 
 const bulkSetEmployeeCTC = async (req, res) => {
@@ -301,9 +420,16 @@ const bulkSetEmployeeCTC = async (req, res) => {
   const { rows } = req.body;
 
   if (!Array.isArray(rows) || rows.length === 0)
-    return res.status(400).json({ success: false, message: "At least one CTC row is required" });
+    return res
+      .status(400)
+      .json({ success: false, message: "At least one CTC row is required" });
   if (rows.length > 1000)
-    return res.status(400).json({ success: false, message: "A maximum of 1,000 employees can be updated at once" });
+    return res
+      .status(400)
+      .json({
+        success: false,
+        message: "A maximum of 1,000 employees can be updated at once",
+      });
 
   const seen = new Set();
   const normalized = [];
@@ -311,49 +437,106 @@ const bulkSetEmployeeCTC = async (req, res) => {
     const employeeModel = row?.employeeModel;
     const employee = String(row?.employee || "");
     const ctc = Number(row?.ctc);
-    const effectiveFrom = row?.effectiveFrom ? new Date(row.effectiveFrom) : new Date();
-    const effectiveDateText = row?.effectiveFrom ? String(row.effectiveFrom).slice(0, 10) : "";
+    const effectiveFrom = row?.effectiveFrom
+      ? new Date(row.effectiveFrom)
+      : new Date();
+    const effectiveDateText = row?.effectiveFrom
+      ? String(row.effectiveFrom).slice(0, 10)
+      : "";
     const key = `${employeeModel}:${employee}`;
 
-    if (!ALLOWED_EMPLOYEE_MODELS.includes(employeeModel) || !mongoose.isValidObjectId(employee))
-      return res.status(400).json({ success: false, message: `Row ${index + 1}: invalid employee or employee type` });
+    if (
+      !ALLOWED_EMPLOYEE_MODELS.includes(employeeModel) ||
+      !mongoose.isValidObjectId(employee)
+    )
+      return res
+        .status(400)
+        .json({
+          success: false,
+          message: `Row ${index + 1}: invalid employee or employee type`,
+        });
     if (!Number.isFinite(ctc) || ctc <= 0)
-      return res.status(400).json({ success: false, message: `Row ${index + 1}: annual CTC must be greater than 0` });
-    if (Number.isNaN(effectiveFrom.getTime()) || (effectiveDateText && effectiveFrom.toISOString().slice(0, 10) !== effectiveDateText))
-      return res.status(400).json({ success: false, message: `Row ${index + 1}: invalid effective date` });
+      return res
+        .status(400)
+        .json({
+          success: false,
+          message: `Row ${index + 1}: annual CTC must be greater than 0`,
+        });
+    if (
+      Number.isNaN(effectiveFrom.getTime()) ||
+      (effectiveDateText &&
+        effectiveFrom.toISOString().slice(0, 10) !== effectiveDateText)
+    )
+      return res
+        .status(400)
+        .json({
+          success: false,
+          message: `Row ${index + 1}: invalid effective date`,
+        });
     if (seen.has(key))
-      return res.status(400).json({ success: false, message: `Row ${index + 1}: duplicate employee in upload` });
+      return res
+        .status(400)
+        .json({
+          success: false,
+          message: `Row ${index + 1}: duplicate employee in upload`,
+        });
     seen.add(key);
     normalized.push({ employee, employeeModel, ctc, effectiveFrom });
   }
 
   const idsByModel = {};
-  for (const row of normalized) (idsByModel[row.employeeModel] ||= []).push(row.employee);
+  for (const row of normalized)
+    (idsByModel[row.employeeModel] ||= []).push(row.employee);
   for (const [employeeModel, ids] of Object.entries(idsByModel)) {
     if (employeeModel === "SuperAdmin") {
       if (ids.some((id) => String(id) !== String(organisation_id)))
-        return res.status(400).json({ success: false, message: "The selected organisation owner is invalid" });
+        return res
+          .status(400)
+          .json({
+            success: false,
+            message: "The selected organisation owner is invalid",
+          });
       continue;
     }
     const Model = EMPLOYEE_MODEL_MAP[employeeModel];
-    const validEmployees = await Model.find({ _id: { $in: ids }, organisation_id }).select("_id").lean();
-    const validIds = new Set(validEmployees.map((employee) => String(employee._id)));
+    const validEmployees = await Model.find({
+      _id: { $in: ids },
+      organisation_id,
+    })
+      .select("_id")
+      .lean();
+    const validIds = new Set(
+      validEmployees.map((employee) => String(employee._id)),
+    );
     const invalid = ids.find((id) => !validIds.has(String(id)));
     if (invalid)
-      return res.status(400).json({ success: false, message: "An employee in the upload does not belong to this organisation" });
+      return res
+        .status(400)
+        .json({
+          success: false,
+          message:
+            "An employee in the upload does not belong to this organisation",
+        });
   }
 
   const structures = await SalaryStructure.find({
     organisation_id,
     employee: { $in: normalized.map((row) => row.employee) },
   });
-  const structuresByEmployee = new Map(structures.map((structure) => [String(structure.employee), structure]));
+  const structuresByEmployee = new Map(
+    structures.map((structure) => [String(structure.employee), structure]),
+  );
   const mismatched = normalized.find((row) => {
     const existing = structuresByEmployee.get(String(row.employee));
     return existing && existing.employeeModel !== row.employeeModel;
   });
   if (mismatched)
-    return res.status(400).json({ success: false, message: "Employee type does not match the existing salary structure" });
+    return res
+      .status(400)
+      .json({
+        success: false,
+        message: "Employee type does not match the existing salary structure",
+      });
   const policy = await getOrCreatePolicy(organisation_id);
   const policySnapshot = {
     basic: policy.basic,
@@ -379,24 +562,33 @@ const bulkSetEmployeeCTC = async (req, res) => {
     if (existing) {
       const update = { $set: set };
       if (Number(existing.ctc) !== row.ctc) {
-        update.$push = { revisionHistory: {
-          ctc: existing.ctc,
-          effectiveFrom: existing.effectiveFrom,
-          changedBy: req.admin._id,
-          changedByModel: req.actorModel || "Admin",
-        } };
+        update.$push = {
+          revisionHistory: {
+            ctc: existing.ctc,
+            effectiveFrom: existing.effectiveFrom,
+            changedBy: req.admin._id,
+            changedByModel: req.actorModel || "Admin",
+          },
+        };
       }
-      return { updateOne: { filter: { _id: existing._id, organisation_id }, update } };
+      return {
+        updateOne: { filter: { _id: existing._id, organisation_id }, update },
+      };
     }
-    return { insertOne: { document: {
-      ...set,
-      employee: row.employee,
-      annualTaxEstimate: 0,
-      attendanceBasis: "attendance",
-    } } };
+    return {
+      insertOne: {
+        document: {
+          ...set,
+          employee: row.employee,
+          annualTaxEstimate: 0,
+          attendanceBasis: "attendance",
+        },
+      },
+    };
   });
 
-  if (operations.length) await SalaryStructure.bulkWrite(operations, { ordered: true });
+  if (operations.length)
+    await SalaryStructure.bulkWrite(operations, { ordered: true });
   const created = operations.filter((operation) => operation.insertOne).length;
   res.status(200).json({
     success: true,
@@ -406,15 +598,18 @@ const bulkSetEmployeeCTC = async (req, res) => {
   });
 };
 
-
-
-
 const reapplyPolicy = async (req, res) => {
   const organisation_id = req.admin.organisation_id;
   const { employee } = req.params;
 
-  const structure = await SalaryStructure.findOne({ employee, organisation_id });
-  if (!structure) return res.status(404).json({ success: false, message: "Salary structure not found" });
+  const structure = await SalaryStructure.findOne({
+    employee,
+    organisation_id,
+  });
+  if (!structure)
+    return res
+      .status(404)
+      .json({ success: false, message: "Salary structure not found" });
 
   const policy = await getOrCreatePolicy(organisation_id);
   structure.breakup = calculateSalaryBreakup(structure.ctc, policy);
@@ -436,8 +631,14 @@ const getSalaryStructure = async (req, res) => {
   const organisation_id = req.admin.organisation_id;
   const { employee } = req.params;
 
-  const structure = await SalaryStructure.findOne({ employee, organisation_id }).lean();
-  if (!structure) return res.status(404).json({ success: false, message: "Salary structure not found" });
+  const structure = await SalaryStructure.findOne({
+    employee,
+    organisation_id,
+  }).lean();
+  if (!structure)
+    return res
+      .status(404)
+      .json({ success: false, message: "Salary structure not found" });
 
   res.status(200).json({ success: true, structure });
 };
@@ -463,7 +664,9 @@ const listSalaryStructures = async (req, res) => {
   for (const [model, ids] of Object.entries(idsByModel)) {
     const Model = EMPLOYEE_MODEL_MAP[model];
     if (!Model) continue;
-    const docs = await Model.find({ _id: { $in: ids } }).select("account_number date_of_joining createdAt").lean();
+    const docs = await Model.find({ _id: { $in: ids } })
+      .select("account_number date_of_joining createdAt department designation")
+      .lean();
     for (const d of docs) detailsByEmployee.set(String(d._id), d);
   }
 
@@ -471,19 +674,25 @@ const listSalaryStructures = async (req, res) => {
     const details = detailsByEmployee.get(String(s.employee));
     return {
       ...s,
+      // SuperAdmin shows "Management", same as on the payslip.
+      department:
+        s.employeeModel === "SuperAdmin"
+          ? "Management"
+          : details?.department || "",
+      designation: details?.designation || "",
       missingBankAccount: !details?.account_number,
       missingDateOfJoining: !getEffectiveJoinDate(details),
     };
   });
 
-  res.status(200).json({ success: true, count: withWarnings.length, structures: withWarnings });
+  res
+    .status(200)
+    .json({
+      success: true,
+      count: withWarnings.length,
+      structures: withWarnings,
+    });
 };
-
-
-
-
-
-
 
 const generatePayroll = async (req, res) => {
   const organisation_id = req.admin.organisation_id;
@@ -509,10 +718,23 @@ const generatePayroll = async (req, res) => {
   } = req.body;
 
   if (!employee || !employeeModel || !month || !year)
-    return res.status(400).json({ success: false, message: "employee, employeeModel, month and year are required" });
+    return res
+      .status(400)
+      .json({
+        success: false,
+        message: "employee, employeeModel, month and year are required",
+      });
 
-  const existingPayroll = await Payroll.findOne({ employee, month: Number(month), year: Number(year) });
-  if (existingPayroll && ["approved", "paid"].includes(existingPayroll.status) && !force) {
+  const existingPayroll = await Payroll.findOne({
+    employee,
+    month: Number(month),
+    year: Number(year),
+  });
+  if (
+    existingPayroll &&
+    ["approved", "paid"].includes(existingPayroll.status) &&
+    !force
+  ) {
     return res.status(409).json({
       success: false,
       message: `Payroll for this month is already ${existingPayroll.status}. Pass force: true to regenerate and overwrite it.`,
@@ -520,21 +742,31 @@ const generatePayroll = async (req, res) => {
     });
   }
 
-  const structure = await SalaryStructure.findOne({ employee, organisation_id });
+  const structure = await SalaryStructure.findOne({
+    employee,
+    organisation_id,
+  });
   if (!structure)
-    return res.status(400).json({ success: false, message: "Set this employee's CTC first (no salary structure found)" });
+    return res
+      .status(400)
+      .json({
+        success: false,
+        message: "Set this employee's CTC first (no salary structure found)",
+      });
 
   const workingStatusMap = await getWorkingStatusMap(employeeModel, [employee]);
   if ((workingStatusMap.get(String(employee)) || "working") !== "working") {
     return res.status(400).json({
       success: false,
-      message: "This person has resigned/been terminated/fired. Generate their settlement from Full & Final (FnF) instead of regular payroll.",
+      message:
+        "This person has resigned/been terminated/fired. Generate their settlement from Full & Final (FnF) instead of regular payroll.",
     });
   }
 
   const policy = await getOrCreatePolicy(organisation_id);
 
-  const role = employeeModel === "User" ? "employee" : employeeModel.toLowerCase();
+  const role =
+    employeeModel === "User" ? "employee" : employeeModel.toLowerCase();
 
   if (employeeModel === "User") {
     const period = getPayrollPeriodBounds(month, year);
@@ -562,26 +794,44 @@ const generatePayroll = async (req, res) => {
     if (openFieldDuty || unsyncedFieldAttendance)
       return res.status(409).json({
         success: false,
-        message: "This employee has an unfinished or unsynced field attendance record in the selected payroll period. Complete or resolve it before generating payroll.",
+        message:
+          "This employee has an unfinished or unsynced field attendance record in the selected payroll period. Complete or resolve it before generating payroll.",
         reason: "field_duty_incomplete",
       });
   }
 
-
-  const hasManualPaidDays = paidDays !== undefined && paidDays !== null && paidDays !== "";
+  const hasManualPaidDays =
+    paidDays !== undefined && paidDays !== null && paidDays !== "";
   const manualAttendance = hasManualPaidDays
     ? {
         paidDays: Number(paidDays),
-        workingDays: workingDays !== undefined && workingDays !== "" ? Number(workingDays) : undefined,
-        calendarDays: calendarDays !== undefined && calendarDays !== "" ? Number(calendarDays) : undefined,
+        workingDays:
+          workingDays !== undefined && workingDays !== ""
+            ? Number(workingDays)
+            : undefined,
+        calendarDays:
+          calendarDays !== undefined && calendarDays !== ""
+            ? Number(calendarDays)
+            : undefined,
       }
     : null;
 
-  const timesheetBasis = isTimesheetBasis(structure, employeeModel, month, year);
+  const timesheetBasis = isTimesheetBasis(
+    structure,
+    employeeModel,
+    month,
+    year,
+  );
 
-  let attendanceSummary = manualAttendance || timesheetBasis
-    ? null
-    : await AttendanceSummary.findOne({ employee, role, month: Number(month), year: Number(year) }).lean();
+  let attendanceSummary =
+    manualAttendance || timesheetBasis
+      ? null
+      : await AttendanceSummary.findOne({
+          employee,
+          role,
+          month: Number(month),
+          year: Number(year),
+        }).lean();
 
   const employeeDoc = await EMPLOYEE_MODEL_MAP[employeeModel]
     ?.findById(employee)
@@ -592,7 +842,8 @@ const generatePayroll = async (req, res) => {
   if (!hasBankDetailsForPayroll(employeeModel, employeeDoc)) {
     return res.status(400).json({
       success: false,
-      message: "Bank account details are missing for this employee. Add bank details before generating payroll.",
+      message:
+        "Bank account details are missing for this employee. Add bank details before generating payroll.",
     });
   }
 
@@ -648,7 +899,16 @@ const generatePayroll = async (req, res) => {
     attendanceSummary,
     month: Number(month),
     year: Number(year),
-    extras: { bonus, incentive, overtime: overtimeAmount, reimbursement, otherEarnings, loan, advance, otherDeductions },
+    extras: {
+      bonus,
+      incentive,
+      overtime: overtimeAmount,
+      reimbursement,
+      otherEarnings,
+      loan,
+      advance,
+      otherDeductions,
+    },
     manualAttendance,
     dateOfJoining,
   });
@@ -674,7 +934,7 @@ const generatePayroll = async (req, res) => {
         generatedByModel: req.actorModel || "Admin",
       },
     },
-    { upsert: true, new: true }
+    { upsert: true, new: true },
   );
 
   await linkRequestsToPayroll({
@@ -686,48 +946,65 @@ const generatePayroll = async (req, res) => {
     requestIds: overtimeDetail.requestIds,
   });
 
-
   await lockPayScheduleIfFirstRun(organisation_id, Number(month), Number(year));
 
-  res.status(200).json({ success: true, payroll, message: "Payroll generated" });
+  res
+    .status(200)
+    .json({ success: true, payroll, message: "Payroll generated" });
 };
-
-
 
 const lockPayScheduleIfFirstRun = async (organisation_id, month, year) => {
   const policy = await getOrCreatePolicy(organisation_id);
   if (policy.paySchedule?.locked) return;
 
-
   const totalPayrolls = await Payroll.countDocuments({ organisation_id });
   if (totalPayrolls !== 1) return;
 
   policy.paySchedule = policy.paySchedule || {};
-  if (!policy.paySchedule.firstPayPeriodMonth) policy.paySchedule.firstPayPeriodMonth = month;
-  if (!policy.paySchedule.firstPayPeriodYear) policy.paySchedule.firstPayPeriodYear = year;
-  if (!policy.paySchedule.firstPayDate) policy.paySchedule.firstPayDate = new Date();
+  if (!policy.paySchedule.firstPayPeriodMonth)
+    policy.paySchedule.firstPayPeriodMonth = month;
+  if (!policy.paySchedule.firstPayPeriodYear)
+    policy.paySchedule.firstPayPeriodYear = year;
+  if (!policy.paySchedule.firstPayDate)
+    policy.paySchedule.firstPayDate = new Date();
   policy.paySchedule.locked = true;
   await policy.save();
 };
-
-
-
 
 const bulkGeneratePayroll = async (req, res) => {
   const organisation_id = req.admin.organisation_id;
   const { month, year, employeeModel, force } = req.body;
 
-  if (!month || !year) return res.status(400).json({ success: false, message: "month and year are required" });
+  if (!month || !year)
+    return res
+      .status(400)
+      .json({ success: false, message: "month and year are required" });
 
   const model = employeeModel || "User";
   if (!ALLOWED_EMPLOYEE_MODELS.includes(model))
-    return res.status(400).json({ success: false, message: "Invalid employeeModel" });
+    return res
+      .status(400)
+      .json({ success: false, message: "Invalid employeeModel" });
 
-  const structures = await SalaryStructure.find({ organisation_id, employeeModel: model, isActive: true }).lean();
+  const structures = await SalaryStructure.find({
+    organisation_id,
+    employeeModel: model,
+    isActive: true,
+  }).lean();
   if (!structures.length)
-    return res.status(200).json({ success: true, generated: 0, skipped: 0, message: "No salary structures found for this employeeModel" });
+    return res
+      .status(200)
+      .json({
+        success: true,
+        generated: 0,
+        skipped: 0,
+        message: "No salary structures found for this employeeModel",
+      });
 
-  const workingStatusMap = await getWorkingStatusMap(model, structures.map((s) => s.employee));
+  const workingStatusMap = await getWorkingStatusMap(
+    model,
+    structures.map((s) => s.employee),
+  );
 
   const policy = await getOrCreatePolicy(organisation_id);
   const role = model === "User" ? "employee" : model.toLowerCase();
@@ -735,29 +1012,34 @@ const bulkGeneratePayroll = async (req, res) => {
 
   const employeeIds = structures.map((s) => s.employee);
   const period = getPayrollPeriodBounds(month, year);
-  const [openFieldDuties, unsyncedFieldAttendances] = model === "User"
-    ? await Promise.all([
-        FieldDutySession.find({
-          organisation_id,
-          employee: { $in: employeeIds },
-          status: { $in: ["active", "paused", "offline"] },
-          startedAt: { $lt: period.end },
-        }).select("employee").lean(),
-        Attendance.find({
-          organisation_id,
-          employee: { $in: employeeIds },
-          role: "employee",
-          source: "field",
-          date: { $gte: period.start, $lt: period.end },
-          $or: [
-            { checkOut: { $exists: false } },
-            { checkOut: null },
-            { fieldSummarySyncedAt: { $exists: false } },
-            { fieldSummarySyncedAt: null },
-          ],
-        }).select("employee").lean(),
-      ])
-    : [[], []];
+  const [openFieldDuties, unsyncedFieldAttendances] =
+    model === "User"
+      ? await Promise.all([
+          FieldDutySession.find({
+            organisation_id,
+            employee: { $in: employeeIds },
+            status: { $in: ["active", "paused", "offline"] },
+            startedAt: { $lt: period.end },
+          })
+            .select("employee")
+            .lean(),
+          Attendance.find({
+            organisation_id,
+            employee: { $in: employeeIds },
+            role: "employee",
+            source: "field",
+            date: { $gte: period.start, $lt: period.end },
+            $or: [
+              { checkOut: { $exists: false } },
+              { checkOut: null },
+              { fieldSummarySyncedAt: { $exists: false } },
+              { fieldSummarySyncedAt: null },
+            ],
+          })
+            .select("employee")
+            .lean(),
+        ])
+      : [[], []];
   const employeesWithOpenFieldDuty = new Set([
     ...openFieldDuties.map((row) => String(row.employee)),
     ...unsyncedFieldAttendances.map((row) => String(row.employee)),
@@ -768,7 +1050,9 @@ const bulkGeneratePayroll = async (req, res) => {
     month: Number(month),
     year: Number(year),
   }).lean();
-  const summaryByEmployee = new Map(summaries.map((s) => [String(s.employee), s]));
+  const summaryByEmployee = new Map(
+    summaries.map((s) => [String(s.employee), s]),
+  );
 
   // One query for the whole run: approved-timesheet overtime per employee.
   const overtimeByEmployee = await getTimesheetOvertimeByEmployee({
@@ -778,7 +1062,6 @@ const bulkGeneratePayroll = async (req, res) => {
     month,
     year,
   });
-
 
   const requestsByEmployee = await getOvertimeRequestsByEmployee({
     organisation_id,
@@ -795,7 +1078,9 @@ const bulkGeneratePayroll = async (req, res) => {
   })
     .select("employee status")
     .lean();
-  const existingStatusByEmployee = new Map(existingPayrolls.map((p) => [String(p.employee), p.status]));
+  const existingStatusByEmployee = new Map(
+    existingPayrolls.map((p) => [String(p.employee), p.status]),
+  );
 
   const employeeDocs = await EMPLOYEE_MODEL_MAP[model]
     .find({ _id: { $in: employeeIds } })
@@ -808,7 +1093,10 @@ const bulkGeneratePayroll = async (req, res) => {
     employeeModel: model,
     employees: structures
       .filter((s) => isTimesheetBasis(s, model, month, year))
-      .map((s) => ({ id: s.employee, joinDate: getEffectiveJoinDate(employeeDocById.get(String(s.employee))) })),
+      .map((s) => ({
+        id: s.employee,
+        joinDate: getEffectiveJoinDate(employeeDocById.get(String(s.employee))),
+      })),
     month,
     year,
     policy,
@@ -820,17 +1108,31 @@ const bulkGeneratePayroll = async (req, res) => {
 
   for (const structure of structures) {
     if (employeesWithOpenFieldDuty.has(String(structure.employee))) {
-      skipped.push({ employee: structure.employee, reason: "unfinished or unsynced field attendance in the selected payroll period" });
+      skipped.push({
+        employee: structure.employee,
+        reason:
+          "unfinished or unsynced field attendance in the selected payroll period",
+      });
       continue;
     }
 
-    if ((workingStatusMap.get(String(structure.employee)) || "working") !== "working") {
-      skipped.push({ employee: structure.employee, reason: "resigned/terminated/fired — settle via Full & Final (FnF) instead" });
+    if (
+      (workingStatusMap.get(String(structure.employee)) || "working") !==
+      "working"
+    ) {
+      skipped.push({
+        employee: structure.employee,
+        reason:
+          "resigned/terminated/fired — settle via Full & Final (FnF) instead",
+      });
       continue;
     }
 
     if (!structure.breakup?.monthlyGross) {
-      skipped.push({ employee: structure.employee, reason: "breakup missing, re-set CTC" });
+      skipped.push({
+        employee: structure.employee,
+        reason: "breakup missing, re-set CTC",
+      });
       continue;
     }
 
@@ -838,7 +1140,10 @@ const bulkGeneratePayroll = async (req, res) => {
     const effectiveJoinDate = getEffectiveJoinDate(employeeDoc);
 
     if (!hasBankDetailsForPayroll(model, employeeDoc)) {
-      skipped.push({ employee: structure.employee, reason: "bank account details missing" });
+      skipped.push({
+        employee: structure.employee,
+        reason: "bank account details missing",
+      });
       continue;
     }
 
@@ -850,9 +1155,18 @@ const bulkGeneratePayroll = async (req, res) => {
       continue;
     }
 
-    const currentStatus = existingStatusByEmployee.get(String(structure.employee));
-    if (currentStatus && ["approved", "paid"].includes(currentStatus) && !force) {
-      skipped.push({ employee: structure.employee, reason: `already ${currentStatus}, pass force: true to override` });
+    const currentStatus = existingStatusByEmployee.get(
+      String(structure.employee),
+    );
+    if (
+      currentStatus &&
+      ["approved", "paid"].includes(currentStatus) &&
+      !force
+    ) {
+      skipped.push({
+        employee: structure.employee,
+        reason: `already ${currentStatus}, pass force: true to override`,
+      });
       continue;
     }
 
@@ -869,7 +1183,10 @@ const bulkGeneratePayroll = async (req, res) => {
       month,
       year,
     });
-    overtimeRequestIdsByEmployee.set(String(structure.employee), overtimeDetail.requestIds || []);
+    overtimeRequestIdsByEmployee.set(
+      String(structure.employee),
+      overtimeDetail.requestIds || [],
+    );
     const result = calculatePayrollForMonth({
       structure,
       policy,
@@ -880,11 +1197,18 @@ const bulkGeneratePayroll = async (req, res) => {
       dateOfJoining: effectiveJoinDate,
     });
 
-    const employeeSnapshot = await getEmployeeSnapshot(model, structure.employee);
+    const employeeSnapshot = await getEmployeeSnapshot(
+      model,
+      structure.employee,
+    );
 
     ops.push({
       updateOne: {
-        filter: { employee: structure.employee, month: Number(month), year: Number(year) },
+        filter: {
+          employee: structure.employee,
+          month: Number(month),
+          year: Number(year),
+        },
         update: {
           $set: {
             organisation_id,
@@ -905,7 +1229,9 @@ const bulkGeneratePayroll = async (req, res) => {
     });
   }
 
-  const bulkResult = ops.length ? await Payroll.bulkWrite(ops) : { upsertedCount: 0, modifiedCount: 0 };
+  const bulkResult = ops.length
+    ? await Payroll.bulkWrite(ops)
+    : { upsertedCount: 0, modifiedCount: 0 };
 
   if (ops.length) {
     const saved = await Payroll.find({
@@ -927,17 +1253,21 @@ const bulkGeneratePayroll = async (req, res) => {
     }
   }
 
-  if (ops.length) await lockPayScheduleIfFirstRun(organisation_id, Number(month), Number(year));
+  if (ops.length)
+    await lockPayScheduleIfFirstRun(
+      organisation_id,
+      Number(month),
+      Number(year),
+    );
 
   res.status(200).json({
     success: true,
-    generated: (bulkResult.upsertedCount || 0) + (bulkResult.modifiedCount || 0),
+    generated:
+      (bulkResult.upsertedCount || 0) + (bulkResult.modifiedCount || 0),
     skipped: skipped.length,
     skippedDetails: skipped,
   });
 };
-
-
 
 // Re-derives the ATTENDANCE-driven numbers of payrolls that already exist for
 // one org / month / employeeModel, after AttendanceSummary (or an approved
@@ -963,10 +1293,22 @@ const regeneratePayrollsForMonth = async ({
   apply = false,
   employeeIds = null,
 }) => {
-  const report = { organisation_id, month, year, employeeModel, considered: 0, changed: 0, unchanged: 0, skipped: [], changes: [] };
+  const report = {
+    organisation_id,
+    month,
+    year,
+    employeeModel,
+    considered: 0,
+    changed: 0,
+    unchanged: 0,
+    skipped: [],
+    changes: [],
+  };
   if (!ALLOWED_EMPLOYEE_MODELS.includes(employeeModel)) return report;
 
-  const allowedStatuses = (statuses || []).filter((st) => ["generated", "approved"].includes(st));
+  const allowedStatuses = (statuses || []).filter((st) =>
+    ["generated", "approved"].includes(st),
+  );
   if (!allowedStatuses.length) return report;
 
   const payrollFilter = {
@@ -983,29 +1325,69 @@ const regeneratePayrollsForMonth = async ({
   if (!payrolls.length) return report;
 
   const ids = payrolls.map((p) => p.employee);
-  const role = employeeModel === "User" ? "employee" : employeeModel.toLowerCase();
+  const role =
+    employeeModel === "User" ? "employee" : employeeModel.toLowerCase();
 
-  const [structures, workingStatusMap, policy, summaries, employeeDocs] = await Promise.all([
-    SalaryStructure.find({ organisation_id, employeeModel, employee: { $in: ids }, isActive: true }).lean(),
-    getWorkingStatusMap(employeeModel, ids),
-    getOrCreatePolicy(organisation_id),
-    AttendanceSummary.find({ employee: { $in: ids }, role, month: Number(month), year: Number(year) }).lean(),
-    EMPLOYEE_MODEL_MAP[employeeModel].find({ _id: { $in: ids } }).select("date_of_joining createdAt").lean(),
-  ]);
+  const [structures, workingStatusMap, policy, summaries, employeeDocs] =
+    await Promise.all([
+      SalaryStructure.find({
+        organisation_id,
+        employeeModel,
+        employee: { $in: ids },
+        isActive: true,
+      }).lean(),
+      getWorkingStatusMap(employeeModel, ids),
+      getOrCreatePolicy(organisation_id),
+      AttendanceSummary.find({
+        employee: { $in: ids },
+        role,
+        month: Number(month),
+        year: Number(year),
+      }).lean(),
+      EMPLOYEE_MODEL_MAP[employeeModel]
+        .find({ _id: { $in: ids } })
+        .select("date_of_joining createdAt")
+        .lean(),
+    ]);
 
-  const structureByEmployee = new Map(structures.map((st) => [String(st.employee), st]));
-  const summaryByEmployee = new Map(summaries.map((sm) => [String(sm.employee), sm]));
+  const structureByEmployee = new Map(
+    structures.map((st) => [String(st.employee), st]),
+  );
+  const summaryByEmployee = new Map(
+    summaries.map((sm) => [String(sm.employee), sm]),
+  );
   const employeeDocById = new Map(employeeDocs.map((d) => [String(d._id), d]));
 
-  const [overtimeByEmployee, requestsByEmployee, timesheetAttendanceByEmployee] = await Promise.all([
-    getTimesheetOvertimeByEmployee({ organisation_id, employeeModel, employeeIds: ids, month, year }),
-    getOvertimeRequestsByEmployee({ organisation_id, employeeModel, employeeIds: ids, month, year }),
+  const [
+    overtimeByEmployee,
+    requestsByEmployee,
+    timesheetAttendanceByEmployee,
+  ] = await Promise.all([
+    getTimesheetOvertimeByEmployee({
+      organisation_id,
+      employeeModel,
+      employeeIds: ids,
+      month,
+      year,
+    }),
+    getOvertimeRequestsByEmployee({
+      organisation_id,
+      employeeModel,
+      employeeIds: ids,
+      month,
+      year,
+    }),
     getTimesheetAttendanceByEmployee({
       organisation_id,
       employeeModel,
       employees: structures
         .filter((st) => isTimesheetBasis(st, employeeModel, month, year))
-        .map((st) => ({ id: st.employee, joinDate: getEffectiveJoinDate(employeeDocById.get(String(st.employee))) })),
+        .map((st) => ({
+          id: st.employee,
+          joinDate: getEffectiveJoinDate(
+            employeeDocById.get(String(st.employee)),
+          ),
+        })),
       month,
       year,
       policy,
@@ -1020,20 +1402,37 @@ const regeneratePayrollsForMonth = async ({
     const label = p.employeeSnapshot?.name || key;
 
     if (p.attendance?.manualEntry) {
-      report.skipped.push({ employee: p.employee, name: label, reason: "paid days were typed in by hand" });
+      report.skipped.push({
+        employee: p.employee,
+        name: label,
+        reason: "paid days were typed in by hand",
+      });
       continue;
     }
     const structure = structureByEmployee.get(key);
     if (!structure?.breakup?.monthlyGross) {
-      report.skipped.push({ employee: p.employee, name: label, reason: "no active salary structure" });
+      report.skipped.push({
+        employee: p.employee,
+        name: label,
+        reason: "no active salary structure",
+      });
       continue;
     }
     if ((workingStatusMap.get(key) || "working") !== "working") {
-      report.skipped.push({ employee: p.employee, name: label, reason: "resigned/terminated - settle via FnF" });
+      report.skipped.push({
+        employee: p.employee,
+        name: label,
+        reason: "resigned/terminated - settle via FnF",
+      });
       continue;
     }
 
-    const timesheetBasis = isTimesheetBasis(structure, employeeModel, month, year);
+    const timesheetBasis = isTimesheetBasis(
+      structure,
+      employeeModel,
+      month,
+      year,
+    );
     const attendanceSummary = timesheetBasis
       ? timesheetAttendanceByEmployee.get(key) || null
       : summaryByEmployee.get(key) || null;
@@ -1042,7 +1441,8 @@ const regeneratePayrollsForMonth = async ({
       policy,
       structure,
       overtimeEntry: overtimeByEmployee.get(key),
-      manualOvertime: p.overtimeDetail?.source === "manual" ? p.earnings?.overtime || 0 : 0,
+      manualOvertime:
+        p.overtimeDetail?.source === "manual" ? p.earnings?.overtime || 0 : 0,
       requestEntry: requestsByEmployee.get(key),
       month,
       year,
@@ -1088,7 +1488,13 @@ const regeneratePayrollsForMonth = async ({
     }
 
     report.changed += 1;
-    report.changes.push({ employee: p.employee, name: label, status: p.status, before, after });
+    report.changes.push({
+      employee: p.employee,
+      name: label,
+      status: p.status,
+      before,
+      after,
+    });
 
     ops.push({
       updateOne: {
@@ -1096,7 +1502,11 @@ const regeneratePayrollsForMonth = async ({
         update: { $set: { ...result, overtimeDetail, status: "generated" } },
       },
     });
-    linkJobs.push({ employee: p.employee, payrollId: p._id, requestIds: overtimeDetail.requestIds || [] });
+    linkJobs.push({
+      employee: p.employee,
+      payrollId: p._id,
+      requestIds: overtimeDetail.requestIds || [],
+    });
   }
 
   if (apply && ops.length) {
@@ -1116,7 +1526,6 @@ const regeneratePayrollsForMonth = async ({
   return report;
 };
 
-
 const listPayrolls = async (req, res) => {
   const organisation_id = req.admin.organisation_id;
   const { month, year, employeeModel, status } = req.query;
@@ -1127,8 +1536,9 @@ const listPayrolls = async (req, res) => {
   if (employeeModel) filter.employeeModel = employeeModel;
   if (status) filter.status = status;
 
-  const payrolls = await Payroll.find(filter).sort({ year: -1, month: -1 }).lean();
-
+  const payrolls = await Payroll.find(filter)
+    .sort({ year: -1, month: -1 })
+    .lean();
 
   const organisationSnapshot = await getOrganisationSnapshot(organisation_id);
   for (const p of payrolls) applyOrganisationSnapshot(p, organisationSnapshot);
@@ -1136,13 +1546,18 @@ const listPayrolls = async (req, res) => {
   // Older payrolls (generated before bank details were added to the
   // snapshot) won't have bankName/accountNumber saved — backfill from each
   // employee's current bank details so existing payslips still show them.
-  const needsBankBackfill = payrolls.filter((p) => !p.employeeSnapshot?.bankName || !p.employeeSnapshot?.accountNumber);
+  const needsBankBackfill = payrolls.filter(
+    (p) => !p.employeeSnapshot?.bankName || !p.employeeSnapshot?.accountNumber,
+  );
   if (needsBankBackfill.length) {
     const cache = new Map();
     for (const p of needsBankBackfill) {
       const cacheKey = `${p.employeeModel}:${p.employee}`;
       if (!cache.has(cacheKey)) {
-        cache.set(cacheKey, await getEmployeeSnapshot(p.employeeModel, p.employee));
+        cache.set(
+          cacheKey,
+          await getEmployeeSnapshot(p.employeeModel, p.employee),
+        );
       }
       const { bankName, accountNumber } = cache.get(cacheKey);
       p.employeeSnapshot = {
@@ -1163,20 +1578,45 @@ const getPayslip = async (req, res) => {
   const { employee, month, year } = req.query;
 
   if (!employee || !month || !year)
-    return res.status(400).json({ success: false, message: "employee, month and year are required" });
+    return res
+      .status(400)
+      .json({
+        success: false,
+        message: "employee, month and year are required",
+      });
 
-  const payslip = await Payroll.findOne({ organisation_id, employee, month: Number(month), year: Number(year) }).lean();
-  if (!payslip) return res.status(404).json({ success: false, message: "Payslip not found for this period" });
+  const payslip = await Payroll.findOne({
+    organisation_id,
+    employee,
+    month: Number(month),
+    year: Number(year),
+  }).lean();
+  if (!payslip)
+    return res
+      .status(404)
+      .json({ success: false, message: "Payslip not found for this period" });
 
-
-  applyOrganisationSnapshot(payslip, await getOrganisationSnapshot(organisation_id));
+  applyOrganisationSnapshot(
+    payslip,
+    await getOrganisationSnapshot(organisation_id),
+  );
 
   // Older payslips (generated before bank details were added to the
   // snapshot) won't have bankName/accountNumber saved — backfill from the
   // employee's current bank details so existing payslips still show them.
-  if (!payslip.employeeSnapshot?.bankName && !payslip.employeeSnapshot?.accountNumber) {
-    const { bankName, accountNumber } = await getEmployeeSnapshot(payslip.employeeModel, payslip.employee);
-    payslip.employeeSnapshot = { ...payslip.employeeSnapshot, bankName, accountNumber };
+  if (
+    !payslip.employeeSnapshot?.bankName &&
+    !payslip.employeeSnapshot?.accountNumber
+  ) {
+    const { bankName, accountNumber } = await getEmployeeSnapshot(
+      payslip.employeeModel,
+      payslip.employee,
+    );
+    payslip.employeeSnapshot = {
+      ...payslip.employeeSnapshot,
+      bankName,
+      accountNumber,
+    };
   }
 
   await fixOwnerEmpId([payslip]);
@@ -1188,20 +1628,51 @@ const getPayslip = async (req, res) => {
 // download their OWN payslips — but only once payroll has actually been
 // marked "paid". This is deliberately plan-independent (no restrictPlanFeature
 // gate on its route) so it works on every plan, including Basic.
-const SELF_SERVICE_ROLE_MODEL = { employee: "User", manager: "Manager", admin: "Admin", superadmin: "SuperAdmin" };
+const SELF_SERVICE_ROLE_MODEL = {
+  employee: "User",
+  manager: "Manager",
+  admin: "Admin",
+  superadmin: "SuperAdmin",
+};
 
 const resolveSelfServiceActor = (req) => {
-  if (req.superAdmin) return { actor: req.superAdmin, employeeModel: SELF_SERVICE_ROLE_MODEL.superadmin, organisation_id: req.superAdmin._id };
-  if (req.employee) return { actor: req.employee, employeeModel: SELF_SERVICE_ROLE_MODEL.employee, organisation_id: req.employee.organisation_id };
-  if (req.manager) return { actor: req.manager, employeeModel: SELF_SERVICE_ROLE_MODEL.manager, organisation_id: req.manager.organisation_id };
-  if (req.admin) return { actor: req.admin, employeeModel: SELF_SERVICE_ROLE_MODEL.admin, organisation_id: req.admin.organisation_id };
+  if (req.superAdmin)
+    return {
+      actor: req.superAdmin,
+      employeeModel: SELF_SERVICE_ROLE_MODEL.superadmin,
+      organisation_id: req.superAdmin._id,
+    };
+  if (req.employee)
+    return {
+      actor: req.employee,
+      employeeModel: SELF_SERVICE_ROLE_MODEL.employee,
+      organisation_id: req.employee.organisation_id,
+    };
+  if (req.manager)
+    return {
+      actor: req.manager,
+      employeeModel: SELF_SERVICE_ROLE_MODEL.manager,
+      organisation_id: req.manager.organisation_id,
+    };
+  if (req.admin)
+    return {
+      actor: req.admin,
+      employeeModel: SELF_SERVICE_ROLE_MODEL.admin,
+      organisation_id: req.admin.organisation_id,
+    };
   return null;
 };
 
 const getMyPayslips = async (req, res, next) => {
   try {
     const resolved = resolveSelfServiceActor(req);
-    if (!resolved) return next(Object.assign(new Error("Payslips are not available for this account type."), { statusCode: 403 }));
+    if (!resolved)
+      return next(
+        Object.assign(
+          new Error("Payslips are not available for this account type."),
+          { statusCode: 403 },
+        ),
+      );
 
     const { actor, employeeModel, organisation_id } = resolved;
 
@@ -1214,14 +1685,22 @@ const getMyPayslips = async (req, res, next) => {
     const year = Number(req.query.year);
     const month = Number(req.query.month);
     if (req.query.year && Number.isInteger(year)) filter.year = year;
-    if (req.query.month && Number.isInteger(month) && month >= 1 && month <= 12) filter.month = month;
+    if (req.query.month && Number.isInteger(month) && month >= 1 && month <= 12)
+      filter.month = month;
 
     const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
     const requestedPageSize = Number.parseInt(req.query.pageSize, 10) || 5;
-    const pageSize = [5, 10, 20].includes(requestedPageSize) ? requestedPageSize : 5;
+    const pageSize = [5, 10, 20].includes(requestedPageSize)
+      ? requestedPageSize
+      : 5;
     const [total, years] = await Promise.all([
       Payroll.countDocuments(filter),
-      Payroll.distinct("year", { organisation_id, employee: actor._id, employeeModel, status: "paid" }),
+      Payroll.distinct("year", {
+        organisation_id,
+        employee: actor._id,
+        employeeModel,
+        status: "paid",
+      }),
     ]);
     const totalPages = Math.ceil(total / pageSize);
     const payslips = await Payroll.find(filter)
@@ -1231,13 +1710,23 @@ const getMyPayslips = async (req, res, next) => {
       .lean();
 
     if (payslips.length) {
-      const organisationSnapshot = await getOrganisationSnapshot(organisation_id);
-      const needsEmployeeSnapshot = !payslips[0].employeeSnapshot?.bankName && !payslips[0].employeeSnapshot?.accountNumber;
-      const employeeSnapshot = needsEmployeeSnapshot ? await getEmployeeSnapshot(employeeModel, actor._id) : null;
+      const organisationSnapshot =
+        await getOrganisationSnapshot(organisation_id);
+      const needsEmployeeSnapshot =
+        !payslips[0].employeeSnapshot?.bankName &&
+        !payslips[0].employeeSnapshot?.accountNumber;
+      const employeeSnapshot = needsEmployeeSnapshot
+        ? await getEmployeeSnapshot(employeeModel, actor._id)
+        : null;
 
       for (const p of payslips) {
-        if (organisationSnapshot) applyOrganisationSnapshot(p, organisationSnapshot);
-        if (employeeSnapshot && !p.employeeSnapshot?.bankName && !p.employeeSnapshot?.accountNumber) {
+        if (organisationSnapshot)
+          applyOrganisationSnapshot(p, organisationSnapshot);
+        if (
+          employeeSnapshot &&
+          !p.employeeSnapshot?.bankName &&
+          !p.employeeSnapshot?.accountNumber
+        ) {
           p.employeeSnapshot = { ...p.employeeSnapshot, ...employeeSnapshot };
         }
       }
@@ -1263,7 +1752,12 @@ const updatePayrollStatus = async (req, res) => {
   const { status } = req.body;
 
   if (!["approved", "paid", "on_hold"].includes(status))
-    return res.status(400).json({ success: false, message: "status must be approved, paid or on_hold" });
+    return res
+      .status(400)
+      .json({
+        success: false,
+        message: "status must be approved, paid or on_hold",
+      });
 
   const allowedSourceStatuses = BULK_STATUS_SOURCE_MAP[status] || [];
   const setFields = { status };
@@ -1276,11 +1770,17 @@ const updatePayrollStatus = async (req, res) => {
   const payroll = await Payroll.findOneAndUpdate(
     { _id: id, organisation_id, status: { $in: allowedSourceStatuses } },
     { $set: setFields },
-    { new: true }
+    { new: true },
   );
   if (!payroll) {
-    const existing = await Payroll.findOne({ _id: id, organisation_id }, { status: 1 }).lean();
-    if (!existing) return res.status(404).json({ success: false, message: "Payroll not found" });
+    const existing = await Payroll.findOne(
+      { _id: id, organisation_id },
+      { status: 1 },
+    ).lean();
+    if (!existing)
+      return res
+        .status(404)
+        .json({ success: false, message: "Payroll not found" });
     return res.status(400).json({
       success: false,
       message: `Cannot mark ${existing.status} payroll as ${status.replace("_", " ")}`,
@@ -1290,18 +1790,23 @@ const updatePayrollStatus = async (req, res) => {
   res.status(200).json({ success: true, payroll });
 };
 
-
-
-
 const deletePayroll = async (req, res) => {
   const organisation_id = req.admin.organisation_id;
   const { id } = req.params;
 
   const payroll = await Payroll.findOne({ _id: id, organisation_id });
-  if (!payroll) return res.status(404).json({ success: false, message: "Payroll not found" });
+  if (!payroll)
+    return res
+      .status(404)
+      .json({ success: false, message: "Payroll not found" });
 
   if (payroll.status !== "generated")
-    return res.status(400).json({ success: false, message: "Only payroll records in generated state can be deleted" });
+    return res
+      .status(400)
+      .json({
+        success: false,
+        message: "Only payroll records in generated state can be deleted",
+      });
 
   await Payroll.deleteOne({ _id: id, organisation_id });
 
@@ -1319,10 +1824,17 @@ const bulkUpdatePayrollStatus = async (req, res) => {
   const { ids, status } = req.body;
 
   if (!Array.isArray(ids) || ids.length === 0)
-    return res.status(400).json({ success: false, message: "ids must be a non-empty array" });
+    return res
+      .status(400)
+      .json({ success: false, message: "ids must be a non-empty array" });
 
   if (!["approved", "paid", "on_hold"].includes(status))
-    return res.status(400).json({ success: false, message: "status must be approved, paid or on_hold" });
+    return res
+      .status(400)
+      .json({
+        success: false,
+        message: "status must be approved, paid or on_hold",
+      });
 
   const allowedSourceStatuses = BULK_STATUS_SOURCE_MAP[status] || [];
   const setFields = { status };
@@ -1333,14 +1845,18 @@ const bulkUpdatePayrollStatus = async (req, res) => {
   if (status === "paid") setFields.paidOn = new Date();
 
   const eligible = await Payroll.find(
-    { _id: { $in: ids }, organisation_id, status: { $in: allowedSourceStatuses } },
-    { _id: 1 }
+    {
+      _id: { $in: ids },
+      organisation_id,
+      status: { $in: allowedSourceStatuses },
+    },
+    { _id: 1 },
   ).lean();
   const eligibleIds = eligible.map((row) => row._id);
 
   const result = await Payroll.updateMany(
     { _id: { $in: eligibleIds }, organisation_id },
-    { $set: setFields }
+    { $set: setFields },
   );
 
   res.status(200).json({
@@ -1356,15 +1872,20 @@ const bulkDeletePayroll = async (req, res) => {
   const { ids } = req.body;
 
   if (!Array.isArray(ids) || ids.length === 0)
-    return res.status(400).json({ success: false, message: "ids must be a non-empty array" });
+    return res
+      .status(400)
+      .json({ success: false, message: "ids must be a non-empty array" });
 
   const deletable = await Payroll.find(
     { _id: { $in: ids }, organisation_id, status: "generated" },
-    { _id: 1 }
+    { _id: 1 },
   ).lean();
   const deletableIds = deletable.map((d) => d._id);
 
-  const result = await Payroll.deleteMany({ _id: { $in: deletableIds }, organisation_id });
+  const result = await Payroll.deleteMany({
+    _id: { $in: deletableIds },
+    organisation_id,
+  });
 
   res.status(200).json({
     success: true,

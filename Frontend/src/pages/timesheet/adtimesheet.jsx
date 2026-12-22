@@ -5,6 +5,7 @@ import React, {
   useRef,
   useMemo,
 } from "react";
+import ApprovedHistory from "./ApprovedHistory";
 import { OffDayTag, OffDayNotice, isOffDay } from "./OffDayTag";
 import {
   TimesheetTrackerDropdown,
@@ -1733,7 +1734,7 @@ function SheetDetailModal({ person, onClose }) {
                 </span>
                 <span className="flex items-center gap-1.5 flex-wrap justify-end">
                   <Badge status={ts.status} />
-                  <TimesheetTrackerDropdown timesheet={ts} showLabel={false} />
+                  <TimesheetTrackerDropdown timesheet={ts} />
                 </span>
               </div>
               <div className="flex items-center gap-4 flex-wrap text-[11px]">
@@ -3448,6 +3449,7 @@ export default function AdminTimesheet() {
                   ))}
                 </div>
               )}
+              <ApprovedHistory />
             </div>
           )}
 
@@ -3821,6 +3823,7 @@ export default function AdminTimesheet() {
                         </div>
                         <div className="flex gap-1.5 flex-wrap items-center">
                           <Badge status={ts.status} />
+                          <TimesheetTrackerDropdown timesheet={ts} />
                           <Chip color="brand">
                             {fmtDuration(ts.total_minutes)}
                           </Chip>

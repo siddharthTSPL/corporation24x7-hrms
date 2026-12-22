@@ -1,10 +1,25 @@
 const mongoose = require("mongoose");
 const TimeLog = require("../Models/Timelog.model");
 const TSJob = require("../Models/Tsjob.model");
-const { resolveActor, resolveOrgId, httpError } = require("../utils/heirarchy.utils");
-const { parseISTDateOnly, endOfISTDay, toISTKey } = require("../utils/Istdate.utils");
-const { resolveEmployeeShift, getShiftDurationMinutes } = require("../utils/shift.utils");
-const { classifyNonWorkingDay, getWeekOffMapForRange, getDayTypeMapForRange } = require("../automatic/weekoffcalendar");
+const {
+  resolveActor,
+  resolveOrgId,
+  httpError,
+} = require("../utils/heirarchy.utils");
+const {
+  parseISTDateOnly,
+  endOfISTDay,
+  toISTKey,
+} = require("../utils/Istdate.utils");
+const {
+  resolveEmployeeShift,
+  getShiftDurationMinutes,
+} = require("../utils/shift.utils");
+const {
+  classifyNonWorkingDay,
+  getWeekOffMapForRange,
+  getDayTypeMapForRange,
+} = require("../automatic/weekoffcalendar");
 
 // ─── overtime helpers ────────────────────────────────────────────────────────
 // A job can set its own per-day working-hour cap (max_hours_per_day). If it
@@ -43,7 +58,12 @@ const resolveDailyLimitMinutes = (jobDoc) => {
 // "unconfigured" (rotational week-off policy with no schedule set for that
 // week yet - treated like a working day so nothing is silently miscounted).
 const resolveDayType = async (logDate, organisation_id, actor) => {
-  const result = await classifyNonWorkingDay(logDate, organisation_id, actor.id, actor.model);
+  const result = await classifyNonWorkingDay(
+    logDate,
+    organisation_id,
+    actor.id,
+    actor.model,
+  );
   if (result.type === "holiday") return "holiday";
   if (result.type === "week_off") return "week_off";
   if (result.type === "unconfigured") return "unconfigured";
@@ -55,7 +75,12 @@ const resolveDayType = async (logDate, organisation_id, actor) => {
 // boundary defined by limitMinutes. On a week-off/holiday day (dayType
 // !== "working"/"unconfigured") there is no regular allowance at all - the
 // whole entry is overtime, regardless of the cap.
-const splitRegularOvertime = (existingMinutes, entryMinutes, limitMinutes, dayType = "working") => {
+const splitRegularOvertime = (
+  existingMinutes,
+  entryMinutes,
+  limitMinutes,
+  dayType = "working",
+) => {
   if (dayType === "week_off" || dayType === "holiday") {
     return { regular: 0, overtime: entryMinutes };
   }
@@ -69,7 +94,10 @@ const splitRegularOvertime = (existingMinutes, entryMinutes, limitMinutes, dayTy
   if (entryMinutes <= remainingRegular) {
     return { regular: entryMinutes, overtime: 0 };
   }
-  return { regular: remainingRegular, overtime: entryMinutes - remainingRegular };
+  return {
+    regular: remainingRegular,
+    overtime: entryMinutes - remainingRegular,
+  };
 };
 
 // Re-splits regular/overtime minutes for EVERY log an actor has on a given
@@ -80,7 +108,13 @@ const splitRegularOvertime = (existingMinutes, entryMinutes, limitMinutes, dayTy
 // could drift from what the current set of entries actually adds up to.
 // Called after any create/edit/delete so the whole day is always internally
 // consistent again.
-const recomputeDayOvertimeSplit = async ({ organisation_id, actor, dayStart, dayEnd, dayType }) => {
+const recomputeDayOvertimeSplit = async ({
+  organisation_id,
+  actor,
+  dayStart,
+  dayEnd,
+  dayType,
+}) => {
   const logs = await TimeLog.find({
     organisation_id,
     logged_by: actor.id,
@@ -95,12 +129,12 @@ const recomputeDayOvertimeSplit = async ({ organisation_id, actor, dayStart, day
   for (const log of logs) {
     const limitMinutes = log.job
       ? resolveDailyLimitMinutes(log.job)
-      : log.daily_limit_minutes_at_log ?? DEFAULT_DAILY_LIMIT_MINUTES;
+      : (log.daily_limit_minutes_at_log ?? DEFAULT_DAILY_LIMIT_MINUTES);
     const { regular, overtime } = splitRegularOvertime(
       runningMinutes,
       log.duration_minutes,
       limitMinutes,
-      dayType
+      dayType,
     );
     runningMinutes += log.duration_minutes;
 
@@ -118,7 +152,13 @@ const recomputeDayOvertimeSplit = async ({ organisation_id, actor, dayStart, day
   }
 };
 
-const getExistingDayMinutes = async ({ organisation_id, actor, dayStart, dayEnd, excludeLogId }) => {
+const getExistingDayMinutes = async ({
+  organisation_id,
+  actor,
+  dayStart,
+  dayEnd,
+  excludeLogId,
+}) => {
   const match = {
     organisation_id,
     logged_by: actor.id,
@@ -135,9 +175,18 @@ const getExistingDayMinutes = async ({ organisation_id, actor, dayStart, dayEnd,
   return agg[0]?.total || 0;
 };
 
-const buildOvertimeWarning = ({ overtime, entryMinutes, dailyLimitMinutes, usedJobCap, dayType }) => {
+const buildOvertimeWarning = ({
+  overtime,
+  entryMinutes,
+  dailyLimitMinutes,
+  usedJobCap,
+  dayType,
+}) => {
   if (overtime <= 0) return null;
-  const scope = overtime === entryMinutes ? "This entire entry is" : `${overtime} minute(s) of this entry are`;
+  const scope =
+    overtime === entryMinutes
+      ? "This entire entry is"
+      : `${overtime} minute(s) of this entry are`;
 
   if (dayType === "week_off") {
     return `This is a week-off day (weekend), so no regular working hours apply here. ${scope} recorded as overtime. Whether overtime is paid out is at the company's discretion.`;
@@ -146,7 +195,9 @@ const buildOvertimeWarning = ({ overtime, entryMinutes, dailyLimitMinutes, usedJ
     return `This date is marked as a company holiday, so no regular working hours apply here. ${scope} recorded as overtime. Whether overtime is paid out is at the company's discretion.`;
   }
 
-  const limitHoursLabel = dailyLimitMinutes ? (dailyLimitMinutes / 60).toFixed(1) : "?";
+  const limitHoursLabel = dailyLimitMinutes
+    ? (dailyLimitMinutes / 60).toFixed(1)
+    : "?";
   const source = usedJobCap ? "for this job" : "(default 9h/day)";
   return `Today's logged time has crossed the ${limitHoursLabel}h working-hour limit ${source}. ${scope} recorded as overtime. Whether overtime is paid out is at the company's discretion.`;
 };
@@ -203,7 +254,7 @@ const logTime = async (req, res, next) => {
 
   if (!job || !log_date || !duration_minutes) {
     return next(
-      httpError("job, log_date, and duration_minutes are required", 400)
+      httpError("job, log_date, and duration_minutes are required", 400),
     );
   }
 
@@ -212,9 +263,7 @@ const logTime = async (req, res, next) => {
   }
 
   if (duration_minutes <= 0 || duration_minutes > 1440) {
-    return next(
-      httpError("duration_minutes must be between 1 and 1440", 400)
-    );
+    return next(httpError("duration_minutes must be between 1 and 1440", 400));
   }
 
   // Holiday / week-off: no time entry allowed. These days are automatically
@@ -223,10 +272,15 @@ const logTime = async (req, res, next) => {
     parseISTDateOnly(log_date),
     organisation_id,
     actor.id,
-    actor.model
+    actor.model,
   );
-  if (requestedDayStatus.type === "holiday" || requestedDayStatus.type === "week_off") {
-    return next(httpError(offDayBlockMessage(requestedDayStatus, log_date), 400));
+  if (
+    requestedDayStatus.type === "holiday" ||
+    requestedDayStatus.type === "week_off"
+  ) {
+    return next(
+      httpError(offDayBlockMessage(requestedDayStatus, log_date), 400),
+    );
   }
 
   const jobDoc = await TSJob.findOne({ _id: job, organisation_id });
@@ -237,11 +291,10 @@ const logTime = async (req, res, next) => {
     jobDoc.assigned_to_model === actor.model;
   if (!isAssignee)
     return next(
-      httpError("You can only log time against jobs assigned to you", 403)
+      httpError("You can only log time against jobs assigned to you", 403),
     );
 
-  const isBillable =
-    billable !== undefined ? !!billable : jobDoc.billable;
+  const isBillable = billable !== undefined ? !!billable : jobDoc.billable;
 
   // Auto-move job out of "not_started" the moment work is actually logged against it
   if (jobDoc.status === "not_started") {
@@ -273,7 +326,7 @@ const logTime = async (req, res, next) => {
     existingMinutes,
     duration_minutes,
     dailyLimitMinutes,
-    dayType
+    dayType,
   );
 
   const timeLog = await TimeLog.create({
@@ -306,7 +359,9 @@ const logTime = async (req, res, next) => {
     dayType,
   });
 
-  res.status(201).json({ success: true, message: "Time logged", timeLog, warning, dayType });
+  res
+    .status(201)
+    .json({ success: true, message: "Time logged", timeLog, warning, dayType });
 };
 
 const getMyDayLog = async (req, res, next) => {
@@ -330,10 +385,25 @@ const getMyDayLog = async (req, res, next) => {
     .lean();
 
   const totalMinutes = logs.reduce((sum, l) => sum + l.duration_minutes, 0);
-  const workingMinutes = logs.reduce((sum, l) => sum + (l.regular_minutes ?? l.duration_minutes), 0);
-  const overtimeMinutes = logs.reduce((sum, l) => sum + (l.overtime_minutes || 0), 0);
+  const workingMinutes = logs.reduce(
+    (sum, l) => sum + (l.regular_minutes ?? l.duration_minutes),
+    0,
+  );
+  const overtimeMinutes = logs.reduce(
+    (sum, l) => sum + (l.overtime_minutes || 0),
+    0,
+  );
 
-  res.status(200).json({ success: true, date, totalMinutes, workingMinutes, overtimeMinutes, logs });
+  res
+    .status(200)
+    .json({
+      success: true,
+      date,
+      totalMinutes,
+      workingMinutes,
+      overtimeMinutes,
+      logs,
+    });
 };
 
 const getMyWeekLog = async (req, res, next) => {
@@ -369,17 +439,23 @@ const getMyWeekLog = async (req, res, next) => {
     const to = new Date(from.getTime() + 24 * 60 * 60 * 1000);
     const key = toISTKey(from);
     dayKeys.push({ key, from, to });
-    dayBuckets[key] = { totalMinutes: 0, workingMinutes: 0, overtimeMinutes: 0, logs: [] };
+    dayBuckets[key] = {
+      totalMinutes: 0,
+      workingMinutes: 0,
+      overtimeMinutes: 0,
+      logs: [],
+    };
   }
 
   for (const log of logs) {
     const logTime = new Date(log.log_date).getTime();
     const bucket = dayKeys.find(
-      (d) => logTime >= d.from.getTime() && logTime < d.to.getTime()
+      (d) => logTime >= d.from.getTime() && logTime < d.to.getTime(),
     );
     if (!bucket) continue;
     dayBuckets[bucket.key].totalMinutes += log.duration_minutes;
-    dayBuckets[bucket.key].workingMinutes += log.regular_minutes ?? log.duration_minutes;
+    dayBuckets[bucket.key].workingMinutes +=
+      log.regular_minutes ?? log.duration_minutes;
     dayBuckets[bucket.key].overtimeMinutes += log.overtime_minutes || 0;
     dayBuckets[bucket.key].logs.push(log);
   }
@@ -390,7 +466,13 @@ const getMyWeekLog = async (req, res, next) => {
   // "Off" instead of an empty loggable cell, and know only the working
   // days count toward the weekly regular-hours allowance.
   const weekEnd = new Date(end.getTime() - 24 * 60 * 60 * 1000);
-  const dayTypeMap = await getDayTypeMapForRange(start, weekEnd, organisation_id, actor.id, actor.model);
+  const dayTypeMap = await getDayTypeMapForRange(
+    start,
+    weekEnd,
+    organisation_id,
+    actor.id,
+    actor.model,
+  );
   let workingDaysCount = 0;
   dayKeys.forEach(({ key }) => {
     const info = dayTypeMap.get(key);
@@ -398,20 +480,33 @@ const getMyWeekLog = async (req, res, next) => {
     const isOff = dayType === "week_off" || dayType === "holiday";
     dayBuckets[key].dayType = dayType;
     dayBuckets[key].isOff = isOff;
-    dayBuckets[key].dayLabel = dayType === "holiday" ? "Holiday" : dayType === "week_off" ? "Week Off" : null;
-    dayBuckets[key].holidayName = dayType === "holiday" ? info?.name || null : null;
+    dayBuckets[key].dayLabel =
+      dayType === "holiday"
+        ? "Holiday"
+        : dayType === "week_off"
+          ? "Week Off"
+          : null;
+    dayBuckets[key].holidayName =
+      dayType === "holiday" ? info?.name || null : null;
     dayBuckets[key].paid = isOff;
     if (!isOff) workingDaysCount += 1;
   });
 
   const totalMinutes = logs.reduce((sum, l) => sum + l.duration_minutes, 0);
-  const totalWorkingMinutes = logs.reduce((sum, l) => sum + (l.regular_minutes ?? l.duration_minutes), 0);
-  const totalOvertimeMinutes = logs.reduce((sum, l) => sum + (l.overtime_minutes || 0), 0);
+  const totalWorkingMinutes = logs.reduce(
+    (sum, l) => sum + (l.regular_minutes ?? l.duration_minutes),
+    0,
+  );
+  const totalOvertimeMinutes = logs.reduce(
+    (sum, l) => sum + (l.overtime_minutes || 0),
+    0,
+  );
   // Reference weekly billable cap using the 9h/day default x working days
   // in this week (e.g. 9h x 5 working days = 45h). Jobs with their own
   // max_hours_per_day still apply their own cap per entry - this total is
   // a default-based reference figure for the week's summary.
-  const weeklyBillableCapMinutes = workingDaysCount * DEFAULT_DAILY_LIMIT_MINUTES;
+  const weeklyBillableCapMinutes =
+    workingDaysCount * DEFAULT_DAILY_LIMIT_MINUTES;
 
   res.status(200).json({
     success: true,
@@ -434,7 +529,12 @@ const getMyDayStatus = async (req, res, next) => {
   const dateKey = req.query.date || toISTKey(new Date());
   const date = parseISTDateOnly(dateKey);
 
-  const result = await classifyNonWorkingDay(date, organisation_id, actor.id, actor.model);
+  const result = await classifyNonWorkingDay(
+    date,
+    organisation_id,
+    actor.id,
+    actor.model,
+  );
   const dayType = result.type || "working";
   const isOff = dayType === "holiday" || dayType === "week_off";
 
@@ -443,7 +543,12 @@ const getMyDayStatus = async (req, res, next) => {
     date: dateKey,
     dayType,
     isOff,
-    dayLabel: dayType === "holiday" ? "Holiday" : dayType === "week_off" ? "Week Off" : null,
+    dayLabel:
+      dayType === "holiday"
+        ? "Holiday"
+        : dayType === "week_off"
+          ? "Week Off"
+          : null,
     holidayName: dayType === "holiday" ? result.name || null : null,
     paid: isOff,
     canLog: !isOff,
@@ -467,7 +572,7 @@ const updateTimeLog = async (req, res, next) => {
 
   if (timeLog.status === "approved") {
     return next(
-      httpError("Cannot edit a time log that has already been approved", 400)
+      httpError("Cannot edit a time log that has already been approved", 400),
     );
   }
 
@@ -477,8 +582,8 @@ const updateTimeLog = async (req, res, next) => {
     return next(
       httpError(
         "Cannot edit a time log that has been submitted. Recall the timesheet first.",
-        400
-      )
+        400,
+      ),
     );
   }
 
@@ -490,7 +595,7 @@ const updateTimeLog = async (req, res, next) => {
   ) {
     if (duration_minutes <= 0 || duration_minutes > 1440) {
       return next(
-        httpError("duration_minutes must be between 1 and 1440", 400)
+        httpError("duration_minutes must be between 1 and 1440", 400),
       );
     }
 
@@ -513,7 +618,13 @@ const updateTimeLog = async (req, res, next) => {
 
     // Re-split the whole day (not just this entry) so every sibling log's
     // regular/overtime numbers stay consistent with the current set of entries.
-    await recomputeDayOvertimeSplit({ organisation_id, actor, dayStart, dayEnd, dayType });
+    await recomputeDayOvertimeSplit({
+      organisation_id,
+      actor,
+      dayStart,
+      dayEnd,
+      dayType,
+    });
 
     const refreshed = await TimeLog.findById(timeLog._id);
     timeLog.regular_minutes = refreshed.regular_minutes;
@@ -556,17 +667,25 @@ const deleteTimeLog = async (req, res, next) => {
 
   if (timeLog.status !== "draft") {
     return next(
-      httpError("Cannot delete a time log that has been submitted", 400)
+      httpError("Cannot delete a time log that has been submitted", 400),
     );
   }
 
   const jobId = timeLog.job;
   const dayStart = timeLog.log_date;
   const dayEnd = endOfISTDay(dayStart);
-  const dayType = timeLog.day_type || (await resolveDayType(dayStart, organisation_id, actor));
+  const dayType =
+    timeLog.day_type ||
+    (await resolveDayType(dayStart, organisation_id, actor));
   await timeLog.deleteOne();
   await recomputeJobHours(jobId);
-  await recomputeDayOvertimeSplit({ organisation_id, actor, dayStart, dayEnd, dayType });
+  await recomputeDayOvertimeSplit({
+    organisation_id,
+    actor,
+    dayStart,
+    dayEnd,
+    dayType,
+  });
 
   res.status(200).json({ success: true, message: "Time log deleted" });
 };
@@ -574,8 +693,14 @@ const deleteTimeLog = async (req, res, next) => {
 const getJobTimeLogs = async (req, res, next) => {
   const organisation_id = resolveOrgId(req);
   const { jobId } = req.params;
+  const actor = resolveActor(req);
 
-  const logs = await TimeLog.find({ organisation_id, job: jobId })
+  // Drafts are visible only to the person who logged them.
+  const logs = await TimeLog.find({
+    organisation_id,
+    job: jobId,
+    $or: [{ status: { $ne: "draft" } }, { logged_by: actor.id }],
+  })
     .populate("logged_by", "f_name l_name")
     .sort({ log_date: -1 })
     .lean();
@@ -612,7 +737,9 @@ const getAllTimeLogs = async (req, res, next) => {
 
   const totalMinutes = logs.reduce((s, l) => s + l.duration_minutes, 0);
 
-  res.status(200).json({ success: true, count: logs.length, totalMinutes, logs });
+  res
+    .status(200)
+    .json({ success: true, count: logs.length, totalMinutes, logs });
 };
 
 module.exports = {

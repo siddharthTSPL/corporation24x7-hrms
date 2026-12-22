@@ -210,6 +210,11 @@ export const getPendingApprovals = async () => {
   return res.data;
 };
 
+export const getApprovedByMe = async () => {
+  const res = await api.get("timesheet/timesheets/approved-by-me");
+  return res.data;
+};
+
 // Body: { timesheetId, remarks? }
 export const approveTimesheet = async (data) => {
   const res = await api.post("timesheet/timesheets/approve", data);

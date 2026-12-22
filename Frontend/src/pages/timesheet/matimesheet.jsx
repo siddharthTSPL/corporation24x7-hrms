@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
+import ApprovedHistory from "./ApprovedHistory";
 import { OffDayTag, OffDayNotice, isOffDay } from "./OffDayTag";
 import {
   TimesheetTrackerDropdown,
@@ -1367,6 +1368,13 @@ export default function ManagerTimesheet() {
     [weekStart],
   );
 
+  // Time Sheet Report: move the selected week back (-1) or forward (+1)
+  const shiftReportWeek = (dir) => {
+    const d = new Date(reportWeek || getMonday());
+    d.setUTCDate(d.getUTCDate() + dir * 7);
+    setReportWeek(d.toISOString().slice(0, 10));
+  };
+
   const handleLogTime = () => {
     if (!logForm.job || !logForm.duration_minutes) return;
     logTime.mutate(
@@ -2152,6 +2160,7 @@ export default function ManagerTimesheet() {
                 </div>
               ))
             )}
+            <ApprovedHistory />
           </div>
         )}
 
@@ -2343,10 +2352,7 @@ export default function ManagerTimesheet() {
                               Week of {fmtDate(ts.week_start)}
                             </span>
                             <StatusBadge status={ts.status} />
-                            <TimesheetTrackerDropdown
-                              timesheet={ts}
-                              showLabel={false}
-                            />
+                            <TimesheetTrackerDropdown timesheet={ts} />
                           </div>
                           <div className="flex gap-3 text-[12px] flex-wrap">
                             <span className="font-semibold text-[#730042]">
@@ -2408,7 +2414,7 @@ export default function ManagerTimesheet() {
                 </div>
                 <p className="text-xs text-gray-400 mt-1 mb-0">
                   {reportRows.length} row{reportRows.length === 1 ? "" : "s"} ·
-                  Week of {fmtDate(reportWeek)} · your team only
+                  your team only
                   {reportLoading && " · refreshing…"}
                 </p>
               </div>
@@ -2437,13 +2443,30 @@ export default function ManagerTimesheet() {
                     Weekend
                   </button>
                 </div>
-                <span className="text-xs text-gray-400 shrink-0">Week of</span>
-                <input
-                  type="date"
-                  value={reportWeek}
-                  onChange={(e) => setReportWeek(e.target.value)}
-                  className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-1.5 min-h-[36px] text-xs text-gray-900 outline-none w-full sm:w-auto"
-                />
+                <div className="flex items-center gap-1 bg-white border border-gray-300 rounded-lg px-1 min-h-[38px] shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => shiftReportWeek(-1)}
+                    aria-label="Previous week"
+                    className="bg-transparent border-none cursor-pointer text-gray-500 hover:text-gray-900 text-[16px] px-2 self-stretch"
+                  >
+                    ‹
+                  </button>
+                  <span className="text-[13px] font-medium text-gray-800 whitespace-nowrap">
+                    {fmtShort(getMonday(reportWeek))} –{" "}
+                    {fmtShort(
+                      new Date(getMonday(reportWeek)).getTime() + 6 * 86400000,
+                    )}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => shiftReportWeek(1)}
+                    aria-label="Next week"
+                    className="bg-transparent border-none cursor-pointer text-gray-500 hover:text-gray-900 text-[16px] px-2 self-stretch"
+                  >
+                    ›
+                  </button>
+                </div>
                 <Btn
                   size="sm"
                   variant="ghost"

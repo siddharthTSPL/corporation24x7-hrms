@@ -1,4 +1,5 @@
 const Timesheet = require("../Models/Timesheet.model");
+const Notification = require("../Models/Notification.model");
 const TimeLog = require("../Models/Timelog.model");
 const Manager = require("../Models/manager.model");
 const {
@@ -471,6 +472,24 @@ const getPendingApprovals = async (req, res, next) => {
 // ─── approveTimesheet ─────────────────────────────────────────────────────────
 // Manager (or current approver) approval is final — no forwarding to Admin.
 
+// Timesheets that the logged-in person approved earlier, newest first.
+const getApprovedByMe = async (req, res) => {
+  const actor = resolveActor(req);
+  const timesheets = await Timesheet.find({
+    organisation_id: resolveOrgId(req),
+    status: "approved",
+    approved_by: actor.id,
+    approved_by_model: actor.model,
+  })
+    .populate("owner", "f_name l_name work_email")
+    .sort({ week_start: -1 })
+    .limit(100)
+    .lean();
+
+  await withActorNames(timesheets);
+  res.status(200).json({ success: true, count: timesheets.length, timesheets });
+};
+
 const approveTimesheet = async (req, res, next) => {
   const actor = resolveActor(req);
   const organisation_id = resolveOrgId(req);
@@ -682,6 +701,12 @@ const recallTimesheet = async (req, res, next) => {
   timesheet.handlerChain = [];
   await timesheet.save();
 
+  // It is a draft again, so remove the "please approve" notifications.
+  await Notification.deleteMany({
+    "meta.timesheetId": timesheet._id,
+    "meta.event": { $in: ["submitted", "forwarded", "escalated"] },
+  });
+
   await TimeLog.updateMany(
     { timesheet: timesheet._id },
     { $set: { status: "draft", timesheet: null } },
@@ -744,13 +769,14 @@ const EMPLOYEE_MODELS = { User, Manager, Admin };
 // belong to, so resolving a display name means a best-effort lookup across
 // all three actor collections (cached per report run to avoid repeat queries).
 const resolveActorName = async (id, model, cache) => {
-  if (!id || !model) return null;
+  if (!id) return null;
 
   if (model === "SuperAdmin") return "Super Admin";
 
   const Model = EMPLOYEE_MODELS[model];
 
-  if (!Model) return null;
+  // Older timesheets may not store the approver's model: search all of them.
+  if (!Model) return (await resolveHistoryActor(id)).name;
 
   const key = `${model}:${id.toString()}`;
 
@@ -821,14 +847,12 @@ const getTimesheetDetailedReport = async (req, res, next) => {
     });
     teamIds = reports.map((r) => r.id.toString());
     if (!teamIds.length) {
-      return res
-        .status(200)
-        .json({
-          success: true,
-          range: { start: null, end: null },
-          count: 0,
-          rows: [],
-        });
+      return res.status(200).json({
+        success: true,
+        range: { start: null, end: null },
+        count: 0,
+        rows: [],
+      });
     }
   }
 
@@ -859,6 +883,9 @@ const getTimesheetDetailedReport = async (req, res, next) => {
   if (job_id) logFilter.job = job_id;
   if (project_id) logFilter.project = project_id;
   if (billable !== undefined) logFilter.billable = billable === "true";
+
+  // A manager must not see a team member's draft (unsubmitted) entries.
+  if (actor.model === "Manager") logFilter.status = { $ne: "draft" };
 
   let logs = await TimeLog.find(logFilter)
     .populate({
@@ -1053,6 +1080,7 @@ const getTimesheetDetailedReport = async (req, res, next) => {
 };
 
 module.exports = {
+  getApprovedByMe,
   submitTimesheet,
   getMyTimesheets,
   getPendingApprovals,

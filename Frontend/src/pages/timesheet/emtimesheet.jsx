@@ -1677,10 +1677,7 @@ export default function EmployeeTimesheet() {
                             Week of {fmtDate(ts.week_start)}
                           </span>
                           <StatusBadge status={ts.status} />
-                          <TimesheetTrackerDropdown
-                            timesheet={ts}
-                            showLabel={false}
-                          />
+                          <TimesheetTrackerDropdown timesheet={ts} />
                         </div>
                         <div className="flex items-center gap-3 text-[12px] text-gray-500 flex-wrap">
                           <span className="font-semibold text-[#730042]">
