@@ -1,5 +1,3 @@
-import Regularization from "./pages/Regularization";
-import ServiceRequests from "./pages/ServiceRequests";
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from "react-router-dom";
 import { lazy, Suspense, useEffect } from "react";
 import { useAuth } from "./auth/store/getmeauth/getmeauth";
@@ -542,8 +540,6 @@ function App() {
             <Route path="/self-service"   element={<ProtectedRoute permission="navigation.can_view_self_service"><SelfServicePortal /></ProtectedRoute>} />
             <Route path="/my-policies"    element={<ProtectedRoute permission="navigation.can_view_policies"><MyPolicies /></ProtectedRoute>} />
             <Route path="/overtime"       element={<Overtime />} />
-            <Route path="/regularization/:role" element={<ProtectedRoute planFeature="regularization"><Regularization /></ProtectedRoute>} />
-            <Route path="/requests" element={<ServiceRequests />} />
             {/* Meetings moved to TorchX Peple. Old links/bookmarks/notifications land there. */}
             <Route path="/meetings"       element={<ExternalRedirect to="/peple/meetings" />} />
             <Route path="/meetings/:id"   element={<ExternalRedirect to="/peple/meetings" />} />

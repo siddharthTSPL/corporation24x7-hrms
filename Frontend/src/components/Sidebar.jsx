@@ -67,8 +67,6 @@ const superAdminMenu = [
   { name: "Payroll",       path: "/superadmin-payroll",       icon: <FaFileInvoiceDollar />, blurb: "Oversee payroll runs across every organisation." },
   { name: "Reports & Analytics", path: "/reports", icon: <FaChartBar />, blurb: "Generate HR, attendance, leave, payroll, timesheet and expense reports and export them to Excel.", permissionGroup: ["reports.can_view_reports"] },
   { name: "Reimbursements", path: "/superadmin-reimbursement", icon: <FaFileSignature />, blurb: "Review reimbursement claims raised by admins, and see every claim org-wide." },
-  { name: "Regularization", path: "/regularization/superadmin", icon: <FaCalendarAlt />, blurb: "Approve attendance corrections sent to you.", planFeature: "regularization" },
-  { name: "Requests", path: "/requests", icon: <FaConciergeBell />, blurb: "Approve asset and document requests." },
   { name: "Overtime", path: "/overtime", icon: <FaBusinessTime />, blurb: "Review overtime requests from your team and send approved hours to payroll." },
   { name: "Recruitment", path: "/superadmin-recruitment", icon: <FaUsersCog />, blurb: "Review hiring requisitions, manage candidates and interviews, and approve offer letters.", planFeature: "recruitment" },
   { name: "TorchX Voice",   path: "/superadmin-complaints",    icon: <FaShieldAlt />, blurb: "Handle support tickets raised by admins, managers, and employees.", planFeature: "tickets" },
@@ -114,8 +112,6 @@ const adminMenu = [
   { name: "Field Operations", path: "/field-operations", icon: <FaMapMarkedAlt />, blurb: "Create field teams and monitor live duty locations and visits.", fieldGate: "admin" },
   { name: "Contractors", path: "/contractors", icon: <FaUserTie />, blurb: "Manage contractor contracts, e-signatures, onboarding, invoices and payouts." },
   { name: "Training", path: "/training-admin", icon: <FaClipboardCheck />, blurb: "Assign training, manage stages and approve completion." },
-  { name: "Regularization", path: "/regularization/admin", icon: <FaCalendarAlt />, blurb: "Correct missed or wrong punches and track approvals.", planFeature: "regularization" },
-  { name: "Requests", path: "/requests", icon: <FaConciergeBell />, blurb: "On-duty, asset and document requests." },
 ];
 
 const managerMenu = [
@@ -144,8 +140,6 @@ const managerMenu = [
   { name: "Field Operations", path: "/field-operations", icon: <FaMapMarkedAlt />, blurb: "Monitor live locations, visits, and progress for your assigned field teams.", fieldGate: "manager", permissionGroup: ["navigation.can_view_field_operations"] },
   { name: "Contractor Invoices", path: "/contractor-invoices", icon: <FaFileInvoiceDollar />, blurb: "Approve invoices raised by contractors on your team." },
   { name: "Training", path: "/training", icon: <FaClipboardCheck />, blurb: "Manage sessions for training assignments where you are the trainer." },
-  { name: "Regularization", path: "/regularization/manager", icon: <FaCalendarAlt />, blurb: "Correct missed or wrong punches and track approvals.", planFeature: "regularization" },
-  { name: "Requests", path: "/requests", icon: <FaConciergeBell />, blurb: "On-duty, asset and document requests." },
 ];
 
 const employeeMenu = [
@@ -179,8 +173,6 @@ const employeeMenu = [
   { name: "Contractors", path: "/contractors", icon: <FaUserTie />, blurb: "Manage contractor contracts, e-signatures, onboarding, invoices and payouts.", permissionGroup: ["adminAccess.can_manage_onboarding"] },
   { name: "Admin Timesheet", path: "/admin-timesheet", icon: <FaLock />, blurb: "Review and approve organisation timesheets.", permissionGroup: ["adminAccess.can_manage_timesheet_admin"], planFeature: "timesheet" },
   { name: "Asset Management", path: "/admin-asset-management", icon: <FaFolder />, blurb: "Assign, revoke, and track company assets.", permissionGroup: ["adminAccess.can_manage_asset_management"], planFeature: "asset" },
-  { name: "Regularization", path: "/regularization/employee", icon: <FaCalendarAlt />, blurb: "Correct missed or wrong punches and track approvals.", planFeature: "regularization" },
-  { name: "Requests", path: "/requests", icon: <FaConciergeBell />, blurb: "On-duty, asset and document requests." },
 ];
 
 // Sidebar display order. Every role's menu is sorted by this list so the
@@ -318,7 +310,7 @@ function Sidebar({ collapsed, setCollapsed, className = "" }) {
     ),
   );
   const isContractor = role === "employee" && profilePerson?.workerType === "contractor";
-  const CONTRACTOR_HIDDEN_PATHS = ["/leave-employee", "/reimbursement-employee", "/review-employee", "/self-service", "/training", "/overtime", "/payroll", "/regularization/employee", "/requests"];
+  const CONTRACTOR_HIDDEN_PATHS = ["/leave-employee", "/reimbursement-employee", "/review-employee", "/self-service", "/training", "/overtime", "/payroll"];
   const passesContractorGate = (item) =>
     isContractor ? !CONTRACTOR_HIDDEN_PATHS.includes(item.path) : !item.contractorOnly;
   const roleMenu = [
