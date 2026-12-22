@@ -53,9 +53,11 @@ const legacyHistory = (ts) => {
     {
       action: "applied",
       byName:
-        ts.owner && typeof ts.owner === "object"
-          ? `${ts.owner.f_name || ""} ${ts.owner.l_name || ""}`.trim() || null
-          : null,
+        (ts.owner && typeof ts.owner === "object"
+          ? `${ts.owner.f_name || ""} ${ts.owner.l_name || ""}`.trim()
+          : "") ||
+        ts.ownerName ||
+        null,
       byRole: ts.owner_model === "User" ? "Employee" : ts.owner_model || null,
       toName: pending ? ts.currentHandlerName || null : null,
       toRole: pending
@@ -105,14 +107,40 @@ export const getTimesheetStatusLabel = (ts) => {
   return null;
 };
 
-const stepFromEntry = (e) => {
+// Remarks the system writes by itself ("Approved", "Approved by Admin") only
+// repeat the status; the real name is already in the title.
+const AUTO_REMARK = /^(approved|rejected)( by [\w .'-]+)?\.?$/i;
+const usefulNote = (note) =>
+  note && !AUTO_REMARK.test(String(note).trim()) ? note : "";
+
+/** Remark text for a card: swaps the auto "Approved by Admin" for "Approved by <name>". */
+export const getTimesheetRemark = (ts) => {
+  const r = (ts?.remarks || "").trim();
+  if (!r) {
+    if (ts?.status === "approved" && ts.approvedByName)
+      return `Approved by ${ts.approvedByName}`;
+    if (ts?.status === "rejected" && ts.rejectedByName)
+      return `Rejected by ${ts.rejectedByName}`;
+    return "";
+  }
+  if (ts.status === "approved" && AUTO_REMARK.test(r))
+    return ts.approvedByName ? `Approved by ${ts.approvedByName}` : r;
+  return r;
+};
+
+const stepFromEntry = (e, ts = {}) => {
+  const submitter = e.byName || ts.ownerName || null;
   const who = personText(e.byName, e.byRole);
   const to = personText(e.toName, e.toRole);
   switch (e.action) {
     case "applied":
       return {
         title: "Timesheet submitted",
-        sub: [who && `By ${who}`, to && `Sent to ${to}`, e.note]
+        sub: [
+          submitter ? `By ${submitter}` : who && `By ${who}`,
+          to && `Sent to ${to}`,
+          e.note,
+        ]
           .filter(Boolean)
           .join(" · "),
         color: "#8B3A8A",
@@ -136,7 +164,7 @@ const stepFromEntry = (e) => {
     case "approved":
       return {
         title: who ? `Approved by ${who}` : "Approved",
-        sub: e.note || "",
+        sub: usefulNote(e.note),
         color: "#22C55E",
         final: true,
         at: e.at,
@@ -162,7 +190,7 @@ const stepFromEntry = (e) => {
 };
 
 export const buildTrackerSteps = (ts) => {
-  const steps = getHistory(ts).map(stepFromEntry);
+  const steps = getHistory(ts).map((e) => stepFromEntry(e, ts));
   const s = ts?.status || "";
   if (isPendingStatus(s)) {
     const e = lastEntry(ts);
@@ -277,14 +305,34 @@ export const TimesheetTrackerDropdown = ({
   const btnRef = useRef(null);
   const panelRef = useRef(null);
 
-  useLayoutEffect(() => {
-    if (!open || !btnRef.current) return;
+  // Position the popup inside the visible screen: pick the side (below / above)
+  // with more room, clamp it horizontally, and cap its height to that room so
+  // the content scrolls inside the popup instead of running off-screen.
+  const place = () => {
+    if (!btnRef.current) return;
     const r = btnRef.current.getBoundingClientRect();
-    const width = Math.min(340, window.innerWidth - 16);
-    const left = Math.min(Math.max(8, r.left), window.innerWidth - width - 8);
-    const spaceBelow = window.innerHeight - r.bottom;
-    const top = spaceBelow > 260 ? r.bottom + 6 : Math.max(8, r.top - 6);
-    setPos({ left, top, width, above: spaceBelow <= 260 });
+    const margin = 8;
+    const width = Math.min(340, window.innerWidth - margin * 2);
+    const left = Math.min(
+      Math.max(margin, r.left),
+      window.innerWidth - width - margin,
+    );
+    const spaceBelow = window.innerHeight - r.bottom - margin - 6;
+    const spaceAbove = r.top - margin - 6;
+    const below = spaceBelow >= 300 || spaceBelow >= spaceAbove;
+    const room = Math.max(140, below ? spaceBelow : spaceAbove);
+    setPos({
+      left,
+      width,
+      maxHeight: Math.min(room, window.innerHeight - margin * 2),
+      top: below ? r.bottom + 6 : undefined,
+      bottom: below ? undefined : window.innerHeight - r.top + 6,
+    });
+  };
+
+  useLayoutEffect(() => {
+    if (open) place();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   useEffect(() => {
@@ -298,17 +346,22 @@ export const TimesheetTrackerDropdown = ({
       setOpen(false);
     };
     const onKey = (e) => e.key === "Escape" && setOpen(false);
-    const close = () => setOpen(false);
+    // Scrolling INSIDE the popup must not close it; scrolling the page just re-places it.
+    const onScroll = (e) => {
+      if (panelRef.current && panelRef.current.contains(e.target)) return;
+      place();
+    };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
-    window.addEventListener("resize", close);
-    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", onScroll, true);
     return () => {
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey);
-      window.removeEventListener("resize", close);
-      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", onScroll, true);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   if (!timesheet || !getHistory(timesheet).length) return null;
@@ -355,12 +408,13 @@ export const TimesheetTrackerDropdown = ({
         createPortal(
           <div
             ref={panelRef}
-            className="fixed z-[9999] bg-white rounded-2xl border border-[#E8DDF3] shadow-[0_12px_40px_rgba(80,40,100,0.22)] p-4 max-h-[70vh] overflow-y-auto"
+            className="fixed z-[9999] bg-white rounded-2xl border border-[#E8DDF3] shadow-[0_12px_40px_rgba(80,40,100,0.22)] p-4 overflow-y-auto overscroll-contain"
             style={{
               left: pos.left,
               width: pos.width,
-              top: pos.above ? undefined : pos.top,
-              bottom: pos.above ? window.innerHeight - pos.top : undefined,
+              top: pos.top,
+              bottom: pos.bottom,
+              maxHeight: pos.maxHeight,
             }}
           >
             <div className="mb-3 pb-3 border-b border-dashed border-[#EDE6F5]">

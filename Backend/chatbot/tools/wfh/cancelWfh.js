@@ -1,7 +1,7 @@
 const { z, reject, dateLabel } = require("../leave/writeCommon");
 const { pickDates } = require("../leave/writeExtract");
 const { statusLabel, daysText } = require("../leave/text");
-const { getDefaultWriter, CANCELLABLE_STATUS } = require("./wfhWriter");
+const { getDefaultWriter, cancellableFor } = require("./wfhWriter");
 const { L } = require("../i18n");
 
 const writerFrom = (deps) => (deps && deps.wfhWriter) || getDefaultWriter();
@@ -11,7 +11,7 @@ const span = (x) => (x.startKey === x.endKey ? dateLabel(x.startKey) : `${dateLa
 module.exports = {
   name: "cancel_wfh",
   description: "Cancels one of the user's own pending Work From Home requests on a given date, after the user confirms.",
-  roles: ["employee"],
+  roles: ["employee", "manager", "admin"],
   params: z.object({ startDate: dateKey.optional(), dateInvalid: z.boolean().optional() }).strict(),
   required: ["startDate"],
   askFor: {
@@ -26,7 +26,7 @@ module.exports = {
     const matching = await writerFrom(deps).findOwnWfh(ctx, p.startDate, p.startDate);
     if (!matching.length) return reject("NOT_FOUND", `${dateLabel(p.startDate)} ke liye aapka koi WFH nahi mila.`, `I couldn't find any WFH of yours for ${dateLabel(p.startDate)}.`, `${dateLabel(p.startDate)} के लिए आपका कोई WFH नहीं मिला।`);
 
-    const cancellable = matching.filter((x) => x.status === CANCELLABLE_STATUS);
+    const cancellable = matching.filter((x) => cancellableFor(ctx.role).includes(x.status));
     if (!cancellable.length) {
       const x = matching[0];
       return reject("VALIDATION_FAILED", `Aapke WFH (${span(x)}) ka status "${statusLabel(x.status, "hinglish")}" hai, ise chatbot se cancel nahi kar sakte. Apne manager ya HR se baat kijiye.`, `Your WFH (${span(x)}) is "${statusLabel(x.status, "english")}" and can't be cancelled through the chatbot. Please talk to your manager or HR.`, `आपके WFH (${span(x)}) का स्टेटस "${statusLabel(x.status, "hindi")}" है, इसे चैटबॉट से कैंसल नहीं कर सकते। अपने मैनेजर या HR से बात कीजिए।`);

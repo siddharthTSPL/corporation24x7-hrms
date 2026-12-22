@@ -88,7 +88,7 @@ const T = {
   },
   not_supported_action: {
     hinglish: "Ye kaam abhi chatbot se supported nahi hai. Abhi aap ise TorchX Talent app me jaakar kar sakte hain.",
-    english: "This isn't supported through the chatbot yet. For now, you can do it from the TorchX Talent app.",
+    english: "I couldn't match that to an action I can perform. You can say, for example, 'Apply sick leave for tomorrow' or 'Request work from home on Monday'. Otherwise, please use the TorchX Talent app.",
     hindi: "यह काम अभी चैटबॉट से सपोर्टेड नहीं है। अभी आप इसे TorchX Talent ऐप में जाकर कर सकते हैं।",
   },
   not_supported_howto: {
@@ -136,7 +136,7 @@ const T = {
   },
   actions_off: {
     hinglish: "Abhi chatbot se actions (leave apply, approve wagairah) band hain. Ye kaam TorchX Talent app ke andar se kijiye.",
-    english: "Actions through the chatbot (apply leave, approve, etc.) are switched off right now. Please do this from inside the TorchX Talent app.",
+    english: "Actions through this assistant (such as applying for leave or approving requests) are currently switched off for your account. Please complete this in the TorchX Talent app, or ask your administrator to enable it.",
     hindi: "अभी चैटबॉट से एक्शन (लीव अप्लाई, अप्रूव आदि) बंद हैं। यह काम TorchX Talent ऐप के अंदर से कीजिए।",
   },
   role_not_allowed: {

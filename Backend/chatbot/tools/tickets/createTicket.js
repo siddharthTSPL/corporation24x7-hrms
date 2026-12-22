@@ -4,7 +4,7 @@ const { L } = require("./common");
 module.exports = {
   name: "create_ticket",
   description: "Raises a helpdesk complaint or issue ticket (TorchX Voice) for the user after they confirm. Needs a category, a title and a description. Sensitive matters (harassment, fraud, threats, safety) are never taken in chat.",
-  roles: ["employee"],
+  roles: ["employee", "manager", "admin"],
   params: z.object(baseShape()).strict(),
   required: ["category", "title", "description"],
   askFor: {

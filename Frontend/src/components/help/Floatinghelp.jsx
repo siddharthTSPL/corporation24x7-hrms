@@ -9,6 +9,18 @@ const STORAGE_KEY = "floatingHelpPos_v2"; // bumped: invalidates any stale/overl
 
 const clamp = (v, min, max) => Math.min(Math.max(v, min), max);
 
+// Shows the bot's **bold** text and ### headings. Lists and line breaks are kept by whitespace-pre-wrap.
+const renderRich = (text) =>
+  text.split("\n").map((line, i) => {
+    const heading = line.startsWith("### ");
+    const parts = (heading ? line.slice(4) : line).split(/\*\*(.+?)\*\*/g);
+    return (
+      <span key={i} className={heading ? "block font-bold text-[#730042] mb-1" : "block min-h-[1em]"}>
+        {parts.map((part, j) => (j % 2 ? <strong key={j}>{part}</strong> : part))}
+      </span>
+    );
+  });
+
 // Default resting spot: bottom-right corner, same place the old static
 // button used to sit.
 function defaultPos() {
@@ -43,10 +55,10 @@ function safePos(candidate) {
 const CHAT_API = (import.meta.env.VITE_API_URL || "http://localhost:5000/").replace(/\/+$/, "");
 const CHAT_MAX_LEN = 1000;
 const CHAT_SUGGESTIONS = [
-  "Mera leave balance kitna hai?",
-  "Aaj ki attendance dikhao",
+  "What is my leave balance?",
+  "Show my attendance today",
   "Upcoming holidays",
-  "Meri team dikhao",
+  "Show my payslip",
 ];
 
 async function readSse(res, onEvent) {
@@ -185,6 +197,8 @@ function ChatPanel({ onClose }) {
   const idRef = useRef(0);
   const scrollRef = useRef(null);
   const inputRef = useRef(null);
+  const [actionsInfo, setActionsInfo] = useState(null); // { canEdit, writeOn, locked } for admins only
+  const [actionsBusy, setActionsBusy] = useState(false);
 
   const nextId = () => {
     idRef.current += 1;
@@ -196,6 +210,37 @@ function ChatPanel({ onClose }) {
       list.map((m) => (m.id === id ? { ...m, ...(typeof change === "function" ? change(m) : change) } : m))
     );
   }, []);
+
+  useEffect(() => {
+    let alive = true;
+    fetch(`${CHAT_API}/chatbot/admin/rollout`, { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (!alive || !j?.rollout) return;
+        setActionsInfo({ canEdit: !!j.canEdit, writeOn: !!j.rollout.writeEnabled, locked: j.envLocks?.writeToolsEnabled === false });
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const toggleActions = async () => {
+    if (!actionsInfo?.canEdit || actionsBusy) return;
+    setActionsBusy(true);
+    try {
+      const res = await fetch(`${CHAT_API}/chatbot/admin/rollout`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ writeEnabled: !actionsInfo.writeOn }),
+      });
+      const j = await res.json().catch(() => null);
+      if (res.ok && j?.rollout) setActionsInfo((a) => ({ ...a, writeOn: !!j.rollout.writeEnabled }));
+    } finally {
+      setActionsBusy(false);
+    }
+  };
 
   useEffect(() => {
     let alive = true;
@@ -250,7 +295,7 @@ function ChatPanel({ onClose }) {
         const ct = res.headers.get("content-type") || "";
         if (!res.ok || !ct.includes("text/event-stream")) {
           const j = await res.json().catch(() => ({}));
-          patch(targetId, { content: j.message || "Kuch gadbad ho gayi. Thodi der baad dobara try kijiye.", error: true });
+          patch(targetId, { content: j.message || "Something went wrong. Please try again in a little while.", error: true });
           return;
         }
         await readSse(res, (ev, d) => {
@@ -260,10 +305,10 @@ function ChatPanel({ onClose }) {
           else if (ev === "done") {
             if (d.sessionId) sessionRef.current = d.sessionId;
             patch(targetId, { messageId: d.messageId || null });
-          } else if (ev === "error") patch(targetId, { content: d.message || "Kuch gadbad ho gayi.", error: true });
+          } else if (ev === "error") patch(targetId, { content: d.message || "Something went wrong. Please try again.", error: true });
         });
       } catch (e) {
-        if (e.name !== "AbortError") patch(targetId, { content: "Server se connect nahi ho paya. Dobara try kijiye.", error: true });
+        if (e.name !== "AbortError") patch(targetId, { content: "Unable to reach the server. Please try again.", error: true });
       } finally {
         patch(targetId, { streaming: false });
         setBusy(false);
@@ -341,10 +386,21 @@ function ChatPanel({ onClose }) {
           </span>
           <span>
             <span className="block text-sm font-semibold leading-tight">TorchX Assistant</span>
-            <span className="block text-[11px] text-white/80 leading-tight">Leave, attendance, payslip aur bahut kuch</span>
+            <span className="block text-[11px] text-white/80 leading-tight">Leave, attendance, payslip and more</span>
           </span>
         </div>
         <div className="flex items-center gap-1">
+          {actionsInfo && (
+            <button
+              onClick={toggleActions}
+              disabled={!actionsInfo.canEdit || actionsBusy}
+              title={actionsInfo.locked ? "Actions are disabled in the server .env" : actionsInfo.canEdit ? "Switch chatbot actions on or off" : "Chatbot actions status"}
+              className={`mr-1 flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold ${actionsInfo.canEdit ? "hover:bg-white/30" : ""} bg-white/20`}
+            >
+              <span className={`w-2 h-2 rounded-full ${actionsInfo.writeOn && !actionsInfo.locked ? "bg-green-300" : "bg-red-300"}`} />
+              Actions {actionsInfo.writeOn && !actionsInfo.locked ? "ON" : "OFF"}
+            </button>
+          )}
           {confirmClear ? (
             <span className="flex items-center gap-1 text-[11px]">
               <span className="text-white/90">Clear chat?</span>
@@ -378,8 +434,8 @@ function ChatPanel({ onClose }) {
               <div className="mx-auto w-12 h-12 rounded-full bg-[#FBEAF0] text-[#730042] flex items-center justify-center mb-2">
                 <FaRobot size={20} />
               </div>
-              <div className="text-sm font-semibold text-gray-800">Namaste! Main aapki kya madad karu?</div>
-              <div className="text-xs text-gray-500 mt-1">Neeche se chuniye ya apna sawal likhiye.</div>
+              <div className="text-sm font-semibold text-gray-800">Hello! How can I help you today?</div>
+              <div className="text-xs text-gray-500 mt-1">Choose a suggestion below or type your question.</div>
             </div>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               {CHAT_SUGGESTIONS.map((s) => (
@@ -408,7 +464,7 @@ function ChatPanel({ onClose }) {
                 }
                 style={m.role === "user" ? { background: "linear-gradient(135deg, #730042 0%, #9B2554 100%)" } : undefined}
               >
-                {m.content || (m.streaming ? <span className="inline-block animate-pulse text-gray-400">Soch raha hu...</span> : null)}
+                {(m.role === "assistant" && m.content ? renderRich(m.content) : m.content) || (m.streaming ? <span className="inline-block animate-pulse text-gray-400">Thinking...</span> : null)}
               </div>
 
               {m.role === "assistant" && <ChatCard card={m.card} />}
@@ -478,7 +534,7 @@ function ChatPanel({ onClose }) {
             onChange={(e) => setInput(e.target.value.slice(0, CHAT_MAX_LEN))}
             onKeyDown={onKeyDown}
             rows={1}
-            placeholder="Apna sawal likhiye..."
+            placeholder="Type your message..."
             className="flex-1 resize-none max-h-28 px-3 py-2 text-sm rounded-xl border border-gray-200 focus:outline-none focus:border-[#9B2554]"
           />
           <button

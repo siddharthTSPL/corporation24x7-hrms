@@ -1,7 +1,7 @@
 [
   {
     "id": "submit_reimbursement",
-    "title": "Reimbursement claim submit karna",
+    "title": "Submit a reimbursement claim",
     "kind": "howto",
     "aliases": [
       "reimbursement",
@@ -13,7 +13,10 @@
       "receipt upload claim",
       "travel claim",
       "claim status",
-      "my claims"
+      "my claims",
+      "claim reimbursement",
+      "submit bill",
+      "रीइंबर्समेंट"
     ],
     "variants": [
       {
@@ -24,23 +27,23 @@
         ],
         "path": "Reimbursements",
         "steps": [
-          "Sidebar me Reimbursements kholiye",
-          "Naya claim banaiye aur Reimbursement Type chuniye",
-          "Expense ki details aur amount bhariye",
-          "'Upload Receipt(s) / Invoice(s)' me receipt attach kijiye",
-          "Claim submit kijiye aur 'My Claims' me status dekhte rahiye"
+          "Open Reimbursements from the sidebar.",
+          "Create a new claim and choose the Reimbursement Type.",
+          "Enter the expense details and amount.",
+          "Attach the receipt in 'Upload Receipt(s) / Invoice(s)'.",
+          "Submit the claim and track its status in 'My Claims'."
         ],
-        "notes": "Receipt ya invoice attach karna zaroori hai, bina uske claim submit nahi hota."
+        "notes": "Attaching a receipt or invoice is mandatory; the claim cannot be submitted without it."
       }
     ],
-    "not_allowed_note": "Super Admin Reimbursements page par claims review karte hain, khud claim submit karne ke steps Employee, Manager aur Admin ke liye hain.",
+    "not_allowed_note": "Super Admins review claims on the Reimbursements page. These steps for submitting a claim are for Employees, Managers and Admins.",
     "related": [
       "raise_ticket"
     ]
   },
   {
     "id": "raise_ticket",
-    "title": "Support ticket ya complaint raise karna",
+    "title": "Raise a support ticket or complaint",
     "kind": "howto",
     "aliases": [
       "ticket raise",
@@ -51,7 +54,10 @@
       "support ticket",
       "grievance",
       "ticket banana hai",
-      "hr ko request bhejni hai"
+      "hr ko request bhejni hai",
+      "helpdesk ticket",
+      "report an issue",
+      "टिकट बनाएं"
     ],
     "variants": [
       {
@@ -62,20 +68,20 @@
         ],
         "path": "TorchX Voice > Submit New",
         "steps": [
-          "Sidebar me TorchX Voice kholiye",
-          "'Submit New' tab chuniye",
-          "Type, Category aur Sub-category chuniye, Title aur detail likhiye",
-          "'Submit Ticket' dabaiye",
-          "Baad me 'My Tickets' me status dekhiye"
+          "Open TorchX Voice from the sidebar.",
+          "Select the 'Submit New' tab.",
+          "Choose the Type, Category and Sub-category, and enter a Title and details.",
+          "Click 'Submit Ticket'.",
+          "Check the status later under 'My Tickets'."
         ],
-        "notes": "TorchX Voice aapke plan ke hisaab se khulta hai. Ticket raise karne ki permission bhi zaroori hai."
+        "notes": "TorchX Voice is available depending on your plan. You also need the permission to raise tickets."
       }
     ],
-    "not_allowed_note": "Super Admin TorchX Voice me admins/managers/employees ke tickets handle karte hain."
+    "not_allowed_note": "Super Admins handle the tickets of admins, managers and employees in TorchX Voice."
   },
   {
     "id": "upload_documents_files",
-    "title": "Documents upload ya manage karna",
+    "title": "Upload or manage documents",
     "kind": "howto",
     "aliases": [
       "document upload",
@@ -87,7 +93,10 @@
       "team documents",
       "documents dekhna",
       "certificate upload",
-      "upload document"
+      "upload document",
+      "upload file",
+      "share document",
+      "my documents"
     ],
     "variants": [
       {
@@ -96,11 +105,11 @@
         ],
         "path": "File",
         "steps": [
-          "Sidebar me 'File' kholiye",
-          "'Upload document' dabaiye",
-          "File chuniye aur upload kijiye"
+          "Open 'File' from the sidebar.",
+          "Click 'Upload document'.",
+          "Choose the file and upload it."
         ],
-        "notes": "Ye aapke personal documents ke liye hai."
+        "notes": "This is for your personal documents."
       },
       {
         "roles": [
@@ -108,9 +117,9 @@
         ],
         "path": "File",
         "steps": [
-          "Sidebar me 'File' kholiye",
-          "'Upload document' dabaiye",
-          "File chuniye aur upload kijiye"
+          "Open 'File' from the sidebar.",
+          "Click 'Upload document'.",
+          "Choose the file and upload it."
         ]
       },
       {
@@ -119,10 +128,10 @@
         ],
         "path": "Document",
         "steps": [
-          "Sidebar me 'Document' kholiye aur 'Upload document' dabaiye",
-          "Team ke documents dekhne ke liye 'Team Document' kholiye"
+          "Open 'Document' from the sidebar and click 'Upload document'.",
+          "To see the team's documents, open 'Team Document'."
         ],
-        "notes": "Ye dono pages permission ke hisaab se dikhte hain."
+        "notes": "Both pages appear depending on permissions."
       },
       {
         "roles": [
@@ -130,8 +139,8 @@
         ],
         "path": "Team Documents",
         "steps": [
-          "Sidebar me Team Documents kholiye",
-          "Alag-alag organisations ke upload kiye documents dekhiye"
+          "Open Team Documents from the sidebar.",
+          "View documents uploaded by the different organisations."
         ]
       }
     ],
@@ -141,7 +150,7 @@
   },
   {
     "id": "fill_timesheet",
-    "title": "Timesheet bharna ya approve karna",
+    "title": "Fill or approve a timesheet",
     "kind": "howto",
     "aliases": [
       "timesheet",
@@ -153,7 +162,10 @@
       "my work my jobs",
       "timesheet fix request",
       "work hours daalna",
-      "timesheet kaha hai"
+      "timesheet kaha hai",
+      "submit timesheet",
+      "log hours",
+      "approve timesheet"
     ],
     "variants": [
       {
@@ -162,12 +174,12 @@
         ],
         "path": "Timesheet",
         "steps": [
-          "Sidebar me Timesheet kholiye",
-          "Tabs: My Work, My Jobs, Timesheets, Fix Requests",
-          "'My Work' aur 'My Jobs' me apna kaam aur hours log kijiye",
-          "'Timesheets' me apni timesheet dekhiye, galti ho to 'Fix Requests' use kijiye"
+          "Open Timesheet from the sidebar.",
+          "Tabs: My Work, My Jobs, Timesheets, Fix Requests.",
+          "Log your work and hours in 'My Work' and 'My Jobs'.",
+          "See your timesheet in 'Timesheets'; if there is a mistake, use 'Fix Requests'."
         ],
-        "notes": "Timesheet Basic plan me locked hota hai, Advance plan ya trial me khulta hai."
+        "notes": "Timesheet is locked on the Basic plan and is available on the Advance plan or during a trial."
       },
       {
         "roles": [
@@ -175,10 +187,10 @@
         ],
         "path": "Timesheet",
         "steps": [
-          "Sidebar me Timesheet kholiye",
-          "Team ki timesheets dekhiye aur approve kijiye"
+          "Open Timesheet from the sidebar.",
+          "View your team's timesheets and approve them."
         ],
-        "notes": "Timesheet Basic plan me locked hota hai, Advance plan ya trial me khulta hai."
+        "notes": "Timesheet is locked on the Basic plan and is available on the Advance plan or during a trial."
       },
       {
         "roles": [
@@ -187,16 +199,16 @@
         ],
         "path": "Timesheet",
         "steps": [
-          "Sidebar me Timesheet kholiye",
-          "Team/organisation ki timesheets review aur approve kijiye"
+          "Open Timesheet from the sidebar.",
+          "Review and approve the team's/organisation's timesheets."
         ],
-        "notes": "Timesheet Basic plan me locked hota hai, Advance plan ya trial me khulta hai."
+        "notes": "Timesheet is locked on the Basic plan and is available on the Advance plan or during a trial."
       }
     ]
   },
   {
     "id": "overtime_request",
-    "title": "Overtime file karna ya review karna",
+    "title": "File or review overtime",
     "kind": "howto",
     "aliases": [
       "overtime",
@@ -208,7 +220,8 @@
       "overtime approve",
       "overtime hr review",
       "ot hours payroll",
-      "overtime kaha hai"
+      "overtime kaha hai",
+      "overtime approval"
     ],
     "variants": [
       {
@@ -219,12 +232,12 @@
         ],
         "path": "Overtime",
         "steps": [
-          "Sidebar me Overtime kholiye",
-          "'My Overtime' tab me extra kaam ke hours file kijiye",
-          "HR approve karta hai aur approved hours payroll me jode jaate hain",
-          "Agar aap designated HR hain to 'HR Review' tab me requests dekhiye"
+          "Open Overtime from the sidebar.",
+          "File your extra working hours in the 'My Overtime' tab.",
+          "HR approves them and approved hours are added to payroll.",
+          "If you are the designated HR, review requests in the 'HR Review' tab."
         ],
-        "notes": "'My Overtime' tab tabhi dikhta hai jab aap overtime file kar sakte hain."
+        "notes": "The 'My Overtime' tab appears only when you are able to file overtime."
       },
       {
         "roles": [
@@ -232,8 +245,8 @@
         ],
         "path": "Overtime",
         "steps": [
-          "Sidebar me Overtime kholiye",
-          "Requests review kijiye aur approved hours payroll ko bhejiye"
+          "Open Overtime from the sidebar.",
+          "Review requests and send approved hours to payroll."
         ]
       }
     ],

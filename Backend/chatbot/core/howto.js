@@ -14,7 +14,8 @@ const answerCache = new Map();
 const INSTRUCTIONS = [
   "Answer the user's question using ONLY the documents inside <context>.",
   "Use the exact Path and menu names from CONTEXT, do not translate or rename them.",
-  "Give short numbered steps. Do not add steps, buttons, menus or policies that are not in CONTEXT.",
+  "Write one polite opening sentence that says where the feature is (the exact Path), then the numbered steps, then the Note from CONTEXT if there is one. Include every step from CONTEXT; do not skip or merge steps.",
+  "Do not add steps, buttons, menus or policies that are not in CONTEXT.",
   "If a document says the feature is not available for the user's role, say that and give the note, nothing more.",
 ].join(" ");
 
@@ -26,6 +27,18 @@ const renderAllowed = (hit, lang) => {
   variant.steps.forEach((step, i) => lines.push(`${i + 1}. ${step}`));
   if (variant.notes) lines.push("", `**${t("howto_label_note", lang)}:** ${variant.notes}`);
   return lines.join("\n");
+};
+
+const renderSections = (hit, lang) => {
+  const out = [`### ${hit.doc.title}`, `**${t("howto_label_path", lang)}:** ${hit.variant.path}`];
+  hit.doc.sections.forEach((s) => {
+    out.push("");
+    if (s.heading) out.push(`**${s.heading}**`);
+    if (s.type === "steps") s.items.forEach((x, i) => out.push(`${i + 1}. ${x}`));
+    else if (s.items) s.items.forEach((x) => out.push(`• ${x}`));
+    else out.push(s.type === "note" ? `**${t("howto_label_note", lang)}:** ${s.text}` : s.text);
+  });
+  return out.join("\n");
 };
 
 const renderDenied = (hit, lang) => {
@@ -94,7 +107,7 @@ const cacheSet = (key, reply) => {
   answerCache.set(key, { reply, at: Date.now() });
 };
 
-const answerHowto = async ({ question, role, lang = "hinglish", topic = null, signal, searchFn = rag.search, chatFn = ollama.chat }) => {
+const answerHowto = async ({ question, role, lang = "english", topic = null, signal, searchFn = rag.search, chatFn = ollama.chat }) => {
   let result;
   try {
     result = await searchFn({ query: question, role, topic, signal });
@@ -114,6 +127,11 @@ const answerHowto = async ({ question, role, lang = "hinglish", topic = null, si
 
   if (!top.allowed) {
     return { status: "answered", reply: renderDenied(top, lang), source: "template_denied", ...meta };
+  }
+
+  // Documentation articles are shown in full, without the LLM, so nothing gets cut or rewritten.
+  if (top.doc.sections) {
+    return { status: "answered", reply: renderSections(top, lang), source: "documentation", ...meta };
   }
 
   const contextHits = pickContextHits(hits);

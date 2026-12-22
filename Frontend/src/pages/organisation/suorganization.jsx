@@ -736,8 +736,10 @@ export default function SuperAdminOrgChart() {
   const { data: saData, isLoading: loadingSA } = useGetMeSuperAdmin();
   const { data: orgData, isLoading: loadingOrg } = useGetOrgInfo();
   const { data: admData, isLoading: loadingAdm } = useGetAllAdmins(refetchOpts);
-  const { data: mgrData, isLoading: loadingMgr } = useGetAllManagers(refetchOpts);
-  const { data: empData, isLoading: loadingEmp } = useGetAllEmployees(refetchOpts);
+  const { data: mgrData, isLoading: loadingMgr } =
+    useGetAllManagers(refetchOpts);
+  const { data: empData, isLoading: loadingEmp } =
+    useGetAllEmployees(refetchOpts);
   const removeTLMut = useRemoveEmployeeFromTeamLead();
 
   const [selected, setSelected] = useState(null);
@@ -757,9 +759,7 @@ export default function SuperAdminOrgChart() {
       ...(orgData?.super_admin || {}),
       ...(rawSuperAdmin || {}),
       organisation_name:
-        orgData?.organisation_name ||
-        rawSuperAdmin?.organisation_name ||
-        "",
+        orgData?.organisation_name || rawSuperAdmin?.organisation_name || "",
     };
   }, [rawSuperAdmin, orgData]);
 
@@ -781,6 +781,13 @@ export default function SuperAdminOrgChart() {
       : list;
     return onlyEmployees.filter(isWorking);
   }, [empData]);
+
+  // `selected.person` is a copy taken at click time. Read the latest record from
+  // the refetched list so the panel updates after Promote to Team Lead.
+  const selectedPerson =
+    (selected?.type === "employee" &&
+      employees.find((e) => e._id === selected.person?._id)) ||
+    selected?.person;
 
   const orgName =
     orgData?.organisation_name ||
@@ -814,7 +821,7 @@ export default function SuperAdminOrgChart() {
       {selected && (
         <EmployeeDetailPanel
           key={`${selected.type}-${selected.person?._id || "sa"}`}
-          person={selected.person}
+          person={selectedPerson}
           type={selected.type}
           onClose={() => setSelected(null)}
           onRemoveFromTeamLead={(p) =>

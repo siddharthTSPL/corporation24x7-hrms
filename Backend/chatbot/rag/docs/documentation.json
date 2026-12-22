@@ -1,0 +1,2978 @@
+[
+  {
+    "id": "doc_getting_started_signing_up_and_setting_up_your_organisat",
+    "title": "Signing up and setting up your organisation",
+    "kind": "howto",
+    "aliases": [
+      "Signing up and setting up your organisation",
+      "Getting Started Signing up and setting up your organisation",
+      "Getting Started documentation",
+      "Signing up and setting up your organisation kaise kare",
+      "Signing up and setting up your organisation kya hai",
+      "how to Signing up and setting up your organisation",
+      "company register kaise kare",
+      "sign up kaise kare",
+      "organisation setup"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Getting Started",
+        "steps": [
+          "On the sign-up page, fill in your Personal Info (your name, email, password).",
+          "Move to Company Info — organisation name, industry (e.g. Engineering, Finance, Healthcare, Manufacturing, Logistics, Hospitality, Education, Real Estate, or Other), and basic company details.",
+          "Accept the Terms & Policy — this is required before the account can be created.",
+          "Submit to create your account. This first account becomes the organisation's Admin.",
+          "You can't submit with any required field empty — the form will point out what's missing before it lets you continue."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "steps",
+        "items": [
+          "On the sign-up page, fill in your Personal Info (your name, email, password).",
+          "Move to Company Info — organisation name, industry (e.g. Engineering, Finance, Healthcare, Manufacturing, Logistics, Hospitality, Education, Real Estate, or Other), and basic company details.",
+          "Accept the Terms & Policy — this is required before the account can be created.",
+          "Submit to create your account. This first account becomes the organisation's Admin."
+        ]
+      },
+      {
+        "type": "note",
+        "text": "You can't submit with any required field empty — the form will point out what's missing before it lets you continue."
+      }
+    ]
+  },
+  {
+    "id": "doc_getting_started_logging_in_and_switching_roles",
+    "title": "Logging in and switching roles",
+    "kind": "howto",
+    "aliases": [
+      "Logging in and switching roles",
+      "Getting Started Logging in and switching roles",
+      "Getting Started documentation",
+      "Logging in and switching roles kaise kare",
+      "Logging in and switching roles kya hai",
+      "how to Logging in and switching roles",
+      "login kaise kare",
+      "role switch",
+      "sign in"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Getting Started",
+        "steps": [
+          "Everyone — Super Admin, Admin, Manager, and Employee — signs in from the same login page with their email and password.",
+          "You're redirected automatically to the dashboard that matches your role — there's no separate login page per role.",
+          "On your first login, a welcome message greets you and walks you through the basics.",
+          "If it's your birthday, you'll also see a small birthday message on your dashboard the day of."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "p",
+        "text": "Everyone — Super Admin, Admin, Manager, and Employee — signs in from the same login page with their email and password."
+      },
+      {
+        "type": "list",
+        "items": [
+          "You're redirected automatically to the dashboard that matches your role — there's no separate login page per role.",
+          "On your first login, a welcome message greets you and walks you through the basics.",
+          "If it's your birthday, you'll also see a small birthday message on your dashboard the day of."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "doc_getting_started_companion_login_continue_your_session_on",
+    "title": "Companion Login — continue your session on another device",
+    "kind": "howto",
+    "aliases": [
+      "Companion Login — continue your session on another device",
+      "Getting Started Companion Login — continue your session on another device",
+      "Getting Started documentation",
+      "Companion Login — continue your session on another device kaise kare",
+      "Companion Login — continue your session on another device kya hai",
+      "how to Companion Login — continue your session on another device",
+      "dusre device par login",
+      "companion link"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Getting Started",
+        "steps": [
+          "Companion Login lets you carry an already-signed-in session to a second browser or device, without typing your password again.",
+          "Open Companion Login from your profile menu.",
+          "Generate a companion link — it's short-lived and expires automatically (by default within about an hour).",
+          "Share or open that link on the new device.",
+          "Open the companion link you were given.",
+          "The app redeems the link and signs you in directly — no password prompt.",
+          "Because the link signs in without a password, only share it the same way you'd share a password — and generate a fresh one if it expires or you're unsure it's still valid."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "p",
+        "text": "Companion Login lets you carry an already-signed-in session to a second browser or device, without typing your password again."
+      },
+      {
+        "type": "steps",
+        "heading": "On the device you're already logged into",
+        "items": [
+          "Open Companion Login from your profile menu.",
+          "Generate a companion link — it's short-lived and expires automatically (by default within about an hour).",
+          "Share or open that link on the new device."
+        ]
+      },
+      {
+        "type": "steps",
+        "heading": "On the new device",
+        "items": [
+          "Open the companion link you were given.",
+          "The app redeems the link and signs you in directly — no password prompt."
+        ]
+      },
+      {
+        "type": "note",
+        "text": "Because the link signs in without a password, only share it the same way you'd share a password — and generate a fresh one if it expires or you're unsure it's still valid."
+      }
+    ]
+  },
+  {
+    "id": "doc_convs_what_torchx_convs_is_and_how_to_open_it",
+    "title": "What TorchX Convs is and how to open it",
+    "kind": "howto",
+    "aliases": [
+      "What TorchX Convs is and how to open it",
+      "TorchX Convs What TorchX Convs is and how to open it",
+      "TorchX Convs documentation",
+      "What TorchX Convs is and how to open it kaise kare",
+      "What TorchX Convs is and how to open it kya hai",
+      "how to What TorchX Convs is and how to open it",
+      "convs kya hai",
+      "chat kaise khole",
+      "team chat"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > TorchX Convs",
+        "steps": [
+          "TorchX Convs is the team chat built into TorchX Talent. You can message colleagues, create groups and channels, and call anyone with voice or video, without installing another app or leaving the page you are working on.",
+          "Click the Convs (chat bubble) button in the top navigation bar of TorchX Talent.",
+          "The Convs panel slides open on top of your current page. Click the same button again, or press Esc, to close it.",
+          "A badge on the button shows how many unread messages you have, so you can see new activity even when the panel is closed.",
+          "Open any conversation from the list to start reading and replying.",
+          "Convs and Peple are included in every plan, including Free Forever, and use the same sign-in as TorchX Talent."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "p",
+        "text": "TorchX Convs is the team chat built into TorchX Talent. You can message colleagues, create groups and channels, and call anyone with voice or video, without installing another app or leaving the page you are working on."
+      },
+      {
+        "type": "steps",
+        "heading": "Opening Convs",
+        "items": [
+          "Click the Convs (chat bubble) button in the top navigation bar of TorchX Talent.",
+          "The Convs panel slides open on top of your current page. Click the same button again, or press Esc, to close it.",
+          "A badge on the button shows how many unread messages you have, so you can see new activity even when the panel is closed.",
+          "Open any conversation from the list to start reading and replying."
+        ]
+      },
+      {
+        "type": "note",
+        "text": "Convs and Peple are included in every plan, including Free Forever, and use the same sign-in as TorchX Talent."
+      }
+    ]
+  },
+  {
+    "id": "doc_convs_starting_chats_direct_messages_groups_and_channels",
+    "title": "Starting chats: direct messages, groups and channels",
+    "kind": "howto",
+    "aliases": [
+      "Starting chats: direct messages, groups and channels",
+      "TorchX Convs Starting chats: direct messages, groups and channels",
+      "TorchX Convs documentation",
+      "Starting chats: direct messages, groups and channels kaise kare",
+      "Starting chats: direct messages, groups and channels kya hai",
+      "how to Starting chats: direct messages, groups and channels",
+      "group kaise banaye",
+      "channel banana",
+      "direct message kaise kare"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > TorchX Convs",
+        "steps": [
+          "The conversation list is organised into tabs so you can find people and teams quickly: All, Direct, Groups, Channels and Calls.",
+          "Tap New chat at the top of the conversation list.",
+          "Choose Direct message to talk to one person, or New group to bring several people together.",
+          "Pick the people and, for a group, give it a name.",
+          "Send your first message. The conversation now appears in your list.",
+          "Groups have roles and admin controls. Admins can add members, make other members admins, and restrict who can send messages (\"Only admins can send messages\").",
+          "Groups can be joined through an invite link, which is handy for people who have chosen not to be added directly.",
+          "You can mute any conversation so it stops notifying you, without leaving it."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "p",
+        "text": "The conversation list is organised into tabs so you can find people and teams quickly: All, Direct, Groups, Channels and Calls."
+      },
+      {
+        "type": "steps",
+        "heading": "Starting a new conversation",
+        "items": [
+          "Tap New chat at the top of the conversation list.",
+          "Choose Direct message to talk to one person, or New group to bring several people together.",
+          "Pick the people and, for a group, give it a name.",
+          "Send your first message. The conversation now appears in your list."
+        ]
+      },
+      {
+        "type": "list",
+        "heading": "Group controls",
+        "items": [
+          "Groups have roles and admin controls. Admins can add members, make other members admins, and restrict who can send messages (\"Only admins can send messages\").",
+          "Groups can be joined through an invite link, which is handy for people who have chosen not to be added directly.",
+          "You can mute any conversation so it stops notifying you, without leaving it."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "doc_convs_messages_mentions_replies_polls_files_and_schedule",
+    "title": "Messages: mentions, replies, polls, files and scheduled messages",
+    "kind": "howto",
+    "aliases": [
+      "Messages: mentions, replies, polls, files and scheduled messages",
+      "TorchX Convs Messages: mentions, replies, polls, files and scheduled messages",
+      "TorchX Convs documentation",
+      "Messages: mentions, replies, polls, files and scheduled messages kaise kare",
+      "Messages: mentions, replies, polls, files and scheduled messages kya hai",
+      "how to Messages: mentions, replies, polls, files and scheduled messages",
+      "message schedule",
+      "poll kaise banaye",
+      "file bhejna"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > TorchX Convs",
+        "steps": [
+          "@mention a teammate to get their attention in a group, and reply to a specific message to keep the thread clear.",
+          "React to messages with emoji, and use stickers and emoji from the picker next to the message box.",
+          "Edit a message after sending it, or forward it to another conversation.",
+          "Create a poll in the chat to collect votes without leaving the thread.",
+          "Share documents, images and links. Links show a preview, and shared media is collected in a gallery for each conversation.",
+          "Pin important messages and star the ones you want to find again quickly.",
+          "See read receipts and live typing indicators, so you know who has seen a message and who is replying.",
+          "Write your message as usual in the message box.",
+          "Choose the schedule option instead of Send, then pick the date and time.",
+          "Confirm. The message is sent automatically at that time.",
+          "Unsent drafts are kept safe while you switch between chats.",
+          "Disappearing messages let you set a conversation to clear itself after a time you choose."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "list",
+        "heading": "What you can do in a conversation",
+        "items": [
+          "@mention a teammate to get their attention in a group, and reply to a specific message to keep the thread clear.",
+          "React to messages with emoji, and use stickers and emoji from the picker next to the message box.",
+          "Edit a message after sending it, or forward it to another conversation.",
+          "Create a poll in the chat to collect votes without leaving the thread.",
+          "Share documents, images and links. Links show a preview, and shared media is collected in a gallery for each conversation.",
+          "Pin important messages and star the ones you want to find again quickly.",
+          "See read receipts and live typing indicators, so you know who has seen a message and who is replying."
+        ]
+      },
+      {
+        "type": "steps",
+        "heading": "Scheduling a message to send later",
+        "items": [
+          "Write your message as usual in the message box.",
+          "Choose the schedule option instead of Send, then pick the date and time.",
+          "Confirm. The message is sent automatically at that time.",
+          "Unsent drafts are kept safe while you switch between chats."
+        ]
+      },
+      {
+        "type": "note",
+        "text": "Disappearing messages let you set a conversation to clear itself after a time you choose."
+      }
+    ]
+  },
+  {
+    "id": "doc_convs_voice_and_video_calls",
+    "title": "Voice and video calls",
+    "kind": "howto",
+    "aliases": [
+      "Voice and video calls",
+      "TorchX Convs Voice and video calls",
+      "TorchX Convs documentation",
+      "Voice and video calls kaise kare",
+      "Voice and video calls kya hai",
+      "how to Voice and video calls",
+      "call kaise kare",
+      "video call",
+      "voice call"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > TorchX Convs",
+        "steps": [
+          "You can call any colleague straight from your chat with them, or start a call in a group. Calls run in the browser, with noise suppression and background blur available during the call.",
+          "Open the conversation with the person or group you want to call.",
+          "Choose the voice call or video call button at the top of the chat.",
+          "When someone calls you, an incoming call card appears with Accept and Reject buttons. Accept to join, or Reject to decline.",
+          "Use the on-screen controls to mute, turn your camera on or off, and end the call.",
+          "The Calls tab keeps a history of your calls, including missed ones, so you can call back with one tap.",
+          "Call notes can be captured from a call so decisions and follow-ups are not lost. You can add action items to your own follow-up list.",
+          "In Convs settings you can pick or upload your own ringtone, and the app tells you if your browser is blocking call sounds.",
+          "If you do not hear the ringtone, check that your browser allows sound for the page, and that Do Not Disturb is not active in your Convs settings."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "p",
+        "text": "You can call any colleague straight from your chat with them, or start a call in a group. Calls run in the browser, with noise suppression and background blur available during the call."
+      },
+      {
+        "type": "steps",
+        "heading": "Making and receiving a call",
+        "items": [
+          "Open the conversation with the person or group you want to call.",
+          "Choose the voice call or video call button at the top of the chat.",
+          "When someone calls you, an incoming call card appears with Accept and Reject buttons. Accept to join, or Reject to decline.",
+          "Use the on-screen controls to mute, turn your camera on or off, and end the call."
+        ]
+      },
+      {
+        "type": "list",
+        "heading": "Call history, notes and ringtone",
+        "items": [
+          "The Calls tab keeps a history of your calls, including missed ones, so you can call back with one tap.",
+          "Call notes can be captured from a call so decisions and follow-ups are not lost. You can add action items to your own follow-up list.",
+          "In Convs settings you can pick or upload your own ringtone, and the app tells you if your browser is blocking call sounds."
+        ]
+      },
+      {
+        "type": "note",
+        "text": "If you do not hear the ringtone, check that your browser allows sound for the page, and that Do Not Disturb is not active in your Convs settings."
+      }
+    ]
+  },
+  {
+    "id": "doc_convs_profile_status_privacy_and_notification_settings",
+    "title": "Profile, status, privacy and notification settings",
+    "kind": "howto",
+    "aliases": [
+      "Profile, status, privacy and notification settings",
+      "TorchX Convs Profile, status, privacy and notification settings",
+      "TorchX Convs documentation",
+      "Profile, status, privacy and notification settings kaise kare",
+      "Profile, status, privacy and notification settings kya hai",
+      "how to Profile, status, privacy and notification settings",
+      "chat status badalna",
+      "chat notification band"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > TorchX Convs",
+        "steps": [
+          "Open Settings from the gear icon at the top of the conversation list to personalise Convs.",
+          "Profile & status: set your status to Available, Busy, In a meeting, On leave, or a custom message, and choose how long it lasts (1 hour, Today, 7 days or Never).",
+          "Auto-reply: pick a template or write your own message, and choose when it should turn off automatically.",
+          "Privacy: hide your online status, turn the typing indicator on or off, and decide who can add you to groups (Everyone or Nobody).",
+          "Appearance: choose Light, Dark or System theme, text size (S, M or L), Compact mode and an accent colour.",
+          "Do not disturb & alerts: schedule quiet hours, and choose whether to get group notifications and message previews.",
+          "While Do Not Disturb is active, calls and notifications inside Convs stay quiet until your quiet hours end."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "p",
+        "text": "Open Settings from the gear icon at the top of the conversation list to personalise Convs."
+      },
+      {
+        "type": "list",
+        "heading": "What you can change",
+        "items": [
+          "Profile & status: set your status to Available, Busy, In a meeting, On leave, or a custom message, and choose how long it lasts (1 hour, Today, 7 days or Never).",
+          "Auto-reply: pick a template or write your own message, and choose when it should turn off automatically.",
+          "Privacy: hide your online status, turn the typing indicator on or off, and decide who can add you to groups (Everyone or Nobody).",
+          "Appearance: choose Light, Dark or System theme, text size (S, M or L), Compact mode and an accent colour.",
+          "Do not disturb & alerts: schedule quiet hours, and choose whether to get group notifications and message previews."
+        ]
+      },
+      {
+        "type": "note",
+        "text": "While Do Not Disturb is active, calls and notifications inside Convs stay quiet until your quiet hours end."
+      }
+    ]
+  },
+  {
+    "id": "doc_convs_convs_ai_helpers",
+    "title": "Convs AI helpers",
+    "kind": "howto",
+    "aliases": [
+      "Convs AI helpers",
+      "TorchX Convs Convs AI helpers",
+      "TorchX Convs documentation",
+      "Convs AI helpers kaise kare",
+      "Convs AI helpers kya hai",
+      "how to Convs AI helpers",
+      "convs ai",
+      "chat summary"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > TorchX Convs",
+        "steps": [
+          "When AI is available for your workspace, Convs can help you write and catch up faster. Your text is processed through your organisation's own server, not sent straight from the browser to a third party.",
+          "Rewrite: improve the tone or clarity of a message before you send it.",
+          "Smart replies: get quick suggested responses to the last message.",
+          "Translate: translate a message into another language.",
+          "Catch me up: get a short summary of a busy conversation you have been away from.",
+          "Call notes: a summary, decisions, action items and open questions from a call.",
+          "AI suggestions are only drafts. Read them before sending, and edit anything that does not sound right."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "p",
+        "text": "When AI is available for your workspace, Convs can help you write and catch up faster. Your text is processed through your organisation's own server, not sent straight from the browser to a third party."
+      },
+      {
+        "type": "list",
+        "heading": "What the helpers do",
+        "items": [
+          "Rewrite: improve the tone or clarity of a message before you send it.",
+          "Smart replies: get quick suggested responses to the last message.",
+          "Translate: translate a message into another language.",
+          "Catch me up: get a short summary of a busy conversation you have been away from.",
+          "Call notes: a summary, decisions, action items and open questions from a call."
+        ]
+      },
+      {
+        "type": "note",
+        "text": "AI suggestions are only drafts. Read them before sending, and edit anything that does not sound right."
+      }
+    ]
+  },
+  {
+    "id": "doc_peple_what_torchx_peple_is",
+    "title": "What TorchX Peple is",
+    "kind": "howto",
+    "aliases": [
+      "What TorchX Peple is",
+      "TorchX Peple What TorchX Peple is",
+      "TorchX Peple documentation",
+      "What TorchX Peple is kaise kare",
+      "What TorchX Peple is kya hai",
+      "how to What TorchX Peple is",
+      "peple kya hai",
+      "meetings app"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > TorchX Peple",
+        "steps": [
+          "TorchX Peple is the meetings app for your team. You can schedule, host and join video meetings from any browser, and follow up afterwards with minutes, action items and attendance reports. It is connected to TorchX Talent and TorchX Convs, so your meetings and your chats stay in one place.",
+          "HD video and audio meetings, started instantly or scheduled ahead.",
+          "A shared calendar for every meeting.",
+          "Guest join links for people outside your company.",
+          "A live whiteboard, polls, Q&A and captions inside the meeting.",
+          "Minutes, action items and attendance reports after the meeting.",
+          "Convs also shows your meetings calendar, so you can jump straight from a chat into a Peple meeting."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "p",
+        "text": "TorchX Peple is the meetings app for your team. You can schedule, host and join video meetings from any browser, and follow up afterwards with minutes, action items and attendance reports. It is connected to TorchX Talent and TorchX Convs, so your meetings and your chats stay in one place."
+      },
+      {
+        "type": "list",
+        "heading": "At a glance",
+        "items": [
+          "HD video and audio meetings, started instantly or scheduled ahead.",
+          "A shared calendar for every meeting.",
+          "Guest join links for people outside your company.",
+          "A live whiteboard, polls, Q&A and captions inside the meeting.",
+          "Minutes, action items and attendance reports after the meeting."
+        ]
+      },
+      {
+        "type": "note",
+        "text": "Convs also shows your meetings calendar, so you can jump straight from a chat into a Peple meeting."
+      }
+    ]
+  },
+  {
+    "id": "doc_peple_scheduling_a_meeting_and_using_the_calendar",
+    "title": "Scheduling a meeting and using the calendar",
+    "kind": "howto",
+    "aliases": [
+      "Scheduling a meeting and using the calendar",
+      "TorchX Peple Scheduling a meeting and using the calendar",
+      "TorchX Peple documentation",
+      "Scheduling a meeting and using the calendar kaise kare",
+      "Scheduling a meeting and using the calendar kya hai",
+      "how to Scheduling a meeting and using the calendar",
+      "meeting kaise schedule kare",
+      "calendar"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > TorchX Peple",
+        "steps": [
+          "Open Peple and choose to schedule a new meeting, or start an instant meeting if you need one right now.",
+          "Enter the title, date and time, and add the people you want to invite.",
+          "To repeat the meeting, set it to recur daily, weekly or monthly.",
+          "Save. Invitees are notified, and reminders go out before the meeting starts. Conflict checks warn you if someone already has something at that time.",
+          "The shared calendar has a month view and a mini calendar, so you can see your meeting load at a glance.",
+          "Every meeting can be added to your own calendar using an add-to-calendar (.ics) file.",
+          "A banner such as \"Starts in 5 min\" appears shortly before a meeting so you do not miss it."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "steps",
+        "heading": "Scheduling",
+        "items": [
+          "Open Peple and choose to schedule a new meeting, or start an instant meeting if you need one right now.",
+          "Enter the title, date and time, and add the people you want to invite.",
+          "To repeat the meeting, set it to recur daily, weekly or monthly.",
+          "Save. Invitees are notified, and reminders go out before the meeting starts. Conflict checks warn you if someone already has something at that time."
+        ]
+      },
+      {
+        "type": "list",
+        "heading": "Calendar",
+        "items": [
+          "The shared calendar has a month view and a mini calendar, so you can see your meeting load at a glance.",
+          "Every meeting can be added to your own calendar using an add-to-calendar (.ics) file.",
+          "A banner such as \"Starts in 5 min\" appears shortly before a meeting so you do not miss it."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "doc_peple_joining_a_meeting_and_inviting_guests",
+    "title": "Joining a meeting and inviting guests",
+    "kind": "howto",
+    "aliases": [
+      "Joining a meeting and inviting guests",
+      "TorchX Peple Joining a meeting and inviting guests",
+      "TorchX Peple documentation",
+      "Joining a meeting and inviting guests kaise kare",
+      "Joining a meeting and inviting guests kya hai",
+      "how to Joining a meeting and inviting guests",
+      "meeting join kaise kare",
+      "guest invite"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > TorchX Peple",
+        "steps": [
+          "Open the meeting from your calendar, the banner, or the notification you received, and click Join.",
+          "Allow camera and microphone access when your browser asks. Check your preview and settings.",
+          "Enter the meeting. If the host has a waiting room, you will wait on a waiting screen until you are let in.",
+          "Open the meeting and use the invite option to copy the guest link and join code.",
+          "Share the link with the person outside your company.",
+          "They open it in their browser, enter their name and the join code if asked, and join without needing a TorchX account.",
+          "Only share guest links and join codes with people you want in the meeting. The host can see who is in the meeting at any time and can remove people."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "steps",
+        "heading": "Joining from TorchX Talent",
+        "items": [
+          "Open the meeting from your calendar, the banner, or the notification you received, and click Join.",
+          "Allow camera and microphone access when your browser asks. Check your preview and settings.",
+          "Enter the meeting. If the host has a waiting room, you will wait on a waiting screen until you are let in."
+        ]
+      },
+      {
+        "type": "steps",
+        "heading": "Inviting someone outside your company",
+        "items": [
+          "Open the meeting and use the invite option to copy the guest link and join code.",
+          "Share the link with the person outside your company.",
+          "They open it in their browser, enter their name and the join code if asked, and join without needing a TorchX account."
+        ]
+      },
+      {
+        "type": "note",
+        "text": "Only share guest links and join codes with people you want in the meeting. The host can see who is in the meeting at any time and can remove people."
+      }
+    ]
+  },
+  {
+    "id": "doc_peple_inside_the_meeting_room",
+    "title": "Inside the meeting room",
+    "kind": "howto",
+    "aliases": [
+      "Inside the meeting room",
+      "TorchX Peple Inside the meeting room",
+      "TorchX Peple documentation",
+      "Inside the meeting room kaise kare",
+      "Inside the meeting room kya hai",
+      "how to Inside the meeting room",
+      "screen share",
+      "meeting me recording"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > TorchX Peple",
+        "steps": [
+          "Video and audio, with the option to blur or replace your background and cut out background noise.",
+          "Screen sharing, with a live whiteboard where everyone can sketch ideas together.",
+          "Reactions and polls, to get a quick vote from the room.",
+          "Q&A and hand raise, so big meetings stay orderly.",
+          "Live captions while people speak, and a transcript you can review later.",
+          "People panel and meeting chat, to see who is in the room and message without interrupting.",
+          "Mute everyone.",
+          "Choose who can present and share their screen.",
+          "Adjust meeting settings, such as who is allowed to do what.",
+          "Host controls are visible only to hosts and co-hosts."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "list",
+        "heading": "What you can use during a meeting",
+        "items": [
+          "Video and audio, with the option to blur or replace your background and cut out background noise.",
+          "Screen sharing, with a live whiteboard where everyone can sketch ideas together.",
+          "Reactions and polls, to get a quick vote from the room.",
+          "Q&A and hand raise, so big meetings stay orderly.",
+          "Live captions while people speak, and a transcript you can review later.",
+          "People panel and meeting chat, to see who is in the room and message without interrupting."
+        ]
+      },
+      {
+        "type": "list",
+        "heading": "Host controls",
+        "items": [
+          "Mute everyone.",
+          "Choose who can present and share their screen.",
+          "Adjust meeting settings, such as who is allowed to do what.",
+          "Host controls are visible only to hosts and co-hosts."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "doc_peple_after_the_meeting_minutes_action_items_and_reports",
+    "title": "After the meeting: minutes, action items and reports",
+    "kind": "howto",
+    "aliases": [
+      "After the meeting: minutes, action items and reports",
+      "TorchX Peple After the meeting: minutes, action items and reports",
+      "TorchX Peple documentation",
+      "After the meeting: minutes, action items and reports kaise kare",
+      "After the meeting: minutes, action items and reports kya hai",
+      "how to After the meeting: minutes, action items and reports",
+      "meeting minutes",
+      "action items",
+      "mom report"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > TorchX Peple",
+        "steps": [
+          "When the meeting ends, a post-meeting screen asks \"How was this meeting?\" so you can rate it.",
+          "Open the minutes to see the notes and decisions. You can download them as a .md file or copy them.",
+          "Review the action items, assign them to people, and track them until they are done.",
+          "Download or share the transcript if you need a full record.",
+          "Attendance reports show who joined and for how long, and can be exported to CSV.",
+          "Meeting insights show how much time your team spent in meetings over the last 30 days, which helps you spot meeting overload."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "steps",
+        "heading": "Following up",
+        "items": [
+          "When the meeting ends, a post-meeting screen asks \"How was this meeting?\" so you can rate it.",
+          "Open the minutes to see the notes and decisions. You can download them as a .md file or copy them.",
+          "Review the action items, assign them to people, and track them until they are done.",
+          "Download or share the transcript if you need a full record."
+        ]
+      },
+      {
+        "type": "list",
+        "heading": "Reports and insights",
+        "items": [
+          "Attendance reports show who joined and for how long, and can be exported to CSV.",
+          "Meeting insights show how much time your team spent in meetings over the last 30 days, which helps you spot meeting overload."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "doc_face_attendance_how_face_check_in_checkout_works_end_to_",
+    "title": "How face check-in & checkout works, end to end",
+    "kind": "howto",
+    "aliases": [
+      "How face check-in & checkout works, end to end",
+      "Face Attendance How face check-in & checkout works, end to end",
+      "Face Attendance documentation",
+      "How face check-in & checkout works, end to end kaise kare",
+      "How face check-in & checkout works, end to end kya hai",
+      "how to How face check-in & checkout works, end to end",
+      "face attendance kaise kaam karta hai",
+      "face se check in"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Face Attendance",
+        "steps": [
+          "Face attendance runs on a dedicated kiosk device (a tablet or PC placed at your office entrance). It scans continuously and automatically recognises your face the moment you look at the camera — there's nothing to tap or press.",
+          "Walk up to the kiosk and look at the camera for a moment.",
+          "The kiosk matches your face against registered employee profiles.",
+          "If you're within the check-in window for your shift, you're checked in instantly and a green confirmation banner appears with your name and check-in time.",
+          "If you're outside the early-arrival buffer, you'll see a \"Too early\" message — come back closer to your shift start.",
+          "If you scan after your shift start, you're still checked in, but marked late (this still counts as a valid check-in).",
+          "Look at the same kiosk again when you're leaving.",
+          "The system recognises you already checked in today and treats this scan as a checkout attempt.",
+          "If enough time has passed since check-in (the checkout cooldown, default 10 minutes), you're checked out immediately.",
+          "Your total worked time, and whether it counts as a full day, half day, or falls short, is calculated automatically from the gap between check-in and checkout.",
+          "You never need to tell the kiosk whether you're checking in or checking out — it figures that out automatically based on whether you already have an open check-in for today."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "p",
+        "text": "Face attendance runs on a dedicated kiosk device (a tablet or PC placed at your office entrance). It scans continuously and automatically recognises your face the moment you look at the camera — there's nothing to tap or press."
+      },
+      {
+        "type": "steps",
+        "heading": "Checking in for the day",
+        "items": [
+          "Walk up to the kiosk and look at the camera for a moment.",
+          "The kiosk matches your face against registered employee profiles.",
+          "If you're within the check-in window for your shift, you're checked in instantly and a green confirmation banner appears with your name and check-in time.",
+          "If you're outside the early-arrival buffer, you'll see a \"Too early\" message — come back closer to your shift start.",
+          "If you scan after your shift start, you're still checked in, but marked late (this still counts as a valid check-in)."
+        ]
+      },
+      {
+        "type": "steps",
+        "heading": "Checking out at the end of the day",
+        "items": [
+          "Look at the same kiosk again when you're leaving.",
+          "The system recognises you already checked in today and treats this scan as a checkout attempt.",
+          "If enough time has passed since check-in (the checkout cooldown, default 10 minutes), you're checked out immediately.",
+          "Your total worked time, and whether it counts as a full day, half day, or falls short, is calculated automatically from the gap between check-in and checkout."
+        ]
+      },
+      {
+        "type": "note",
+        "text": "You never need to tell the kiosk whether you're checking in or checking out — it figures that out automatically based on whether you already have an open check-in for today."
+      }
+    ]
+  },
+  {
+    "id": "doc_face_attendance_the_10_minute_checkout_cooldown_explaine",
+    "title": "The 10-minute checkout cooldown, explained",
+    "kind": "howto",
+    "aliases": [
+      "The 10-minute checkout cooldown, explained",
+      "Face Attendance The 10-minute checkout cooldown, explained",
+      "Face Attendance documentation",
+      "The 10-minute checkout cooldown, explained kaise kare",
+      "The 10-minute checkout cooldown, explained kya hai",
+      "how to The 10-minute checkout cooldown, explained",
+      "checkout nahi ho raha",
+      "10 minute wait"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Face Attendance",
+        "steps": [
+          "After you check in, the kiosk will not accept a checkout for a short cooldown period — by default 10 minutes. This is intentional, not a bug.",
+          "The kiosk scans every ~2 seconds while idle, looking for any face.",
+          "If you check in and then linger near the camera, or someone else scans right after you, an unprotected system could misread that as an immediate checkout.",
+          "The cooldown guarantees at least a few minutes of real gap between your check-in and any checkout, so a stray extra scan can never accidentally close out your day seconds after it started.",
+          "A blue \"Already checked in\" banner appears instead of a checkout confirmation.",
+          "A live countdown chip shows exactly how long is left — e.g. \"Checkout unlocks in 07:42\" — and ticks down in real time.",
+          "Once the countdown hits zero, the chip switches to \"Checkout window is open\" — your very next scan will check you out normally."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "p",
+        "text": "After you check in, the kiosk will not accept a checkout for a short cooldown period — by default 10 minutes. This is intentional, not a bug."
+      },
+      {
+        "type": "list",
+        "heading": "Why this exists",
+        "items": [
+          "The kiosk scans every ~2 seconds while idle, looking for any face.",
+          "If you check in and then linger near the camera, or someone else scans right after you, an unprotected system could misread that as an immediate checkout.",
+          "The cooldown guarantees at least a few minutes of real gap between your check-in and any checkout, so a stray extra scan can never accidentally close out your day seconds after it started."
+        ]
+      },
+      {
+        "type": "steps",
+        "heading": "What you'll see if you scan too early",
+        "items": [
+          "A blue \"Already checked in\" banner appears instead of a checkout confirmation.",
+          "A live countdown chip shows exactly how long is left — e.g. \"Checkout unlocks in 07:42\" — and ticks down in real time.",
+          "Once the countdown hits zero, the chip switches to \"Checkout window is open\" — your very next scan will check you out normally."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "doc_face_attendance_automatic_checkout_if_you_forget",
+    "title": "Automatic checkout if you forget",
+    "kind": "howto",
+    "aliases": [
+      "Automatic checkout if you forget",
+      "Face Attendance Automatic checkout if you forget",
+      "Face Attendance documentation",
+      "Automatic checkout if you forget kaise kare",
+      "Automatic checkout if you forget kya hai",
+      "how to Automatic checkout if you forget",
+      "checkout bhool gaya",
+      "auto checkout"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Face Attendance",
+        "steps": [
+          "If you check in but never scan out — camera glitch, you left through a different exit, you simply forgot — the system won't leave your day open forever.",
+          "A background job checks for open (checked-in, not checked-out) sessions every few minutes.",
+          "Once your shift's end time plus a fixed overtime allowance (commonly 1 hour) has passed, the system automatically closes your session for you.",
+          "Your recorded checkout time will be that cutoff instant, and the day is marked accordingly based on how much time was logged.",
+          "If you genuinely worked later than the automatic cutoff, the recorded hours won't reflect that. Let your admin know so your attendance for that day can be corrected manually."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "p",
+        "text": "If you check in but never scan out — camera glitch, you left through a different exit, you simply forgot — the system won't leave your day open forever."
+      },
+      {
+        "type": "list",
+        "items": [
+          "A background job checks for open (checked-in, not checked-out) sessions every few minutes.",
+          "Once your shift's end time plus a fixed overtime allowance (commonly 1 hour) has passed, the system automatically closes your session for you.",
+          "Your recorded checkout time will be that cutoff instant, and the day is marked accordingly based on how much time was logged."
+        ]
+      },
+      {
+        "type": "note",
+        "text": "If you genuinely worked later than the automatic cutoff, the recorded hours won't reflect that. Let your admin know so your attendance for that day can be corrected manually."
+      }
+    ]
+  },
+  {
+    "id": "doc_face_attendance_face_attendance_vs_system_manual_attenda",
+    "title": "Face attendance vs. System (manual) attendance",
+    "kind": "howto",
+    "aliases": [
+      "Face attendance vs. System (manual) attendance",
+      "Face Attendance Face attendance vs. System (manual) attendance",
+      "Face Attendance documentation",
+      "Face attendance vs. System (manual) attendance kaise kare",
+      "Face attendance vs. System (manual) attendance kya hai",
+      "how to Face attendance vs. System (manual) attendance",
+      "face aur manual attendance me antar"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Face Attendance",
+        "steps": [
+          "You can check in through the face kiosk or through the app/System (a manual check-in button), but not a mix of both on the same day — each day's attendance is owned by a single channel.",
+          "If you checked in via System, check out via System too — the kiosk will detect the existing System check-in and refuse to silently take over the day.",
+          "If you checked in via face scan, check out via face scan.",
+          "This prevents a scenario where a face scan accidentally closes out a day that was actually being tracked manually, or vice versa."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "p",
+        "text": "You can check in through the face kiosk or through the app/System (a manual check-in button), but not a mix of both on the same day — each day's attendance is owned by a single channel."
+      },
+      {
+        "type": "list",
+        "items": [
+          "If you checked in via System, check out via System too — the kiosk will detect the existing System check-in and refuse to silently take over the day.",
+          "If you checked in via face scan, check out via face scan.",
+          "This prevents a scenario where a face scan accidentally closes out a day that was actually being tracked manually, or vice versa."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "doc_face_attendance_troubleshooting_a_failed_scan",
+    "title": "Troubleshooting a failed scan",
+    "kind": "howto",
+    "aliases": [
+      "Troubleshooting a failed scan",
+      "Face Attendance Troubleshooting a failed scan",
+      "Face Attendance documentation",
+      "Troubleshooting a failed scan kaise kare",
+      "Troubleshooting a failed scan kya hai",
+      "how to Troubleshooting a failed scan",
+      "face scan fail",
+      "face detect nahi ho raha"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Face Attendance",
+        "steps": [
+          "Your face hasn't been enrolled on this kiosk/organisation yet.",
+          "Ask your admin to register your face from the Face Attendance settings page.",
+          "Once registered, try scanning again — recognition is immediate, no waiting period.",
+          "Make sure your face is well-lit and centred in the frame — avoid strong backlight from windows or doorways.",
+          "Remove anything covering your face (masks, sunglasses) if practical.",
+          "Try again after a couple of seconds — the kiosk retries automatically every ~2 seconds.",
+          "A shake animation and a short buzz means the scan genuinely failed (no confident match) — this is different from the blue \"already checked in\" banner, which means it worked but a rule is temporarily blocking the action."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "steps",
+        "heading": "If the kiosk says \"Not registered\"",
+        "items": [
+          "Your face hasn't been enrolled on this kiosk/organisation yet.",
+          "Ask your admin to register your face from the Face Attendance settings page.",
+          "Once registered, try scanning again — recognition is immediate, no waiting period."
+        ]
+      },
+      {
+        "type": "steps",
+        "heading": "If the camera doesn't seem to recognise you",
+        "items": [
+          "Make sure your face is well-lit and centred in the frame — avoid strong backlight from windows or doorways.",
+          "Remove anything covering your face (masks, sunglasses) if practical.",
+          "Try again after a couple of seconds — the kiosk retries automatically every ~2 seconds."
+        ]
+      },
+      {
+        "type": "note",
+        "text": "A shake animation and a short buzz means the scan genuinely failed (no confident match) — this is different from the blue \"already checked in\" banner, which means it worked but a rule is temporarily blocking the action."
+      }
+    ]
+  },
+  {
+    "id": "doc_system_attendance_checking_in_and_out_from_the_app",
+    "title": "Checking in and out from the app",
+    "kind": "howto",
+    "aliases": [
+      "Checking in and out from the app",
+      "System Attendance Checking in and out from the app",
+      "System Attendance documentation",
+      "Checking in and out from the app kaise kare",
+      "Checking in and out from the app kya hai",
+      "how to Checking in and out from the app",
+      "check in kaise kare",
+      "check out kaise kare"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > System Attendance",
+        "steps": [
+          "Go to the Attendance section of the app.",
+          "Tap Check In — your check-in time is recorded immediately, along with your current shift details.",
+          "At the end of the day, come back to the same screen and tap Check Out.",
+          "Your worked duration for the day is calculated automatically from these two timestamps.",
+          "This is the same underlying attendance record as face attendance — the difference is only how the check-in/out event is captured. Once you start a day via System, finish it via System too."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "steps",
+        "items": [
+          "Go to the Attendance section of the app.",
+          "Tap Check In — your check-in time is recorded immediately, along with your current shift details.",
+          "At the end of the day, come back to the same screen and tap Check Out.",
+          "Your worked duration for the day is calculated automatically from these two timestamps."
+        ]
+      },
+      {
+        "type": "note",
+        "text": "This is the same underlying attendance record as face attendance — the difference is only how the check-in/out event is captured. Once you start a day via System, finish it via System too."
+      }
+    ]
+  },
+  {
+    "id": "doc_system_attendance_understanding_your_attendance_status_f",
+    "title": "Understanding your attendance status for the day",
+    "kind": "howto",
+    "aliases": [
+      "Understanding your attendance status for the day",
+      "System Attendance Understanding your attendance status for the day",
+      "System Attendance documentation",
+      "Understanding your attendance status for the day kaise kare",
+      "Understanding your attendance status for the day kya hai",
+      "how to Understanding your attendance status for the day",
+      "half day kyu laga",
+      "attendance status kya matlab"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > System Attendance",
+        "steps": [
+          "Present — you worked at or above the shift's expected threshold.",
+          "Half day — you worked a meaningful chunk of the shift, but below the full-day threshold.",
+          "Absent — no valid check-in/checkout was recorded, or the worked time fell below the minimum threshold.",
+          "Late — your check-in happened after your shift's grace period, tracked as a separate flag alongside your overall status.",
+          "Thresholds are configured per shift by your admin, so \"half day\" for one shift may be a different worked-duration cutoff than another."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "list",
+        "heading": "How a day gets classified",
+        "items": [
+          "Present — you worked at or above the shift's expected threshold.",
+          "Half day — you worked a meaningful chunk of the shift, but below the full-day threshold.",
+          "Absent — no valid check-in/checkout was recorded, or the worked time fell below the minimum threshold.",
+          "Late — your check-in happened after your shift's grace period, tracked as a separate flag alongside your overall status."
+        ]
+      },
+      {
+        "type": "note",
+        "text": "Thresholds are configured per shift by your admin, so \"half day\" for one shift may be a different worked-duration cutoff than another."
+      }
+    ]
+  },
+  {
+    "id": "doc_geolocation_how_location_is_verified_during_check_in",
+    "title": "How location is verified during check-in",
+    "kind": "howto",
+    "aliases": [
+      "How location is verified during check-in",
+      "Location Check-in How location is verified during check-in",
+      "Location Check-in documentation",
+      "How location is verified during check-in kaise kare",
+      "How location is verified during check-in kya hai",
+      "how to How location is verified during check-in",
+      "location check kaise hota hai",
+      "geofence"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Location Check-in",
+        "steps": [
+          "For organisations with location-based attendance enabled, the app checks your device's GPS location at the moment you check in, to confirm you're within an approved radius of your workplace.",
+          "When you tap Check In, your browser/app asks for location permission (only the first time).",
+          "The app waits briefly for a high-accuracy GPS fix rather than using the very first, often rough, reading.",
+          "If your location falls within the approved radius and the accuracy is good enough to trust, check-in proceeds normally.",
+          "If your device can't get an accurate enough fix, or you're outside the approved radius, you'll see a clear message explaining why the check-in was rejected.",
+          "Please allow location permission when prompted — if it's denied, location-gated check-in cannot proceed, since there's nothing to verify against."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "p",
+        "text": "For organisations with location-based attendance enabled, the app checks your device's GPS location at the moment you check in, to confirm you're within an approved radius of your workplace."
+      },
+      {
+        "type": "steps",
+        "items": [
+          "When you tap Check In, your browser/app asks for location permission (only the first time).",
+          "The app waits briefly for a high-accuracy GPS fix rather than using the very first, often rough, reading.",
+          "If your location falls within the approved radius and the accuracy is good enough to trust, check-in proceeds normally.",
+          "If your device can't get an accurate enough fix, or you're outside the approved radius, you'll see a clear message explaining why the check-in was rejected."
+        ]
+      },
+      {
+        "type": "note",
+        "text": "Please allow location permission when prompted — if it's denied, location-gated check-in cannot proceed, since there's nothing to verify against."
+      }
+    ]
+  },
+  {
+    "id": "doc_geolocation_what_to_do_if_check_in_keeps_getting_rejecte",
+    "title": "What to do if check-in keeps getting rejected for location",
+    "kind": "howto",
+    "aliases": [
+      "What to do if check-in keeps getting rejected for location",
+      "Location Check-in What to do if check-in keeps getting rejected for location",
+      "Location Check-in documentation",
+      "What to do if check-in keeps getting rejected for location kaise kare",
+      "What to do if check-in keeps getting rejected for location kya hai",
+      "how to What to do if check-in keeps getting rejected for location",
+      "location ki wajah se check in reject"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Location Check-in",
+        "steps": [
+          "Make sure device Location/GPS is turned on, not just app permission — both are required.",
+          "Step outside or near a window if you're deep inside a large building; GPS accuracy is often poor indoors.",
+          "Try again after a few seconds — the app retries for a better GPS fix rather than failing on the first weak reading.",
+          "If you're genuinely on-site and it still fails, contact your admin — the approved radius or coordinates for your location may need adjustment."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "list",
+        "items": [
+          "Make sure device Location/GPS is turned on, not just app permission — both are required.",
+          "Step outside or near a window if you're deep inside a large building; GPS accuracy is often poor indoors.",
+          "Try again after a few seconds — the app retries for a better GPS fix rather than failing on the first weak reading.",
+          "If you're genuinely on-site and it still fails, contact your admin — the approved radius or coordinates for your location may need adjustment."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "doc_leave_applying_for_leave",
+    "title": "Applying for leave",
+    "kind": "howto",
+    "aliases": [
+      "Applying for leave",
+      "Leave & WFH Applying for leave",
+      "Leave & WFH documentation",
+      "Applying for leave kaise kare",
+      "Applying for leave kya hai",
+      "how to Applying for leave"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Leave & WFH",
+        "steps": [
+          "Open the Leave section and tap Apply for Leave.",
+          "Choose your leave type (e.g. Casual, Sick, Earned) — available types and your remaining balance for each are shown.",
+          "Select your start and end dates, and add a reason.",
+          "Submit — your request moves to Pending and is routed to your first approver.",
+          "Half-day leave and Work-From-Home requests, where enabled, follow the same flow with an extra option to mark the specific half or the WFH toggle."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "steps",
+        "items": [
+          "Open the Leave section and tap Apply for Leave.",
+          "Choose your leave type (e.g. Casual, Sick, Earned) — available types and your remaining balance for each are shown.",
+          "Select your start and end dates, and add a reason.",
+          "Submit — your request moves to Pending and is routed to your first approver."
+        ]
+      },
+      {
+        "type": "note",
+        "text": "Half-day leave and Work-From-Home requests, where enabled, follow the same flow with an extra option to mark the specific half or the WFH toggle."
+      }
+    ]
+  },
+  {
+    "id": "doc_leave_how_the_approval_chain_works",
+    "title": "How the approval chain works",
+    "kind": "howto",
+    "aliases": [
+      "How the approval chain works",
+      "Leave & WFH How the approval chain works",
+      "Leave & WFH documentation",
+      "How the approval chain works kaise kare",
+      "How the approval chain works kya hai",
+      "how to How the approval chain works",
+      "leave kaun approve karta hai"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Leave & WFH",
+        "steps": [
+          "Leave requests move up your reporting hierarchy step by step — each step must approve before the next one sees it.",
+          "Employee submits the request.",
+          "Manager reviews first and can approve, reject, or leave it pending.",
+          "If required by your organisation's chain, it then moves to the Admin.",
+          "Super Admin has final visibility and can act at any point in the chain if needed.",
+          "Open your leave request from the Leave section at any time.",
+          "The current status (Pending / Approved / Rejected) and current approver are shown on the request card.",
+          "You'll be notified once a decision is made at any stage."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "p",
+        "text": "Leave requests move up your reporting hierarchy step by step — each step must approve before the next one sees it."
+      },
+      {
+        "type": "list",
+        "items": [
+          "Employee submits the request.",
+          "Manager reviews first and can approve, reject, or leave it pending.",
+          "If required by your organisation's chain, it then moves to the Admin.",
+          "Super Admin has final visibility and can act at any point in the chain if needed."
+        ]
+      },
+      {
+        "type": "steps",
+        "heading": "Tracking your request",
+        "items": [
+          "Open your leave request from the Leave section at any time.",
+          "The current status (Pending / Approved / Rejected) and current approver are shown on the request card.",
+          "You'll be notified once a decision is made at any stage."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "doc_leave_understanding_your_leave_balance",
+    "title": "Understanding your leave balance",
+    "kind": "howto",
+    "aliases": [
+      "Understanding your leave balance",
+      "Leave & WFH Understanding your leave balance",
+      "Leave & WFH documentation",
+      "Understanding your leave balance kaise kare",
+      "Understanding your leave balance kya hai",
+      "how to Understanding your leave balance"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Leave & WFH",
+        "steps": [
+          "Leave balances accrue automatically on a fixed schedule (commonly monthly) for each leave type your organisation offers.",
+          "Your current balance per leave type is shown on the Leave dashboard.",
+          "Approved leave is deducted from the relevant balance the moment it's approved.",
+          "Any manual adjustments made by HR/Admin (e.g. carry-forward, correction) also reflect here immediately."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "p",
+        "text": "Leave balances accrue automatically on a fixed schedule (commonly monthly) for each leave type your organisation offers."
+      },
+      {
+        "type": "list",
+        "items": [
+          "Your current balance per leave type is shown on the Leave dashboard.",
+          "Approved leave is deducted from the relevant balance the moment it's approved.",
+          "Any manual adjustments made by HR/Admin (e.g. carry-forward, correction) also reflect here immediately."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "doc_timesheet_logging_time_against_a_project",
+    "title": "Logging time against a project",
+    "kind": "howto",
+    "aliases": [
+      "Logging time against a project",
+      "Timesheet Logging time against a project",
+      "Timesheet documentation",
+      "Logging time against a project kaise kare",
+      "Logging time against a project kya hai",
+      "how to Logging time against a project"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Timesheet",
+        "steps": [
+          "Open Timesheet and select the week you want to log time for.",
+          "Pick the Client → Project → Job combination you worked on (only ones assigned to you appear).",
+          "Enter hours for each day of the week in that row's cells, in the familiar week-grid layout.",
+          "Add more rows for additional projects/jobs worked that week.",
+          "Submit the week once it's complete and accurate."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "steps",
+        "items": [
+          "Open Timesheet and select the week you want to log time for.",
+          "Pick the Client → Project → Job combination you worked on (only ones assigned to you appear).",
+          "Enter hours for each day of the week in that row's cells, in the familiar week-grid layout.",
+          "Add more rows for additional projects/jobs worked that week.",
+          "Submit the week once it's complete and accurate."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "doc_timesheet_using_the_live_timer_instead_of_manual_entry",
+    "title": "Using the live timer instead of manual entry",
+    "kind": "howto",
+    "aliases": [
+      "Using the live timer instead of manual entry",
+      "Timesheet Using the live timer instead of manual entry",
+      "Timesheet documentation",
+      "Using the live timer instead of manual entry kaise kare",
+      "Using the live timer instead of manual entry kya hai",
+      "how to Using the live timer instead of manual entry",
+      "timer kaise chalaye"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Timesheet",
+        "steps": [
+          "Pick the project/job you're about to work on and tap Start Timer.",
+          "The timer runs in the background and keeps ticking even if you switch tabs or briefly lose connection.",
+          "Tap Stop when you're done — the elapsed time is logged automatically into that day's timesheet row.",
+          "You can start a new timer for a different project right after stopping the previous one.",
+          "Only one timer can run at a time. Starting a new one automatically stops any timer already running."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "steps",
+        "items": [
+          "Pick the project/job you're about to work on and tap Start Timer.",
+          "The timer runs in the background and keeps ticking even if you switch tabs or briefly lose connection.",
+          "Tap Stop when you're done — the elapsed time is logged automatically into that day's timesheet row.",
+          "You can start a new timer for a different project right after stopping the previous one."
+        ]
+      },
+      {
+        "type": "note",
+        "text": "Only one timer can run at a time. Starting a new one automatically stops any timer already running."
+      }
+    ]
+  },
+  {
+    "id": "doc_timesheet_submission_approval_escalation",
+    "title": "Submission, approval & escalation",
+    "kind": "howto",
+    "aliases": [
+      "Submission, approval & escalation",
+      "Timesheet Submission, approval & escalation",
+      "Timesheet documentation",
+      "Submission, approval & escalation kaise kare",
+      "Submission, approval & escalation kya hai",
+      "how to Submission, approval & escalation"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Timesheet",
+        "steps": [
+          "Once submitted, your weekly timesheet moves to Pending Approval with your manager/lead.",
+          "If it isn't actioned within the expected window, it automatically escalates up the chain so it doesn't sit unnoticed.",
+          "Rejected timesheets return to you as editable, with the reviewer's comment explaining what to fix."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "list",
+        "items": [
+          "Once submitted, your weekly timesheet moves to Pending Approval with your manager/lead.",
+          "If it isn't actioned within the expected window, it automatically escalates up the chain so it doesn't sit unnoticed.",
+          "Rejected timesheets return to you as editable, with the reviewer's comment explaining what to fix."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "doc_payroll_setting_or_revising_an_employee_s_ctc",
+    "title": "Setting or revising an employee's CTC",
+    "kind": "howto",
+    "aliases": [
+      "Setting or revising an employee's CTC",
+      "Payroll Setting or revising an employee's CTC",
+      "Payroll documentation",
+      "Setting or revising an employee's CTC kaise kare",
+      "Setting or revising an employee's CTC kya hai",
+      "how to Setting or revising an employee's CTC",
+      "ctc kaise set kare",
+      "salary revise"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Payroll",
+        "steps": [
+          "Open Payroll → Set / Revise CTC.",
+          "Select the employee and enter their Fixed Annual CTC.",
+          "Save — the monthly Basic, allowances, and other components are auto-computed from your organisation's current salary policy.",
+          "Setting a CTC again later revises it rather than replacing history — past structures stay on record, so you can always see what changed and when."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "steps",
+        "items": [
+          "Open Payroll → Set / Revise CTC.",
+          "Select the employee and enter their Fixed Annual CTC.",
+          "Save — the monthly Basic, allowances, and other components are auto-computed from your organisation's current salary policy."
+        ]
+      },
+      {
+        "type": "note",
+        "text": "Setting a CTC again later revises it rather than replacing history — past structures stay on record, so you can always see what changed and when."
+      }
+    ]
+  },
+  {
+    "id": "doc_payroll_building_a_salary_structure",
+    "title": "Building a salary structure",
+    "kind": "howto",
+    "aliases": [
+      "Building a salary structure",
+      "Payroll Building a salary structure",
+      "Payroll documentation",
+      "Building a salary structure kaise kare",
+      "Building a salary structure kya hai",
+      "how to Building a salary structure",
+      "salary structure kaise banaye"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Payroll",
+        "steps": [
+          "Each earning component in a salary structure — including custom ones like a Fixed Allowance — can be defined as a flat amount, a percentage of Gross/Basic/CTC, or a custom formula.",
+          "Components you add here (Basic, HRA, Bonus, Advance, Benefits, and any custom ones) build up the full monthly breakup.",
+          "A component can't be saved without a name — the form will flag it if it's missing.",
+          "This structure is what payroll generation later reads Paid Days and attendance against."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "p",
+        "text": "Each earning component in a salary structure — including custom ones like a Fixed Allowance — can be defined as a flat amount, a percentage of Gross/Basic/CTC, or a custom formula."
+      },
+      {
+        "type": "list",
+        "items": [
+          "Components you add here (Basic, HRA, Bonus, Advance, Benefits, and any custom ones) build up the full monthly breakup.",
+          "A component can't be saved without a name — the form will flag it if it's missing.",
+          "This structure is what payroll generation later reads Paid Days and attendance against."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "doc_payroll_generating_payroll_single_employee",
+    "title": "Generating payroll — single employee",
+    "kind": "howto",
+    "aliases": [
+      "Generating payroll — single employee",
+      "Payroll Generating payroll — single employee",
+      "Payroll documentation",
+      "Generating payroll — single employee kaise kare",
+      "Generating payroll — single employee kya hai",
+      "how to Generating payroll — single employee",
+      "ek employee ka payroll generate"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Payroll",
+        "steps": [
+          "Open Payroll → Generate Payroll and pick the employee — they must already have a salary structure (CTC set).",
+          "Enter Paid Days by hand for the month — this step does not auto-pull attendance, and no email is sent automatically.",
+          "Submit to generate — the payslip is created with status Generated."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "steps",
+        "items": [
+          "Open Payroll → Generate Payroll and pick the employee — they must already have a salary structure (CTC set).",
+          "Enter Paid Days by hand for the month — this step does not auto-pull attendance, and no email is sent automatically.",
+          "Submit to generate — the payslip is created with status Generated."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "doc_payroll_bulk_generating_payroll_for_the_whole_organisati",
+    "title": "Bulk-generating payroll for the whole organisation",
+    "kind": "howto",
+    "aliases": [
+      "Bulk-generating payroll for the whole organisation",
+      "Payroll Bulk-generating payroll for the whole organisation",
+      "Payroll documentation",
+      "Bulk-generating payroll for the whole organisation kaise kare",
+      "Bulk-generating payroll for the whole organisation kya hai",
+      "how to Bulk-generating payroll for the whole organisation",
+      "sabka payroll ek saath"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Payroll",
+        "steps": [
+          "Open the Bulk Generate tab and choose the employee type/month to run.",
+          "Run it — payroll is generated for every active employee of that type who already has a salary structure, using their attendance summary for the month automatically.",
+          "Review the result: it shows how many were generated and how many were skipped (usually because they had no salary structure yet).",
+          "Employees without a CTC/salary structure are skipped, not errored — set their CTC first, then re-run for them individually."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "steps",
+        "items": [
+          "Open the Bulk Generate tab and choose the employee type/month to run.",
+          "Run it — payroll is generated for every active employee of that type who already has a salary structure, using their attendance summary for the month automatically.",
+          "Review the result: it shows how many were generated and how many were skipped (usually because they had no salary structure yet)."
+        ]
+      },
+      {
+        "type": "note",
+        "text": "Employees without a CTC/salary structure are skipped, not errored — set their CTC first, then re-run for them individually."
+      }
+    ]
+  },
+  {
+    "id": "doc_payroll_viewing_and_sharing_payslips",
+    "title": "Viewing and sharing payslips",
+    "kind": "howto",
+    "aliases": [
+      "Viewing and sharing payslips",
+      "Payroll Viewing and sharing payslips",
+      "Payroll documentation",
+      "Viewing and sharing payslips kaise kare",
+      "Viewing and sharing payslips kya hai",
+      "how to Viewing and sharing payslips"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Payroll",
+        "steps": [
+          "Every generated payroll run produces an itemised payslip broken into sections (earnings, deductions, net pay).",
+          "Payslips are available per employee, per month, once generated.",
+          "Full & Final (FnF) settlements, including asset recovery deductions, are generated the same way when an employee is exiting."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "list",
+        "items": [
+          "Every generated payroll run produces an itemised payslip broken into sections (earnings, deductions, net pay).",
+          "Payslips are available per employee, per month, once generated.",
+          "Full & Final (FnF) settlements, including asset recovery deductions, are generated the same way when an employee is exiting."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "doc_reimbursement_filing_an_expense_claim",
+    "title": "Filing an expense claim",
+    "kind": "howto",
+    "aliases": [
+      "Filing an expense claim",
+      "Reimbursement Filing an expense claim",
+      "Reimbursement documentation",
+      "Filing an expense claim kaise kare",
+      "Filing an expense claim kya hai",
+      "how to Filing an expense claim"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Reimbursement",
+        "steps": [
+          "Open Reimbursement and start a new claim.",
+          "Enter the amount, category, and a short description; attach the receipt if you have one.",
+          "Submit — the claim is sent to your manager or Admin for approval, depending on your organisation's setup."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "steps",
+        "items": [
+          "Open Reimbursement and start a new claim.",
+          "Enter the amount, category, and a short description; attach the receipt if you have one.",
+          "Submit — the claim is sent to your manager or Admin for approval, depending on your organisation's setup."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "doc_reimbursement_approving_claims_manager_admin_super_admin",
+    "title": "Approving claims (Manager / Admin / Super Admin)",
+    "kind": "howto",
+    "aliases": [
+      "Approving claims (Manager / Admin / Super Admin)",
+      "Reimbursement Approving claims (Manager / Admin / Super Admin)",
+      "Reimbursement documentation",
+      "Approving claims (Manager / Admin / Super Admin) kaise kare",
+      "Approving claims (Manager / Admin / Super Admin) kya hai",
+      "how to Approving claims (Manager / Admin / Super Admin)"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Reimbursement",
+        "steps": [
+          "Open the Reimbursement queue to see all claims waiting on you.",
+          "Review the amount, category, and any attached receipt before deciding.",
+          "Approve or reject with an optional comment — the employee is notified either way and can track the outcome on their own claim."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "list",
+        "items": [
+          "Open the Reimbursement queue to see all claims waiting on you.",
+          "Review the amount, category, and any attached receipt before deciding.",
+          "Approve or reject with an optional comment — the employee is notified either way and can track the outcome on their own claim."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "doc_performance_review_how_scoring_works_14_plus_14_minus_po",
+    "title": "How scoring works — 14 Plus / 14 Minus points",
+    "kind": "howto",
+    "aliases": [
+      "How scoring works — 14 Plus / 14 Minus points",
+      "Performance Reviews How scoring works — 14 Plus / 14 Minus points",
+      "Performance Reviews documentation",
+      "How scoring works — 14 Plus / 14 Minus points kaise kare",
+      "How scoring works — 14 Plus / 14 Minus points kya hai",
+      "how to How scoring works — 14 Plus / 14 Minus points",
+      "performance score kaise milta hai"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Performance Reviews",
+        "steps": [
+          "Reviews are scored using a fixed rubric of 14 \"Plus\" (positive) and 14 \"Minus\" (improvement) points, rated per area — from Poor through Good, Very Good, to Excellent.",
+          "Each area gets a rating and contributes to an overall average.",
+          "Goals and a Development Plan can be attached, each with its own target and due date.",
+          "The reviewer can recommend an outcome — No Change, Increment, Promotion, or Training required — alongside the scores."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "p",
+        "text": "Reviews are scored using a fixed rubric of 14 \"Plus\" (positive) and 14 \"Minus\" (improvement) points, rated per area — from Poor through Good, Very Good, to Excellent."
+      },
+      {
+        "type": "list",
+        "items": [
+          "Each area gets a rating and contributes to an overall average.",
+          "Goals and a Development Plan can be attached, each with its own target and due date.",
+          "The reviewer can recommend an outcome — No Change, Increment, Promotion, or Training required — alongside the scores."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "doc_performance_review_submitting_and_approving_a_review",
+    "title": "Submitting and approving a review",
+    "kind": "howto",
+    "aliases": [
+      "Submitting and approving a review",
+      "Performance Reviews Submitting and approving a review",
+      "Performance Reviews documentation",
+      "Submitting and approving a review kaise kare",
+      "Submitting and approving a review kya hai",
+      "how to Submitting and approving a review",
+      "performance review submit approve"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Performance Reviews",
+        "steps": [
+          "The reviewer (typically your manager) fills in the grading form: Plus/Minus points, achievement notes, goals, and a next-cycle target.",
+          "Tap Submit Review once every required area is scored.",
+          "The review moves into HR's approval queue, where it can be filtered to \"Show pending only\" or \"Show all reviews.\"",
+          "HR gives the final approval before the review and any recommended increment/promotion is finalised."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "steps",
+        "items": [
+          "The reviewer (typically your manager) fills in the grading form: Plus/Minus points, achievement notes, goals, and a next-cycle target.",
+          "Tap Submit Review once every required area is scored.",
+          "The review moves into HR's approval queue, where it can be filtered to \"Show pending only\" or \"Show all reviews.\"",
+          "HR gives the final approval before the review and any recommended increment/promotion is finalised."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "doc_performance_review_viewing_your_own_review_history",
+    "title": "Viewing your own review history",
+    "kind": "howto",
+    "aliases": [
+      "Viewing your own review history",
+      "Performance Reviews Viewing your own review history",
+      "Performance Reviews documentation",
+      "Viewing your own review history kaise kare",
+      "Viewing your own review history kya hai",
+      "how to Viewing your own review history",
+      "mera review kaha dikhega"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Performance Reviews",
+        "steps": [
+          "Open My Reviews to see every past review cycle you've been part of.",
+          "Each review shows its point breakdown, goals set, and the final outcome once HR has approved it."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "list",
+        "items": [
+          "Open My Reviews to see every past review cycle you've been part of.",
+          "Each review shows its point breakdown, goals set, and the final outcome once HR has approved it."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "doc_tickets_raising_a_ticket",
+    "title": "Raising a ticket",
+    "kind": "howto",
+    "aliases": [
+      "Raising a ticket",
+      "Tickets & Complaints Raising a ticket",
+      "Tickets & Complaints documentation",
+      "Raising a ticket kaise kare",
+      "Raising a ticket kya hai",
+      "how to Raising a ticket"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Tickets & Complaints",
+        "steps": [
+          "Open Tickets and start a new one.",
+          "Choose the type: Suggestion, Complaint, POSH, Grievance, or Whistleblower.",
+          "Set the Severity — Low, Medium, High, or Critical.",
+          "Fill in the details (category, incident date, location, people involved, witnesses if any).",
+          "Toggle Submit Anonymously if you'd rather your identity not be attached to the ticket, then submit.",
+          "Categories cover things like Colleague Behavior, Manager Behavior, Discrimination, Harassment, Hostile Work Env., Compensation Issue, Benefits & Perks, Culture & Diversity, Data Breach, Financial Fraud, and Legal Compliance — pick whichever fits the situation."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "steps",
+        "items": [
+          "Open Tickets and start a new one.",
+          "Choose the type: Suggestion, Complaint, POSH, Grievance, or Whistleblower.",
+          "Set the Severity — Low, Medium, High, or Critical.",
+          "Fill in the details (category, incident date, location, people involved, witnesses if any).",
+          "Toggle Submit Anonymously if you'd rather your identity not be attached to the ticket, then submit."
+        ]
+      },
+      {
+        "type": "note",
+        "text": "Categories cover things like Colleague Behavior, Manager Behavior, Discrimination, Harassment, Hostile Work Env., Compensation Issue, Benefits & Perks, Culture & Diversity, Data Breach, Financial Fraud, and Legal Compliance — pick whichever fits the situation."
+      }
+    ]
+  },
+  {
+    "id": "doc_tickets_how_a_ticket_moves_through_its_lifecycle",
+    "title": "How a ticket moves through its lifecycle",
+    "kind": "howto",
+    "aliases": [
+      "How a ticket moves through its lifecycle",
+      "Tickets & Complaints How a ticket moves through its lifecycle",
+      "Tickets & Complaints documentation",
+      "How a ticket moves through its lifecycle kaise kare",
+      "How a ticket moves through its lifecycle kya hai",
+      "how to How a ticket moves through its lifecycle",
+      "ticket status lifecycle"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Tickets & Complaints",
+        "steps": [
+          "Open — just submitted, waiting to be picked up.",
+          "Acknowledged — someone has seen it.",
+          "Under Review — actively being looked into.",
+          "Action Taken — a concrete step has been taken.",
+          "Resolved → Closed — the matter is settled.",
+          "A ticket can also be Rejected, or Reopened if the original issue wasn't actually fixed.",
+          "Open the ticket from your Tickets list to see its full timeline.",
+          "Every status change, note, and escalation is logged with a timestamp so you can see exactly what happened and when.",
+          "Once it's marked resolved, you may be asked to rate the resolution."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "list",
+        "heading": "Status stages",
+        "items": [
+          "Open — just submitted, waiting to be picked up.",
+          "Acknowledged — someone has seen it.",
+          "Under Review — actively being looked into.",
+          "Action Taken — a concrete step has been taken.",
+          "Resolved → Closed — the matter is settled.",
+          "A ticket can also be Rejected, or Reopened if the original issue wasn't actually fixed."
+        ]
+      },
+      {
+        "type": "steps",
+        "heading": "Tracking your ticket",
+        "items": [
+          "Open the ticket from your Tickets list to see its full timeline.",
+          "Every status change, note, and escalation is logged with a timestamp so you can see exactly what happened and when.",
+          "Once it's marked resolved, you may be asked to rate the resolution."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "doc_employees_adding_employees_one_at_a_time",
+    "title": "Adding employees one at a time",
+    "kind": "howto",
+    "aliases": [
+      "Adding employees one at a time",
+      "Employee Directory Adding employees one at a time",
+      "Employee Directory documentation",
+      "Adding employees one at a time kaise kare",
+      "Adding employees one at a time kya hai",
+      "how to Adding employees one at a time",
+      "naya employee kaise add kare"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Employee Directory",
+        "steps": [
+          "Open Employees and tap Add Employee.",
+          "Fill in their details — name, email, department, designation, and role (Employee, Manager, or Admin).",
+          "Save — they'll be able to log in once their account is created."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "steps",
+        "items": [
+          "Open Employees and tap Add Employee.",
+          "Fill in their details — name, email, department, designation, and role (Employee, Manager, or Admin).",
+          "Save — they'll be able to log in once their account is created."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "doc_employees_bulk_onboarding_from_a_spreadsheet",
+    "title": "Bulk onboarding from a spreadsheet",
+    "kind": "howto",
+    "aliases": [
+      "Bulk onboarding from a spreadsheet",
+      "Employee Directory Bulk onboarding from a spreadsheet",
+      "Employee Directory documentation",
+      "Bulk onboarding from a spreadsheet kaise kare",
+      "Bulk onboarding from a spreadsheet kya hai",
+      "how to Bulk onboarding from a spreadsheet",
+      "bulk employee upload",
+      "excel se employee add"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Employee Directory",
+        "steps": [
+          "Open Bulk Onboarding and tap Download Template to get the correct column layout.",
+          "Fill in one row per employee/manager in the template.",
+          "Click to choose your completed .xlsx, .xls, or .csv file and upload it.",
+          "Review the import result — successful rows are added immediately; any failed rows are flagged so you can fix and re-upload just those."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "steps",
+        "items": [
+          "Open Bulk Onboarding and tap Download Template to get the correct column layout.",
+          "Fill in one row per employee/manager in the template.",
+          "Click to choose your completed .xlsx, .xls, or .csv file and upload it.",
+          "Review the import result — successful rows are added immediately; any failed rows are flagged so you can fix and re-upload just those."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "doc_employees_promoting_demoting_and_managing_profiles",
+    "title": "Promoting, demoting, and managing profiles",
+    "kind": "howto",
+    "aliases": [
+      "Promoting, demoting, and managing profiles",
+      "Employee Directory Promoting, demoting, and managing profiles",
+      "Employee Directory documentation",
+      "Promoting, demoting, and managing profiles kaise kare",
+      "Promoting, demoting, and managing profiles kya hai",
+      "how to Promoting, demoting, and managing profiles",
+      "promote demote kaise kare"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Employee Directory",
+        "steps": [
+          "Open any employee's profile to see their full detail, attendance, and documents in one place.",
+          "Promote or demote them between Employee, Manager, and Admin from the same profile.",
+          "Move them to a different department, or update their account status if needed."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "list",
+        "items": [
+          "Open any employee's profile to see their full detail, attendance, and documents in one place.",
+          "Promote or demote them between Employee, Manager, and Admin from the same profile.",
+          "Move them to a different department, or update their account status if needed."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "doc_assets_viewing_and_requesting_assets",
+    "title": "Viewing and requesting assets",
+    "kind": "howto",
+    "aliases": [
+      "Viewing and requesting assets",
+      "Assets Viewing and requesting assets",
+      "Assets documentation",
+      "Viewing and requesting assets kaise kare",
+      "Viewing and requesting assets kya hai",
+      "how to Viewing and requesting assets"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Assets",
+        "steps": [
+          "Open your Assets tab to see everything currently assigned to you (laptop, monitor, ID card, etc.).",
+          "To request something new, use Request Asset and describe what you need — this routes to Admin for approval."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "steps",
+        "items": [
+          "Open your Assets tab to see everything currently assigned to you (laptop, monitor, ID card, etc.).",
+          "To request something new, use Request Asset and describe what you need — this routes to Admin for approval."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "doc_assets_how_quantity_based_assets_work_admin",
+    "title": "How quantity-based assets work (Admin)",
+    "kind": "howto",
+    "aliases": [
+      "How quantity-based assets work (Admin)",
+      "Assets How quantity-based assets work (Admin)",
+      "Assets documentation",
+      "How quantity-based assets work (Admin) kaise kare",
+      "How quantity-based assets work (Admin) kya hai",
+      "how to How quantity-based assets work (Admin)",
+      "asset quantity kaise manage"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Assets",
+        "steps": [
+          "Assets are tracked by quantity, not as single fixed items — useful for things like \"20 spare keyboards\" where many identical units exist.",
+          "Each asset type has a total quantity and an available quantity that updates automatically as units are assigned or returned.",
+          "Assigning an asset to an employee reduces the available count by that amount.",
+          "Assets can be partially revoked — e.g. take back 2 of 5 assigned units — without affecting the rest of that assignment.",
+          "When someone exits, unreturned assets can feed into their Full & Final settlement as an asset recovery deduction."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "p",
+        "text": "Assets are tracked by quantity, not as single fixed items — useful for things like \"20 spare keyboards\" where many identical units exist."
+      },
+      {
+        "type": "list",
+        "items": [
+          "Each asset type has a total quantity and an available quantity that updates automatically as units are assigned or returned.",
+          "Assigning an asset to an employee reduces the available count by that amount.",
+          "Assets can be partially revoked — e.g. take back 2 of 5 assigned units — without affecting the rest of that assignment.",
+          "When someone exits, unreturned assets can feed into their Full & Final settlement as an asset recovery deduction."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "doc_recruitment_raising_a_hiring_requisition_admin_manager",
+    "title": "Raising a hiring requisition (Admin/Manager)",
+    "kind": "howto",
+    "aliases": [
+      "Raising a hiring requisition (Admin/Manager)",
+      "Recruitment Raising a hiring requisition (Admin/Manager)",
+      "Recruitment documentation",
+      "Raising a hiring requisition (Admin/Manager) kaise kare",
+      "Raising a hiring requisition (Admin/Manager) kya hai",
+      "how to Raising a hiring requisition (Admin/Manager)",
+      "hiring request kaise kare"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Recruitment",
+        "steps": [
+          "Open Recruitment and tap New Requisition.",
+          "Fill in the department, designation, employment type, experience required, and expected joining date.",
+          "Submit for approval — approved requisitions become active and open for candidates to be added against them."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "steps",
+        "items": [
+          "Open Recruitment and tap New Requisition.",
+          "Fill in the department, designation, employment type, experience required, and expected joining date.",
+          "Submit for approval — approved requisitions become active and open for candidates to be added against them."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "doc_recruitment_adding_and_moving_candidates_through_the_pip",
+    "title": "Adding and moving candidates through the pipeline",
+    "kind": "howto",
+    "aliases": [
+      "Adding and moving candidates through the pipeline",
+      "Recruitment Adding and moving candidates through the pipeline",
+      "Recruitment documentation",
+      "Adding and moving candidates through the pipeline kaise kare",
+      "Adding and moving candidates through the pipeline kya hai",
+      "how to Adding and moving candidates through the pipeline",
+      "candidate kaise add kare"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Recruitment",
+        "steps": [
+          "From an active requisition, tap Add Candidate and fill in their details — current company, experience, employment type, source (e.g. Agency).",
+          "Move the candidate through the pipeline stages as they progress — Applied is the starting stage.",
+          "Add an Admin Comment at any stage if context is needed for the next reviewer.",
+          "Applied — a requisition open and actively receiving candidates.",
+          "Approved — the requisition itself has been signed off.",
+          "Filled — every open seat on the requisition has been matched with a joined candidate.",
+          "Moving a candidate to Selected, Offered, or Joined automatically counts against the requisition's open seats — once all seats are filled, the requisition closes out on its own."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "steps",
+        "items": [
+          "From an active requisition, tap Add Candidate and fill in their details — current company, experience, employment type, source (e.g. Agency).",
+          "Move the candidate through the pipeline stages as they progress — Applied is the starting stage.",
+          "Add an Admin Comment at any stage if context is needed for the next reviewer."
+        ]
+      },
+      {
+        "type": "list",
+        "heading": "Requisition status",
+        "items": [
+          "Applied — a requisition open and actively receiving candidates.",
+          "Approved — the requisition itself has been signed off.",
+          "Filled — every open seat on the requisition has been matched with a joined candidate."
+        ]
+      },
+      {
+        "type": "note",
+        "text": "Moving a candidate to Selected, Offered, or Joined automatically counts against the requisition's open seats — once all seats are filled, the requisition closes out on its own."
+      }
+    ]
+  },
+  {
+    "id": "doc_company_setup_shift_configuration_fields_explained_admin",
+    "title": "Shift configuration fields, explained (Admin/Super Admin)",
+    "kind": "howto",
+    "aliases": [
+      "Shift configuration fields, explained (Admin/Super Admin)",
+      "Company Setup Shift configuration fields, explained (Admin/Super Admin)",
+      "Company Setup documentation",
+      "Shift configuration fields, explained (Admin/Super Admin) kaise kare",
+      "Shift configuration fields, explained (Admin/Super Admin) kya hai",
+      "how to Shift configuration fields, explained (Admin/Super Admin)",
+      "shift settings"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Company Setup",
+        "steps": [
+          "Start / End time — the official shift window.",
+          "Early buffer — how many minutes before start time check-in is allowed to open.",
+          "Grace period — how many minutes after start time a check-in still counts as on-time before being marked late.",
+          "Min. minutes before checkout — the cooldown after check-in before a checkout scan is accepted (see Face Attendance → the 10-minute cooldown).",
+          "Max overtime minutes — how long past shift end an open session is allowed to run before it's automatically force-checked-out.",
+          "Leaving \"Min. minutes before checkout\" unset or at 0 removes the double-scan safety net entirely — always keep this at a sensible positive value (10 minutes is the recommended default)."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "list",
+        "items": [
+          "Start / End time — the official shift window.",
+          "Early buffer — how many minutes before start time check-in is allowed to open.",
+          "Grace period — how many minutes after start time a check-in still counts as on-time before being marked late.",
+          "Min. minutes before checkout — the cooldown after check-in before a checkout scan is accepted (see Face Attendance → the 10-minute cooldown).",
+          "Max overtime minutes — how long past shift end an open session is allowed to run before it's automatically force-checked-out."
+        ]
+      },
+      {
+        "type": "note",
+        "text": "Leaving \"Min. minutes before checkout\" unset or at 0 removes the double-scan safety net entirely — always keep this at a sensible positive value (10 minutes is the recommended default)."
+      }
+    ]
+  },
+  {
+    "id": "doc_company_setup_assigning_shifts_and_grouping_employees",
+    "title": "Assigning shifts, and grouping employees",
+    "kind": "howto",
+    "aliases": [
+      "Assigning shifts, and grouping employees",
+      "Company Setup Assigning shifts, and grouping employees",
+      "Company Setup documentation",
+      "Assigning shifts, and grouping employees kaise kare",
+      "Assigning shifts, and grouping employees kya hai",
+      "how to Assigning shifts, and grouping employees"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Company Setup",
+        "steps": [
+          "Open Shift Management and select or create the shift you want to use.",
+          "Set a default shift for the organisation, or assign a specific shift directly from an employee's profile.",
+          "Use Groups to bundle employees together (e.g. by department or location) so a shift or week schedule can be applied to all of them at once.",
+          "All future attendance evaluation (late marking, checkout cooldown, auto-checkout timing) for an employee follows whichever shift is currently assigned to them."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "steps",
+        "items": [
+          "Open Shift Management and select or create the shift you want to use.",
+          "Set a default shift for the organisation, or assign a specific shift directly from an employee's profile.",
+          "Use Groups to bundle employees together (e.g. by department or location) so a shift or week schedule can be applied to all of them at once."
+        ]
+      },
+      {
+        "type": "note",
+        "text": "All future attendance evaluation (late marking, checkout cooldown, auto-checkout timing) for an employee follows whichever shift is currently assigned to them."
+      }
+    ]
+  },
+  {
+    "id": "doc_company_setup_week_offs_and_holidays",
+    "title": "Week-offs and holidays",
+    "kind": "howto",
+    "aliases": [
+      "Week-offs and holidays",
+      "Company Setup Week-offs and holidays",
+      "Company Setup documentation",
+      "Week-offs and holidays kaise kare",
+      "Week-offs and holidays kya hai",
+      "how to Week-offs and holidays"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Company Setup",
+        "steps": [
+          "Set a weekly schedule (which days are working days vs. week-offs) for the organisation, a group, or a specific month.",
+          "Bulk-add holidays for the year in one go, or edit them individually afterward.",
+          "These feed directly into attendance and leave calculations — a holiday or week-off day is never counted as absent."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "list",
+        "items": [
+          "Set a weekly schedule (which days are working days vs. week-offs) for the organisation, a group, or a specific month.",
+          "Bulk-add holidays for the year in one go, or edit them individually afterward.",
+          "These feed directly into attendance and leave calculations — a holiday or week-off day is never counted as absent."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "doc_company_setup_attendance_leave_policy",
+    "title": "Attendance & leave policy",
+    "kind": "howto",
+    "aliases": [
+      "Attendance & leave policy",
+      "Company Setup Attendance & leave policy",
+      "Company Setup documentation",
+      "Attendance & leave policy kaise kare",
+      "Attendance & leave policy kya hai",
+      "how to Attendance & leave policy"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Company Setup",
+        "steps": [
+          "The organisation-wide policy controls things like leave accrual rate, carry-forward rules, and default thresholds that individual shifts can build on.",
+          "Open Policy Settings.",
+          "Update the relevant values (accrual, carry-forward, thresholds).",
+          "Save — the new policy applies going forward; it does not retroactively rewrite past records."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "p",
+        "text": "The organisation-wide policy controls things like leave accrual rate, carry-forward rules, and default thresholds that individual shifts can build on."
+      },
+      {
+        "type": "steps",
+        "items": [
+          "Open Policy Settings.",
+          "Update the relevant values (accrual, carry-forward, thresholds).",
+          "Save — the new policy applies going forward; it does not retroactively rewrite past records."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "doc_permissions_how_role_based_access_works",
+    "title": "How role-based access works",
+    "kind": "howto",
+    "aliases": [
+      "How role-based access works",
+      "Roles & Permissions How role-based access works",
+      "Roles & Permissions documentation",
+      "How role-based access works kaise kare",
+      "How role-based access works kya hai",
+      "how to How role-based access works",
+      "permission kaise kaam karti hai",
+      "kaun kya dekh sakta hai"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Roles & Permissions",
+        "steps": [
+          "Access follows a role hierarchy: Super Admin → Admin → Manager → Employee, with each level able to see and do progressively less than the one above it.",
+          "Permissions are grouped by feature area (e.g. Leave, Attendance, Assets), each with its own set of granular toggles.",
+          "A sidebar section only shows as locked when every permission within its group is switched off for that role — partial access still shows the section normally.",
+          "Admins can fine-tune these toggles per role from the Permissions settings page."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "p",
+        "text": "Access follows a role hierarchy: Super Admin → Admin → Manager → Employee, with each level able to see and do progressively less than the one above it."
+      },
+      {
+        "type": "list",
+        "items": [
+          "Permissions are grouped by feature area (e.g. Leave, Attendance, Assets), each with its own set of granular toggles.",
+          "A sidebar section only shows as locked when every permission within its group is switched off for that role — partial access still shows the section normally.",
+          "Admins can fine-tune these toggles per role from the Permissions settings page."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "doc_documents_uploading_and_finding_documents",
+    "title": "Uploading and finding documents",
+    "kind": "howto",
+    "aliases": [
+      "Uploading and finding documents",
+      "Documents Uploading and finding documents",
+      "Documents documentation",
+      "Uploading and finding documents kaise kare",
+      "Uploading and finding documents kya hai",
+      "how to Uploading and finding documents"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Documents",
+        "steps": [
+          "Open Documents and tap Upload.",
+          "Give it a Title, pick the Employee it belongs to (for personal documents), and attach the file.",
+          "Save — it appears immediately in the relevant document list.",
+          "Organisation-wide or team-wide documents show up in a separate section from your own personal uploads, and are only visible to people with permission to view that group."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "steps",
+        "items": [
+          "Open Documents and tap Upload.",
+          "Give it a Title, pick the Employee it belongs to (for personal documents), and attach the file.",
+          "Save — it appears immediately in the relevant document list."
+        ]
+      },
+      {
+        "type": "note",
+        "text": "Organisation-wide or team-wide documents show up in a separate section from your own personal uploads, and are only visible to people with permission to view that group."
+      }
+    ]
+  },
+  {
+    "id": "doc_announcements_publishing_an_announcement_admin",
+    "title": "Publishing an announcement (Admin)",
+    "kind": "howto",
+    "aliases": [
+      "Publishing an announcement (Admin)",
+      "Announcements Publishing an announcement (Admin)",
+      "Announcements documentation",
+      "Publishing an announcement (Admin) kaise kare",
+      "Publishing an announcement (Admin) kya hai",
+      "how to Publishing an announcement (Admin)"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Announcements",
+        "steps": [
+          "Open Announcements and tap Create.",
+          "Write the Message, optionally add an Image (by URL), and set a Priority — Medium or High.",
+          "Choose the Audience — Employees, Managers, or a broader combination.",
+          "Set an Expiry Date so it automatically stops showing after a certain point.",
+          "Publish — it appears immediately on the dashboards of everyone in the chosen audience."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "steps",
+        "items": [
+          "Open Announcements and tap Create.",
+          "Write the Message, optionally add an Image (by URL), and set a Priority — Medium or High.",
+          "Choose the Audience — Employees, Managers, or a broader combination.",
+          "Set an Expiry Date so it automatically stops showing after a certain point.",
+          "Publish — it appears immediately on the dashboards of everyone in the chosen audience."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "doc_announcements_editing_or_removing_an_announcement",
+    "title": "Editing or removing an announcement",
+    "kind": "howto",
+    "aliases": [
+      "Editing or removing an announcement",
+      "Announcements Editing or removing an announcement",
+      "Announcements documentation",
+      "Editing or removing an announcement kaise kare",
+      "Editing or removing an announcement kya hai",
+      "how to Editing or removing an announcement"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Announcements",
+        "steps": [
+          "Open the announcement from the list and tap Edit to change its message, audience, priority, or expiry.",
+          "Tap Delete to remove it immediately — it disappears from everyone's feed right away."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "list",
+        "items": [
+          "Open the announcement from the list and tap Edit to change its message, audience, priority, or expiry.",
+          "Tap Delete to remove it immediately — it disappears from everyone's feed right away."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "doc_organisation_reading_the_organisation_chart",
+    "title": "Reading the organisation chart",
+    "kind": "howto",
+    "aliases": [
+      "Reading the organisation chart",
+      "Organisation Chart Reading the organisation chart",
+      "Organisation Chart documentation",
+      "Reading the organisation chart kaise kare",
+      "Reading the organisation chart kya hai",
+      "how to Reading the organisation chart"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Organisation Chart",
+        "steps": [
+          "The org chart is built automatically from reporting-manager relationships and department/designation data — there's no separate chart to draw or maintain.",
+          "Each node shows the person's name, department (e.g. Engineering, Operations, Human Resources), and designation.",
+          "Click any person to expand and see their direct reports underneath them.",
+          "Updating someone's reporting manager or department in their profile updates the chart automatically."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "p",
+        "text": "The org chart is built automatically from reporting-manager relationships and department/designation data — there's no separate chart to draw or maintain."
+      },
+      {
+        "type": "list",
+        "items": [
+          "Each node shows the person's name, department (e.g. Engineering, Operations, Human Resources), and designation.",
+          "Click any person to expand and see their direct reports underneath them.",
+          "Updating someone's reporting manager or department in their profile updates the chart automatically."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "doc_notifications_using_your_notification_feed",
+    "title": "Using your notification feed",
+    "kind": "howto",
+    "aliases": [
+      "Using your notification feed",
+      "Notifications Using your notification feed",
+      "Notifications documentation",
+      "Using your notification feed kaise kare",
+      "Using your notification feed kya hai",
+      "how to Using your notification feed"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Notifications",
+        "steps": [
+          "Open Notifications from the bell icon to see everything relevant to you — approvals, announcements, ticket updates, and more.",
+          "Unread items are visually distinct so you can scan for what's new at a glance.",
+          "Click any notification to jump straight to the page it relates to.",
+          "Once you've gone through everything, the feed shows \"All caught up.\""
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "steps",
+        "items": [
+          "Open Notifications from the bell icon to see everything relevant to you — approvals, announcements, ticket updates, and more.",
+          "Unread items are visually distinct so you can scan for what's new at a glance.",
+          "Click any notification to jump straight to the page it relates to.",
+          "Once you've gone through everything, the feed shows \"All caught up.\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "doc_settings_updating_your_profile_and_address",
+    "title": "Updating your profile and address",
+    "kind": "howto",
+    "aliases": [
+      "Updating your profile and address",
+      "Settings & Profile Updating your profile and address",
+      "Settings & Profile documentation",
+      "Updating your profile and address kaise kare",
+      "Updating your profile and address kya hai",
+      "how to Updating your profile and address"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Settings & Profile",
+        "steps": [
+          "Open Settings and go to your profile section.",
+          "Update your Avatar, address information, and other personal details.",
+          "Save — changes apply to your profile immediately."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "steps",
+        "items": [
+          "Open Settings and go to your profile section.",
+          "Update your Avatar, address information, and other personal details.",
+          "Save — changes apply to your profile immediately."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "doc_settings_adding_your_banking_and_id_details",
+    "title": "Adding your banking and ID details",
+    "kind": "howto",
+    "aliases": [
+      "Adding your banking and ID details",
+      "Settings & Profile Adding your banking and ID details",
+      "Settings & Profile documentation",
+      "Adding your banking and ID details kaise kare",
+      "Adding your banking and ID details kya hai",
+      "how to Adding your banking and ID details",
+      "bank details kaise add kare"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Settings & Profile",
+        "steps": [
+          "Banking details — bank name, account holder name (as per bank records), and account number — are used for payroll.",
+          "ID details such as your Aadhaar number can also be added here where required.",
+          "All fields in a section must be filled in together before it can be saved — the form tells you if something's missing or looks off (e.g. an unusually long bank name).",
+          "You can choose to keep certain personal details private/anonymous where that option is offered, depending on your organisation's settings."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "list",
+        "items": [
+          "Banking details — bank name, account holder name (as per bank records), and account number — are used for payroll.",
+          "ID details such as your Aadhaar number can also be added here where required.",
+          "All fields in a section must be filled in together before it can be saved — the form tells you if something's missing or looks off (e.g. an unusually long bank name)."
+        ]
+      },
+      {
+        "type": "note",
+        "text": "You can choose to keep certain personal details private/anonymous where that option is offered, depending on your organisation's settings."
+      }
+    ]
+  },
+  {
+    "id": "doc_desktop_agent_what_the_desktop_agent_does",
+    "title": "What the desktop agent does",
+    "kind": "howto",
+    "aliases": [
+      "What the desktop agent does",
+      "Desktop Agent What the desktop agent does",
+      "Desktop Agent documentation",
+      "What the desktop agent does kaise kare",
+      "What the desktop agent does kya hai",
+      "how to What the desktop agent does",
+      "desktop agent kya hai"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Desktop Agent",
+        "steps": [
+          "The desktop agent is a small background app that runs on your work computer to track activity — it supplements attendance data but does not replace a real check-in.",
+          "An agent-only session is never treated as a validated check-in. You still need to check in via face scan or System — otherwise the day will show as not properly checked in, even if the agent was running."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "p",
+        "text": "The desktop agent is a small background app that runs on your work computer to track activity — it supplements attendance data but does not replace a real check-in."
+      },
+      {
+        "type": "note",
+        "text": "An agent-only session is never treated as a validated check-in. You still need to check in via face scan or System — otherwise the day will show as not properly checked in, even if the agent was running."
+      }
+    ]
+  },
+  {
+    "id": "doc_desktop_agent_installing_and_troubleshooting",
+    "title": "Installing and troubleshooting",
+    "kind": "howto",
+    "aliases": [
+      "Installing and troubleshooting",
+      "Desktop Agent Installing and troubleshooting",
+      "Desktop Agent documentation",
+      "Installing and troubleshooting kaise kare",
+      "Installing and troubleshooting kya hai",
+      "how to Installing and troubleshooting",
+      "desktop agent install",
+      "agent kaam nahi kar raha"
+    ],
+    "variants": [
+      {
+        "roles": [
+          "employee",
+          "manager",
+          "admin",
+          "superadmin"
+        ],
+        "path": "Help > Documentation > Desktop Agent",
+        "steps": [
+          "Download the installer provided by your admin and run it.",
+          "Sign in with your work account when prompted.",
+          "The agent runs quietly in the background — no need to keep a window open.",
+          "This is a standard SmartScreen prompt for new, unsigned installers — it doesn't mean the file is unsafe.",
+          "Choose \"More info\" → \"Run anyway\" to proceed with an installer provided directly by your organisation.",
+          "If you're unsure whether the installer is genuine, confirm with your admin before running it."
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "type": "steps",
+        "heading": "First-time setup",
+        "items": [
+          "Download the installer provided by your admin and run it.",
+          "Sign in with your work account when prompted.",
+          "The agent runs quietly in the background — no need to keep a window open."
+        ]
+      },
+      {
+        "type": "list",
+        "heading": "If Windows shows a security warning",
+        "items": [
+          "This is a standard SmartScreen prompt for new, unsigned installers — it doesn't mean the file is unsafe.",
+          "Choose \"More info\" → \"Run anyway\" to proceed with an installer provided directly by your organisation.",
+          "If you're unsure whether the installer is genuine, confirm with your admin before running it."
+        ]
+      }
+    ]
+  }
+]

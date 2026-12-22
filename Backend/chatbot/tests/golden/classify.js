@@ -12,7 +12,7 @@ const classifyDeterministic = (text, { now = new Date("2026-12-15T05:30:00Z"), r
   const guard = quickGuard(pre.clean);
   if (guard) return { intent: guard.intent, via: "guard", reason: guard.reason };
   const quick = quickTool(pre.clean, { now });
-  if (quick) return { intent: "query", tool: quick.tool, via: "quickTool" };
+  if (quick) return { intent: /^(approve|reject)_request$/.test(quick.tool) ? "action" : "query", tool: quick.tool, via: "quickTool" };
   if (role === "employee" && mentionsOtherPerson(pre.clean)) return { intent: "other_person", via: "selfOnly" };
   return null;
 };

@@ -38,7 +38,8 @@ const validate = async (ctx, p, deps) => {
   const applicant = await writer.getApplicant(ctx);
   if (!applicant) return reject("NOT_FOUND", "Aapki profile nahi mili. Please HR se sampark kijiye.", "I couldn't find your profile. Please contact HR.", "आपकी प्रोफ़ाइल नहीं मिली। कृपया HR से संपर्क करें।");
   const routing = await writer.getRouting(ctx);
-  if (!applicant.Under_manager && !routing) return reject("VALIDATION_FAILED", "Aapke liye reporting manager assign nahi hai, isliye WFH apply nahi ho sakta. HR se baat kijiye.", "No reporting manager is assigned to you, so WFH can't be applied. Please talk to HR.", "आपके लिए रिपोर्टिंग मैनेजर असाइन नहीं है, इसलिए WFH अप्लाई नहीं हो सकता। HR से बात कीजिए।");
+  const target = routing ? { model: "Admin" } : await writer.getDirectTarget(ctx, applicant);
+  if (!target) return reject("VALIDATION_FAILED", "Aapke liye reporting manager assign nahi hai, isliye WFH apply nahi ho sakta. HR se baat kijiye.", "No reporting manager is assigned to you, so WFH can't be applied. Please talk to HR.", "आपके लिए रिपोर्टिंग मैनेजर असाइन नहीं है, इसलिए WFH अप्लाई नहीं हो सकता। HR से बात कीजिए।");
 
   const repo = repoFrom(deps);
   const dayTypes = await repo.getDayTypes(ctx, startKey, endKey);
@@ -54,13 +55,13 @@ const validate = async (ctx, p, deps) => {
   if (wfh.length) return overlapMessage("WFH request", wfh[0]);
   if (leaves.length) return overlapMessage(typeLabel(leaves[0].leaveType, "english"), leaves[0]);
 
-  return { ok: true, data: { startKey, endKey, days, reason, routedTo: routing ? "admin" : "manager" } };
+  return { ok: true, data: { startKey, endKey, days, reason, routedTo: target.model.toLowerCase() } };
 };
 
 module.exports = {
   name: "apply_wfh",
   description: "Applies a Work From Home request for the user after they confirm. Needs start date, optional end date and a reason.",
-  roles: ["employee"],
+  roles: ["employee", "manager", "admin"],
   params: z
     .object({
       startDate: dateKey.optional(),
@@ -90,7 +91,7 @@ module.exports = {
       { label: L(lang, "Dates", "Dates", "तारीखें"), value: span(data.startKey, data.endKey) },
       { label: L(lang, "Days", "Days", "दिन"), value: daysText(data.days, lang) },
       { label: L(lang, "Reason", "Reason", "कारण"), value: data.reason },
-      { label: L(lang, "Goes to", "Goes to", "किसके पास जाएगी"), value: data.routedTo === "admin" ? L(lang, "Approving admin(s)", "Approving admin(s)", "अप्रूविंग एडमिन") : L(lang, "Your reporting manager", "Your reporting manager", "आपके रिपोर्टिंग मैनेजर") },
+      { label: L(lang, "Goes to", "Goes to", "किसके पास जाएगी"), value: data.routedTo === "superadmin" ? "Super Admin" : data.routedTo === "admin" ? L(lang, "Approving admin(s)", "Approving admin(s)", "अप्रूविंग एडमिन") : L(lang, "Your reporting manager", "Your reporting manager", "आपके रिपोर्टिंग मैनेजर") },
     ],
   }),
   execute: async (ctx, p, deps) => {
@@ -102,7 +103,7 @@ module.exports = {
   format: (result, lang) => {
     const w = result.data.wfh;
     const when = span(w.startKey, w.endKey);
-    const who = w.routedTo === "admin" ? "admin approval" : "manager approval";
+    const who = w.routedTo === "superadmin" ? "Super Admin approval" : w.routedTo === "admin" ? "admin approval" : "manager approval";
     return {
       text: L(lang, `Aapki WFH request submit ho gayi: ${when}. Ab ${who} ka intezaar hai, decision par notification milega.`, `Your WFH request has been submitted for ${when}. It is waiting for ${who}; you'll be notified of the decision.`, `आपकी WFH रिक्वेस्ट ${when} के लिए सबमिट हो गई। अब ${who} का इंतज़ार है, फ़ैसले पर नोटिफ़िकेशन मिलेगा।`),
       card: { type: "keyvalue", data: { title: L(lang, "WFH request submitted", "WFH request submitted", "WFH रिक्वेस्ट सबमिट"), items: [{ label: L(lang, "Dates", "Dates", "तारीखें"), value: when }, { label: L(lang, "Days", "Days", "दिन"), value: daysText(w.days, lang) }, { label: L(lang, "Status", "Status", "स्थिति"), value: statusLabel(w.status, lang) }] } },

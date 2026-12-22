@@ -5,7 +5,7 @@ const { L, KINDS, MAX_ITEMS, pickKind, kindLabel, describe } = require("./common
 module.exports = {
   name: "get_pending_approvals",
   description: "Lists the pending requests (leave, WFH, timesheet, reimbursement) waiting in the manager's or admin's own approval queue, numbered.",
-  roles: ["manager", "admin"],
+  roles: ["manager", "admin", "superadmin"],
   params: z.object({ kind: z.enum(KINDS).optional() }).strict(),
   required: [],
   askFor: {},

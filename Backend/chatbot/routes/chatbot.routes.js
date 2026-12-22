@@ -34,5 +34,7 @@ router.post("/feedback", asyncHandler(controller.feedback));
 router.get("/admin/metrics", asyncHandler(adminController.metrics));
 router.get("/admin/unanswered", asyncHandler(adminController.unanswered));
 router.post("/admin/unanswered/resolve", asyncHandler(adminController.resolveUnanswered));
+router.get("/admin/rollout", asyncHandler(adminController.getRolloutState));
+router.post("/admin/rollout", asyncHandler(adminController.setRolloutState));
 
 module.exports = router;

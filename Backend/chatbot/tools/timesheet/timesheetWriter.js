@@ -16,13 +16,16 @@ const defaultUtils = () => {
   };
 };
 
+const PERSON = { employee: "User", manager: "Manager", admin: "Admin" };
+const modelOf = (ctx) => PERSON[ctx.role] || "User";
+
 const createTimesheetWriter = ({ models, utils } = {}) => {
   let m = models || null;
   let u = utils || null;
   const M = () => (m = m || defaultModels());
   const U = () => (u = u || defaultUtils());
 
-  const draftFilter = (ctx, start, end) => ({ organisation_id: ctx.orgId, logged_by: ctx.userId, logged_by_model: "User", log_date: { $gte: start, $lt: end }, status: "draft" });
+  const draftFilter = (ctx, start, end) => ({ organisation_id: ctx.orgId, logged_by: ctx.userId, logged_by_model: modelOf(ctx), log_date: { $gte: start, $lt: end }, status: "draft" });
 
   const weekState = async (ctx, weekKey) => {
     const { start, end } = U().getWeekBounds(weekKey);
@@ -38,7 +41,7 @@ const createTimesheetWriter = ({ models, utils } = {}) => {
     };
   };
 
-  const getRouting = (ctx) => U().resolveFirstHandler({ actor: { id: ctx.userId, model: "User" }, organisation_id: ctx.orgId });
+  const getRouting = (ctx) => U().resolveFirstHandler({ actor: { id: ctx.userId, model: modelOf(ctx) }, organisation_id: ctx.orgId });
 
   const submitWeek = async (ctx, weekKey) => {
     const { start, end } = U().getWeekBounds(weekKey);
@@ -62,7 +65,7 @@ const createTimesheetWriter = ({ models, utils } = {}) => {
         return { ok: false, code: "VALIDATION_FAILED" };
       }
     } else {
-      timesheet = new Timesheet({ organisation_id: ctx.orgId, owner: ctx.userId, owner_model: "User", week_start: start, week_end: end });
+      timesheet = new Timesheet({ organisation_id: ctx.orgId, owner: ctx.userId, owner_model: modelOf(ctx), week_start: start, week_end: end });
     }
 
     const existingLogs = merge && timesheet.time_logs && timesheet.time_logs.length ? await TimeLog.find({ _id: { $in: timesheet.time_logs } }) : [];

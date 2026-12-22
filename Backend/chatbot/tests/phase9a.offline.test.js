@@ -61,7 +61,7 @@ const setup = (o = {}) => {
 
 const D = (r) => Object.fromEntries(r.confirm.details.map((x) => { const i = x.indexOf(": "); return [x.slice(0, i), x.slice(i + 2)]; }));
 
-test("registry: three approval tools for manager and admin only", () => {
+test("registry: three approval tools for manager, admin and superadmin", () => {
   const reg = getRegistry();
   assert.strictEqual(reg.isReadOnly("get_pending_approvals"), true);
   ["approve_request", "reject_request"].forEach((n) => {
@@ -71,7 +71,7 @@ test("registry: three approval tools for manager and admin only", () => {
     assert.strictEqual(typeof reg.get(n).confirmDetails, "function");
     assert.strictEqual(typeof reg.get(n).redactParams, "function");
   });
-  ["get_pending_approvals", "approve_request", "reject_request"].forEach((n) => assert.deepStrictEqual(reg.get(n).roles, ["manager", "admin"]));
+  ["get_pending_approvals", "approve_request", "reject_request"].forEach((n) => assert.deepStrictEqual(reg.get(n).roles, ["manager", "admin", "superadmin"]));
 });
 
 test("helpers: kind, index and bulk detection", () => {
@@ -87,7 +87,7 @@ test("helpers: kind, index and bulk detection", () => {
   assert.ok(!BULK_RE.test("request 2 approve"));
 });
 
-test("employee and superadmin cannot use approval tools", async () => {
+test("employee cannot use approval tools", async () => {
   for (const name of ["get_pending_approvals", "approve_request", "reject_request"]) {
     const r = await setup().start(name, "approve karo", { role: "employee", userId: "u1" });
     assert.strictEqual(r.status, "denied", name);

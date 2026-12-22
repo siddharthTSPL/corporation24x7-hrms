@@ -5,7 +5,12 @@ import React, {
   useRef,
   useMemo,
 } from "react";
+import ApprovedHistory from "./ApprovedHistory";
 import { OffDayTag, OffDayNotice, isOffDay } from "./OffDayTag";
+import {
+  TimesheetTrackerDropdown,
+  getTimesheetRemark,
+} from "./TimesheetTracker";
 import TimesheetNotificationSettings from "./TimesheetNotificationSettings";
 import toast from "react-hot-toast";
 import {
@@ -48,10 +53,10 @@ import {
   useTimesheetDetailedReport,
 } from "../../auth/server-state/timesheet/timesheet.hook";
 import {
-  TimesheetTrackerDropdown,
-  getTimesheetStatusLabel,
-} from "./TimesheetTracker";
-import { FixRequestsInbox } from "./FixRequest";
+  FixRequestsInbox,
+  FixRequestTabBadge,
+  useTabFromUrl,
+} from "./FixRequest";
 import { useGetAllDepartments } from "../../auth/server-state/department/department.hook";
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
@@ -77,7 +82,7 @@ const fmtShort = (d) =>
   new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 const fmtDuration = (mins) => {
   if (!mins && mins !== 0) return "—";
-  return `${Math.floor(mins / 60)}h ${mins % 60}m`;
+  return `${Math.floor(mins / 60)}h ${Math.round(mins % 60)}m`;
 };
 const fmtSeconds = (s) => {
   const h = Math.floor(s / 3600),
@@ -595,7 +600,7 @@ function TorchXLogo() {
   );
 }
 
-function Badge({ status, label }) {
+function Badge({ status }) {
   const s = STATUS_STYLE[status] || {
     tw: "text-gray-600 bg-gray-100 border-gray-200",
     dot: "bg-gray-400",
@@ -606,7 +611,7 @@ function Badge({ status, label }) {
       className={`${s.tw} inline-flex items-center gap-1.5 rounded-md border text-[11px] font-bold px-2 py-1 whitespace-nowrap shrink-0`}
     >
       <span className={`w-1.5 h-1.5 rounded-full ${s.dot} shrink-0`} />
-      {label || s.label}
+      {s.label}
     </span>
   );
 }
@@ -1727,8 +1732,10 @@ function SheetDetailModal({ person, onClose }) {
                 <span className="text-[12px] font-bold text-gray-900">
                   {fmtDate(ts.week_start)} — {fmtDate(ts.week_end)}
                 </span>
-                <Badge status={ts.status} label={getTimesheetStatusLabel(ts)} />
-                <TimesheetTrackerDropdown timesheet={ts} showLabel={false} />
+                <span className="flex items-center gap-1.5 flex-wrap justify-end">
+                  <Badge status={ts.status} />
+                  <TimesheetTrackerDropdown timesheet={ts} />
+                </span>
               </div>
               <div className="flex items-center gap-4 flex-wrap text-[11px]">
                 <span className="text-gray-500">
@@ -1754,7 +1761,7 @@ function SheetDetailModal({ person, onClose }) {
                   </span>
                 )}
               </div>
-              {ts.remarks && (
+              {getTimesheetRemark(ts) && (
                 <div className="mt-2 text-[12px] text-gray-500 px-3 py-2 bg-gray-50/80 rounded-lg border-l-[3px] border-l-[#730042] break-words">
                   {ts.remarks}
                 </div>
@@ -2378,6 +2385,10 @@ const heatText = (pct) =>
 
 export default function AdminTimesheet() {
   const [tab, setTab] = useState("overview");
+  useTabFromUrl(
+    setTab,
+    TABS.map((t) => t.id),
+  );
   const [weekStart, setWeekStart] = useState(getMonday());
   const [jobModal, setJobModal] = useState(false);
   const [logModal, setLogModal] = useState(false);
@@ -3041,6 +3052,9 @@ export default function AdminTimesheet() {
                         {approvals.length}
                       </span>
                     )}
+                    {t.id === "fix-requests" && (
+                      <FixRequestTabBadge active={active} />
+                    )}
                     <span
                       aria-hidden="true"
                       className={cn(
@@ -3350,14 +3364,7 @@ export default function AdminTimesheet() {
                                   {fmtDuration(ts.billable_minutes)} billable
                                 </Chip>
                               )}
-                              <Badge
-                                status={ts.status}
-                                label={getTimesheetStatusLabel(ts)}
-                              />
-                              <TimesheetTrackerDropdown
-                                timesheet={ts}
-                                showLabel={false}
-                              />
+                              <Badge status={ts.status} />
                             </div>
                             {ts.total_billed_amount > 0 && (
                               <div className="text-[13px] font-semibold text-emerald-600 mt-2">
@@ -3442,6 +3449,7 @@ export default function AdminTimesheet() {
                   ))}
                 </div>
               )}
+              <ApprovedHistory />
             </div>
           )}
 
@@ -3814,14 +3822,8 @@ export default function AdminTimesheet() {
                           Week of {fmtDate(ts.week_start)}
                         </div>
                         <div className="flex gap-1.5 flex-wrap items-center">
-                          <Badge
-                            status={ts.status}
-                            label={getTimesheetStatusLabel(ts)}
-                          />
-                          <TimesheetTrackerDropdown
-                            timesheet={ts}
-                            showLabel={false}
-                          />
+                          <Badge status={ts.status} />
+                          <TimesheetTrackerDropdown timesheet={ts} />
                           <Chip color="brand">
                             {fmtDuration(ts.total_minutes)}
                           </Chip>
@@ -3832,9 +3834,9 @@ export default function AdminTimesheet() {
                           )}
                         </div>
                       </div>
-                      {ts.remarks && (
+                      {getTimesheetRemark(ts) && (
                         <div className="text-[13px] text-gray-500 italic break-words min-w-0">
-                          "{ts.remarks}"
+                          "{getTimesheetRemark(ts)}"
                         </div>
                       )}
                     </Card>

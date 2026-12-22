@@ -1,3 +1,4 @@
+process.env.CHATBOT_HINGLISH_REPLY = "hinglish";
 const test = require("node:test");
 const assert = require("node:assert");
 
@@ -296,16 +297,14 @@ test("cancel_leave: status changed between confirm card and click -> nothing del
   assert.strictEqual(t.writer.state.deleted.length, 0);
 });
 
-test("roles: superadmin and manager/admin cancel stay blocked; manager/admin may apply; injected ids are ignored", async () => {
+test("roles: superadmin and manager/admin may apply and cancel; injected ids are ignored", async () => {
   const t = setup();
   for (const n of ["apply_leave", "apply_half_day", "cancel_leave"]) {
     const r = await t.start(n, "kal leave", { ctx: { role: "superadmin" } });
     assert.strictEqual(r.status, "denied", `superadmin/${n}`);
   }
   for (const role of ["manager", "admin"]) {
-    const r = await t.start("cancel_leave", "kal leave", { ctx: { role } });
-    assert.strictEqual(r.status, "denied", `${role}/cancel_leave`);
-    for (const n of ["apply_leave", "apply_half_day"]) {
+    for (const n of ["apply_leave", "apply_half_day", "cancel_leave"]) {
       const a = await t.start(n, "kal leave", { ctx: { role } });
       assert.notStrictEqual(a.status, "denied", `${role}/${n}`);
     }

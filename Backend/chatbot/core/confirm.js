@@ -90,7 +90,7 @@ const createConfirmEngine = ({ store, runConfirmed, registry, now = () => new Da
   const R = () => (run = run || require("../tools/runner").runConfirmed);
   const G = () => (reg = reg || require("../tools").getRegistry());
 
-  const request = async ({ tool, ctx, params, lang = "hinglish", data = null }) => {
+  const request = async ({ tool, ctx, params, lang = "english", data = null }) => {
     if (!ctx.sessionId) return { status: "error", reply: "", errorCode: "SESSION_FAILED" };
     const shaped = tool.confirmDetails(ctx, params, lang, data) || {};
     const details = detailLines(shaped.details);
@@ -108,7 +108,7 @@ const createConfirmEngine = ({ store, runConfirmed, registry, now = () => new Da
     };
   };
 
-  const confirm = async ({ ctx, sessionId, actionId, decision, lang = "hinglish", deps = {} }) => {
+  const confirm = async ({ ctx, sessionId, actionId, decision, lang = "english", deps = {} }) => {
     if (typeof actionId !== "string" || !actionId || !sessionId || !["yes", "no"].includes(decision)) {
       return { status: "invalid", reply: "", errorCode: "VALIDATION_FAILED" };
     }

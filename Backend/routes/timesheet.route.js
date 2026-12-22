@@ -172,6 +172,7 @@ const {
   submitTimesheet,
   getMyTimesheets,
   getPendingApprovals,
+  getApprovedByMe,
   approveTimesheet,
   rejectTimesheet,
   forwardTimesheet,
@@ -296,6 +297,11 @@ timesheetRouter.get(
   "/timesheets/pending-approvals",
   anyRole,
   asyncHandler(getPendingApprovals),
+);
+timesheetRouter.get(
+  "/timesheets/approved-by-me",
+  anyRole,
+  asyncHandler(getApprovedByMe),
 );
 timesheetRouter.post(
   "/timesheets/approve",

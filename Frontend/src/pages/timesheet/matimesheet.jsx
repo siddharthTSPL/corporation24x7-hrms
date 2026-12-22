@@ -1,5 +1,10 @@
 import React, { useState, useEffect, useCallback } from "react";
+import ApprovedHistory from "./ApprovedHistory";
 import { OffDayTag, OffDayNotice, isOffDay } from "./OffDayTag";
+import {
+  TimesheetTrackerDropdown,
+  getTimesheetRemark,
+} from "./TimesheetTracker";
 import toast from "react-hot-toast";
 import {
   useMyAssignedJobs,
@@ -37,10 +42,10 @@ import {
   useOrgAllJobs,
 } from "../../auth/server-state/timesheet/timesheet.hook";
 import {
-  TimesheetTrackerDropdown,
-  getTimesheetStatusLabel,
-} from "./TimesheetTracker";
-import { FixRequestsInbox } from "./FixRequest.jsx";
+  FixRequestsInbox,
+  FixRequestTabBadge,
+  useTabFromUrl,
+} from "./FixRequest.jsx";
 import {
   downloadReportCSV,
   TIMESHEET_REPORT_CSV_COLUMNS,
@@ -71,7 +76,7 @@ const fmtShort = (d) =>
 const fmtDuration = (mins) => {
   if (!mins && mins !== 0) return "—";
   const h = Math.floor(mins / 60),
-    m = mins % 60;
+    m = Math.round(mins % 60);
   if (h === 0) return `${m}m`;
   if (m === 0) return `${h}h`;
   return `${h}h ${m}m`;
@@ -192,7 +197,7 @@ function fmtRate(rate, currency) {
   return `${symbol}${rate}/hr`;
 }
 
-function StatusBadge({ status, label }) {
+function StatusBadge({ status }) {
   const m = STATUS_META[status] || STATUS_META.draft;
   return (
     <span
@@ -203,7 +208,7 @@ function StatusBadge({ status, label }) {
       )}
     >
       <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", m.dot)} />
-      {label || m.label}
+      {m.label}
     </span>
   );
 }
@@ -1224,6 +1229,10 @@ function StatCard({ label, value, sub, valueColor = "text-[#730042]" }) {
 
 export default function ManagerTimesheet() {
   const [tab, setTab] = useState("work");
+  useTabFromUrl(
+    setTab,
+    TABS.map((t) => t.id),
+  );
   const [weekStart, setWeekStart] = useState(getMonday());
   const [logModal, setLogModal] = useState(false);
   const [logForm, setLogForm] = useState({
@@ -1358,6 +1367,13 @@ export default function ManagerTimesheet() {
     },
     [weekStart],
   );
+
+  // Time Sheet Report: move the selected week back (-1) or forward (+1)
+  const shiftReportWeek = (dir) => {
+    const d = new Date(reportWeek || getMonday());
+    d.setUTCDate(d.getUTCDate() + dir * 7);
+    setReportWeek(d.toISOString().slice(0, 10));
+  };
 
   const handleLogTime = () => {
     if (!logForm.job || !logForm.duration_minutes) return;
@@ -1544,6 +1560,9 @@ export default function ManagerTimesheet() {
                       {approvals.length}
                     </span>
                   )}
+                  {t.id === "fixes" && (
+                    <FixRequestTabBadge active={tab === t.id} />
+                  )}
                 </button>
               ))}
             </nav>
@@ -1682,10 +1701,7 @@ export default function ManagerTimesheet() {
                   <div className="flex items-center gap-2 mt-1 flex-wrap">
                     {currentWeekSheet ? (
                       <>
-                        <StatusBadge
-                          status={currentWeekSheet.status}
-                          label={getTimesheetStatusLabel(currentWeekSheet)}
-                        />
+                        <StatusBadge status={currentWeekSheet.status} />
                         <TimesheetTrackerDropdown
                           timesheet={currentWeekSheet}
                           showLabel={false}
@@ -1696,9 +1712,9 @@ export default function ManagerTimesheet() {
                         Not submitted
                       </span>
                     )}
-                    {currentWeekSheet?.remarks && (
+                    {getTimesheetRemark(currentWeekSheet) && (
                       <span className="text-[12px] text-gray-500 italic break-words">
-                        "{currentWeekSheet.remarks}"
+                        "{getTimesheetRemark(currentWeekSheet)}"
                       </span>
                     )}
                   </div>
@@ -2093,10 +2109,7 @@ export default function ManagerTimesheet() {
                               {fmtDuration(ts.billable_minutes)} billable
                             </Chip>
                           )}
-                          <StatusBadge
-                            status={ts.status}
-                            label={getTimesheetStatusLabel(ts)}
-                          />
+                          <StatusBadge status={ts.status} />
                           <TimesheetTrackerDropdown
                             timesheet={ts}
                             showLabel={false}
@@ -2147,6 +2160,7 @@ export default function ManagerTimesheet() {
                 </div>
               ))
             )}
+            <ApprovedHistory />
           </div>
         )}
 
@@ -2337,14 +2351,8 @@ export default function ManagerTimesheet() {
                             <span className="font-semibold text-[14px] text-gray-900">
                               Week of {fmtDate(ts.week_start)}
                             </span>
-                            <StatusBadge
-                              status={ts.status}
-                              label={getTimesheetStatusLabel(ts)}
-                            />
-                            <TimesheetTrackerDropdown
-                              timesheet={ts}
-                              showLabel={false}
-                            />
+                            <StatusBadge status={ts.status} />
+                            <TimesheetTrackerDropdown timesheet={ts} />
                           </div>
                           <div className="flex gap-3 text-[12px] flex-wrap">
                             <span className="font-semibold text-[#730042]">
@@ -2364,6 +2372,11 @@ export default function ManagerTimesheet() {
                               {fmtDate(ts.week_start)} – {fmtDate(ts.week_end)}
                             </span>
                           </div>
+                          {getTimesheetRemark(ts) && (
+                            <div className="mt-2 text-[12px] text-gray-500 italic bg-gray-50 rounded-lg px-3 py-2 break-words">
+                              "{getTimesheetRemark(ts)}"
+                            </div>
+                          )}
                         </div>
                         {isPending && (
                           <Btn
@@ -2401,7 +2414,7 @@ export default function ManagerTimesheet() {
                 </div>
                 <p className="text-xs text-gray-400 mt-1 mb-0">
                   {reportRows.length} row{reportRows.length === 1 ? "" : "s"} ·
-                  Week of {fmtDate(reportWeek)} · your team only
+                  your team only
                   {reportLoading && " · refreshing…"}
                 </p>
               </div>
@@ -2430,13 +2443,30 @@ export default function ManagerTimesheet() {
                     Weekend
                   </button>
                 </div>
-                <span className="text-xs text-gray-400 shrink-0">Week of</span>
-                <input
-                  type="date"
-                  value={reportWeek}
-                  onChange={(e) => setReportWeek(e.target.value)}
-                  className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-1.5 min-h-[36px] text-xs text-gray-900 outline-none w-full sm:w-auto"
-                />
+                <div className="flex items-center gap-1 bg-white border border-gray-300 rounded-lg px-1 min-h-[38px] shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => shiftReportWeek(-1)}
+                    aria-label="Previous week"
+                    className="bg-transparent border-none cursor-pointer text-gray-500 hover:text-gray-900 text-[16px] px-2 self-stretch"
+                  >
+                    ‹
+                  </button>
+                  <span className="text-[13px] font-medium text-gray-800 whitespace-nowrap">
+                    {fmtShort(getMonday(reportWeek))} –{" "}
+                    {fmtShort(
+                      new Date(getMonday(reportWeek)).getTime() + 6 * 86400000,
+                    )}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => shiftReportWeek(1)}
+                    aria-label="Next week"
+                    className="bg-transparent border-none cursor-pointer text-gray-500 hover:text-gray-900 text-[16px] px-2 self-stretch"
+                  >
+                    ›
+                  </button>
+                </div>
                 <Btn
                   size="sm"
                   variant="ghost"

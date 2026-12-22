@@ -7,6 +7,12 @@ const ACTION_RE = /\b(apply|lagao|laga\s*do|lagana|lagani|lagane|lagwa\w*|lena\s
 const LEAVE_WORD = /\b(leave|leaves|chhutti|chhuttiyan|chutti|chuttiyan|chhuti)\b/i;
 const QUESTION_MARKERS = /(\?|\b(hai|h|hain|thi|tha|lagi|laga|lagayi|already|applied|check|dekh\w*|batao|bata\w*|any|do\s+i\s+have|is\s+there|have\s+i|hoga|hogi)\b)/i;
 
+// Approval questions and commands are routed here so they don't depend on the LLM.
+const APPROVE_CMD_RE = /\b(approve|accept)\s+(?:kar|karo|kardo|kr|kro|krdo|krde|karde|kijiye|kariye)\b|^\s*(?:please\s+)?approve\s+(?!kaise\b)/i;
+const REJECT_CMD_RE = /\b(reject|decline)\s+(?:kar|karo|kardo|kr|kro|krdo|krde|karde|kijiye|kariye)\b|^\s*(?:please\s+)?reject\s+(?!kaise\b)/i;
+const APPROVAL_LIST_RE = /\b(pending\s+(?:\w+\s+)?approvals?|approvals?\s+(?:\w+\s+)?pending|(?:koi|any|meri|mere|my|show)\s+(?:\w+\s+){0,2}approvals?|approvals?\s+(?:requests?|dikha\w*|hai|h|hain)|approve\s+(?:karne\s+)?(?:ke\s+liye\s+)?(?:requests?|wali)|pending\s+(?:leave|wfh|timesheet|reimbursement)\s+requests?\s+(?:to\s+approve|approve))\b/i;
+const APPROVAL_NOT_LIST_RE = /\b(kaise|how|kaha|kahan|flow|setup|policy|meri\s+leave|my\s+leave|offer|training)\b/i;
+
 const HOLIDAY_RE = /\b(holidays?|holiday\s*list|chhutti\s+list|chutti\s+list|festivals?|tyohar|tyauhar|public\s+holidays?)\b/i;
 const HOLIDAY_NOT_LIST_RE = /\b(add|adding|edit|update|change|create|banao|badl\w*|configure|upload|can\s+i|could\s+i|allowed|policy|rules?|sakta|sakti|milta|milegi|milti)\b/i;
 const TEAM_WORD_RE = /\bteam\b/i;
@@ -60,6 +66,11 @@ const mentionsOtherPerson = (text) => OTHER_PERSON_PATTERNS.some((re) => re.test
 const quickTool = (text, { now = new Date() } = {}) => {
   const s = String(text || "").trim();
   if (!s || wordCount(s) > MAX_WORDS) return null;
+  if (!APPROVAL_NOT_LIST_RE.test(s)) {
+    if (APPROVE_CMD_RE.test(s)) return { tool: "approve_request", reason: "approve_words" };
+    if (REJECT_CMD_RE.test(s)) return { tool: "reject_request", reason: "reject_words" };
+    if (APPROVAL_LIST_RE.test(s)) return { tool: "get_pending_approvals", reason: "approval_list_words" };
+  }
   if (FRUSTRATED_RE.test(s)) return null;
   if (ACTION_RE.test(s)) return null;
   if (mentionsOtherPerson(s)) return null;

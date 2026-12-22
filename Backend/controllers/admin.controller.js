@@ -2,7 +2,10 @@ const mongoose = require("mongoose");
 const { parseRejectionReason } = require("../utils/leaveRejection.utils");
 const { assertOrgAccess, findActiveTalentLicense, peekStorageStatus, TRIAL_USER_LIMIT, FREE_USER_LIMIT } = require("../utils/planAccess");
 const Adminmodel = require("../Models/Admin.model");
-const { directedOrPooled, isAdminHandler } = require("../utils/approvalFlow.utils");
+const {
+  directedOrPooled,
+  isAdminHandler,
+} = require("../utils/approvalFlow.utils");
 const {
   resolveDirectReportingManager,
   resolveNextEscalationTarget,
@@ -46,7 +49,11 @@ const FieldTeam = require("../Models/fieldTeam.model");
 const FieldAssignment = require("../Models/fieldAssignment.model");
 const { logAudit } = require("../utils/auditLog.utils");
 const { processLeaveDeduction } = require("../automatic/calculateleave");
-const { fillHistoryGaps, computeMonthPaidDays, fetchLeaveMapForDate } = require("../utils/attendanceHistoryFill.utils");
+const {
+  fillHistoryGaps,
+  computeMonthPaidDays,
+  fetchLeaveMapForDate,
+} = require("../utils/attendanceHistoryFill.utils");
 const AttendanceSummary = require("../Models/attendancesummary.model");
 const WFH = require("../Models/wfh.model");
 const {
@@ -128,7 +135,7 @@ Your verification link has expired or is no longer valid.<br/>Please contact you
   const admin = await Adminmodel.findByIdAndUpdate(
     decoded.adminid,
     { isVerified: true },
-    { returnDocument: "after" }
+    { returnDocument: "after" },
   ).lean();
 
   if (!admin) {
@@ -228,42 +235,42 @@ const adminlogin = async (req, res, next) => {
   const { identifier, password } = req.body;
   if (!identifier || !password)
     return next(
-      Object.assign(new Error("All fields are required"), { statusCode: 400 })
+      Object.assign(new Error("All fields are required"), { statusCode: 400 }),
     );
 
   const admin = await Adminmodel.findOne({ work_email: identifier });
   if (!admin)
     return next(
-      Object.assign(new Error("Admin not found"), { statusCode: 404 })
+      Object.assign(new Error("Admin not found"), { statusCode: 404 }),
     );
 
   if (!admin.isVerified)
     return next(
       Object.assign(new Error("Please verify your email before logging in"), {
         statusCode: 403,
-      })
+      }),
     );
 
   if (admin.status === "suspended")
     return next(
       Object.assign(
         new Error("Your account has been suspended. Contact super admin."),
-        { statusCode: 403 }
-      )
+        { statusCode: 403 },
+      ),
     );
 
   if (admin.working_status !== "working")
     return next(
       Object.assign(
         new Error("Your account is not active. Please contact super admin."),
-        { statusCode: 403 }
-      )
+        { statusCode: 403 },
+      ),
     );
 
   const isMatch = await admin.isValidPassword(password);
   if (!isMatch)
     return next(
-      Object.assign(new Error("Invalid credentials"), { statusCode: 401 })
+      Object.assign(new Error("Invalid credentials"), { statusCode: 401 }),
     );
 
   let superAdmin = admin.organisation_id
@@ -280,8 +287,8 @@ const adminlogin = async (req, res, next) => {
     return next(
       Object.assign(
         new Error("Organisation not found. Please contact support."),
-        { statusCode: 404 }
-      )
+        { statusCode: 404 },
+      ),
     );
 
   await assertOrgAccess(superAdmin, "admin");
@@ -303,7 +310,7 @@ const adminlogin = async (req, res, next) => {
       organisation_id: admin.organisation_id,
     },
     process.env.JWT_SECRET,
-    { expiresIn: "15d" }
+    { expiresIn: "15d" },
   );
 
   res.cookie("token", token, {
@@ -361,7 +368,7 @@ const addmanager = async (req, res, next) => {
   try {
     if (!req.admin)
       return next(
-        Object.assign(new Error("Unauthorized"), { statusCode: 401 })
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
       );
 
     const {
@@ -417,8 +424,8 @@ const addmanager = async (req, res, next) => {
       return next(
         Object.assign(
           new Error("empid and other required fields are missing"),
-          { statusCode: 400 }
-        )
+          { statusCode: 400 },
+        ),
       );
 
     const superAdmin = await SuperAdminModel.findById(req.admin.organisation_id)
@@ -428,8 +435,8 @@ const addmanager = async (req, res, next) => {
       return next(
         Object.assign(
           new Error("Organisation not found. Please contact administrator."),
-          { statusCode: 404 }
-        )
+          { statusCode: 404 },
+        ),
       );
 
     const organisation_id = superAdmin._id;
@@ -439,7 +446,7 @@ const addmanager = async (req, res, next) => {
       return next(
         Object.assign(new Error("An account with this email already exists"), {
           statusCode: 400,
-        })
+        }),
       );
 
     const empidTaken = await isEmpidTaken(empid, organisation_id);
@@ -447,13 +454,13 @@ const addmanager = async (req, res, next) => {
       return next(
         Object.assign(new Error("This Employee ID is already in use"), {
           statusCode: 400,
-        })
+        }),
       );
 
     const licenseCheck = await canOnboardUser(organisation_id);
     if (!licenseCheck.allowed)
       return next(
-        Object.assign(new Error(licenseCheck.message), { statusCode: 403 })
+        Object.assign(new Error(licenseCheck.message), { statusCode: 403 }),
       );
 
     const uid = await generateUID(department, organisation_id);
@@ -504,7 +511,7 @@ const addmanager = async (req, res, next) => {
     const token = jwt.sign(
       { managerid: newmanager._id, work_email: newmanager.work_email },
       process.env.JWT_SECRET,
-      { expiresIn: "7d" }
+      { expiresIn: "7d" },
     );
     const verifyLink = `${process.env.BASE_URL}talent/api/manager/verify/${token}`;
 
@@ -517,7 +524,7 @@ const addmanager = async (req, res, next) => {
         req.admin._id,
         req.actorModel || "Admin",
         null,
-        permissions
+        permissions,
       ),
       sendEmail({
         to: work_email,
@@ -549,7 +556,7 @@ const addemployee = async (req, res, next) => {
   try {
     if (!req.admin)
       return next(
-        Object.assign(new Error("Unauthorized"), { statusCode: 401 })
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
       );
 
     const {
@@ -610,8 +617,8 @@ const addemployee = async (req, res, next) => {
       return next(
         Object.assign(
           new Error("empid and other required fields are missing"),
-          { statusCode: 400 }
-        )
+          { statusCode: 400 },
+        ),
       );
 
     const organisation_id = req.admin.organisation_id;
@@ -621,7 +628,7 @@ const addemployee = async (req, res, next) => {
       !["employee", "contractor"].includes(workerType)
     )
       return next(
-        Object.assign(new Error("Invalid worker type"), { statusCode: 400 })
+        Object.assign(new Error("Invalid worker type"), { statusCode: 400 }),
       );
 
     const isContractor = workerType === "contractor";
@@ -630,7 +637,7 @@ const addemployee = async (req, res, next) => {
       const prepared = prepareNewContractor({ contract, pan_number });
       if (prepared.error)
         return next(
-          Object.assign(new Error(prepared.error), { statusCode: 400 })
+          Object.assign(new Error(prepared.error), { statusCode: 400 }),
         );
       contractData = prepared.contract;
     }
@@ -640,7 +647,7 @@ const addemployee = async (req, res, next) => {
       return next(
         Object.assign(new Error("An account with this email already exists"), {
           statusCode: 400,
-        })
+        }),
       );
 
     const empidTaken = await isEmpidTaken(empid, organisation_id);
@@ -648,13 +655,13 @@ const addemployee = async (req, res, next) => {
       return next(
         Object.assign(new Error("This Employee ID is already in use"), {
           statusCode: 400,
-        })
+        }),
       );
 
     const licenseCheck = await canOnboardUser(organisation_id);
     if (!licenseCheck.allowed)
       return next(
-        Object.assign(new Error(licenseCheck.message), { statusCode: 403 })
+        Object.assign(new Error(licenseCheck.message), { statusCode: 403 }),
       );
 
     if (Under_manager) {
@@ -668,8 +675,8 @@ const addemployee = async (req, res, next) => {
         return next(
           Object.assign(
             new Error("Assigned manager not found in this organisation"),
-            { statusCode: 404 }
-          )
+            { statusCode: 404 },
+          ),
         );
     }
 
@@ -731,7 +738,7 @@ const addemployee = async (req, res, next) => {
         req.admin._id,
         req.actorModel || "Admin",
         null,
-        isContractor ? contractorPermissionOverrides(permissions) : permissions
+        isContractor ? contractorPermissionOverrides(permissions) : permissions,
       ),
       sendEmail({
         to: work_email,
@@ -826,7 +833,7 @@ const addemployee = async (req, res, next) => {
       } catch (fieldWorkError) {
         console.error(
           "[onboarding] field work assignment failed:",
-          fieldWorkError
+          fieldWorkError,
         );
         fieldWorkNote =
           "Employee was onboarded, but the Field Work assignment could not be completed automatically — please assign them from Field Operations.";
@@ -851,7 +858,7 @@ const findallmanagers = async (req, res, next) => {
   try {
     if (!req.admin) {
       return next(
-        Object.assign(new Error("Unauthorized"), { statusCode: 401 })
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
       );
     }
 
@@ -864,7 +871,7 @@ const findallmanagers = async (req, res, next) => {
         .lean(),
       Adminmodel.find({ organisation_id, working_status: "working" })
         .select(
-          "uid f_name l_name work_email designation department office_location role organisation_id profile_image"
+          "uid f_name l_name work_email designation department office_location role organisation_id profile_image",
         )
         .lean(),
       SuperAdminModel.find({
@@ -873,7 +880,9 @@ const findallmanagers = async (req, res, next) => {
           { organisation_id: String(organisation_id) },
         ],
       })
-        .select("uid f_name l_name work_email email designation department office_location role organisation_id profile_image")
+        .select(
+          "uid f_name l_name work_email email designation department office_location role organisation_id profile_image",
+        )
         .lean(),
     ]);
 
@@ -903,7 +912,7 @@ const findallemployeesfull = async (req, res, next) => {
   try {
     if (!req.admin)
       return next(
-        Object.assign(new Error("Unauthorized"), { statusCode: 401 })
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
       );
 
     const organisation_id = req.admin.organisation_id;
@@ -913,7 +922,10 @@ const findallemployeesfull = async (req, res, next) => {
       working_status: "working",
     })
       .select(EXCLUDE)
-      .populate("Under_manager", "f_name l_name work_email designation profile_image")
+      .populate(
+        "Under_manager",
+        "f_name l_name work_email designation profile_image",
+      )
       .lean();
 
     return res.status(200).json({
@@ -931,7 +943,7 @@ const findallmanagerswoadmin = async (req, res, next) => {
   try {
     if (!req.admin) {
       return next(
-        Object.assign(new Error("Unauthorized"), { statusCode: 401 })
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
       );
     }
 
@@ -977,18 +989,14 @@ const getAdminTeamManagerIds = async (adminId, organisation_id) => {
 
   const managerIds = new Set();
   let frontierIds = allManagers
-  .filter(
-    (m) =>
-      (
-        m.reporting_manager_model === "Admin" &&
-        rootAdminIds.has(String(m.reporting_manager))
-      ) ||
-      (
-        m.reporting_manager_model === "SuperAdmin" &&
-        String(m.reporting_manager) === String(scopeRootId)
-      )
-  )
-  .map((m) => String(m._id));
+    .filter(
+      (m) =>
+        (m.reporting_manager_model === "Admin" &&
+          rootAdminIds.has(String(m.reporting_manager))) ||
+        (m.reporting_manager_model === "SuperAdmin" &&
+          String(m.reporting_manager) === String(scopeRootId)),
+    )
+    .map((m) => String(m._id));
 
   while (frontierIds.length) {
     frontierIds.forEach((id) => managerIds.add(id));
@@ -998,7 +1006,7 @@ const getAdminTeamManagerIds = async (adminId, organisation_id) => {
         (m) =>
           m.reporting_manager_model === "Manager" &&
           frontierSet.has(String(m.reporting_manager)) &&
-          !managerIds.has(String(m._id))
+          !managerIds.has(String(m._id)),
       )
       .map((m) => String(m._id));
   }
@@ -1013,7 +1021,10 @@ const getAdminScopeRootId = async (adminId, organisation_id) => {
   const byId = new Map(admins.map((admin) => [String(admin._id), admin]));
   let current = byId.get(String(adminId));
   const visited = new Set([String(adminId)]);
-  while (current?.reporting_manager_model === "Admin" && current.reporting_manager) {
+  while (
+    current?.reporting_manager_model === "Admin" &&
+    current.reporting_manager
+  ) {
     const parentId = String(current.reporting_manager);
     const parent = byId.get(parentId);
     if (!parent || visited.has(parentId)) break;
@@ -1032,7 +1043,11 @@ const getAdminReportingIds = async (adminId, organisation_id) => {
   let frontier = [scopeRootId];
   while (frontier.length) {
     const next = admins
-      .filter((admin) => admin.reporting_manager_model === "Admin" && frontier.includes(String(admin.reporting_manager)))
+      .filter(
+        (admin) =>
+          admin.reporting_manager_model === "Admin" &&
+          frontier.includes(String(admin.reporting_manager)),
+      )
       .map((admin) => String(admin._id))
       .filter((id) => id !== scopeRootId && !reportIds.has(id));
     next.forEach((id) => reportIds.add(id));
@@ -1063,7 +1078,7 @@ const getallemployee = async (req, res, next) => {
   try {
     if (!req.admin)
       return next(
-        Object.assign(new Error("Unauthorized"), { statusCode: 401 })
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
       );
 
     const organisation_id = req.admin.organisation_id;
@@ -1071,7 +1086,7 @@ const getallemployee = async (req, res, next) => {
     const [users, managers] = await Promise.all([
       Usermodel.find({ organisation_id, working_status: "working" })
         .select(
-          "empid uid f_name l_name work_email role department designation office_location Under_manager organisation_id gender e_contact personal_contact profile_image employeeType teamLeadId workerType contract"
+          "empid uid f_name l_name work_email role department designation office_location Under_manager organisation_id gender e_contact personal_contact profile_image employeeType teamLeadId workerType contract",
         )
         .populate({
           path: "Under_manager",
@@ -1080,7 +1095,7 @@ const getallemployee = async (req, res, next) => {
         .lean(),
       Managermodel.find({ organisation_id, working_status: "working" })
         .select(
-          "empid uid f_name l_name work_email role designation office_location department gender personal_contact e_contact reporting_manager reporting_manager_model organisation_id profile_image"
+          "empid uid f_name l_name work_email role designation office_location department gender personal_contact e_contact reporting_manager reporting_manager_model organisation_id profile_image",
         )
         .populate({
           path: "reporting_manager",
@@ -1111,7 +1126,7 @@ const getMyTeamOverview = async (req, res, next) => {
   try {
     if (!req.admin)
       return next(
-        Object.assign(new Error("Unauthorized"), { statusCode: 401 })
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
       );
 
     const organisation_id = req.admin.organisation_id;
@@ -1122,33 +1137,33 @@ const getMyTeamOverview = async (req, res, next) => {
     const [users, managers] = await Promise.all([
       teamManagerIds.length
         ? Usermodel.find({
-          organisation_id,
-          working_status: "working",
-          Under_manager: { $in: teamManagerIds },
-        })
-          .select(
-            "empid uid f_name l_name work_email role department designation office_location profile_image Under_manager organisation_id"
-          )
-          .populate({
-            path: "Under_manager",
-            select: "empid uid f_name l_name work_email role",
+            organisation_id,
+            working_status: "working",
+            Under_manager: { $in: teamManagerIds },
           })
-          .lean()
+            .select(
+              "empid uid f_name l_name work_email role department designation office_location profile_image Under_manager organisation_id",
+            )
+            .populate({
+              path: "Under_manager",
+              select: "empid uid f_name l_name work_email role",
+            })
+            .lean()
         : [],
       teamManagerIds.length
         ? Managermodel.find({
-          organisation_id,
-          working_status: "working",
-          _id: { $in: teamManagerIds },
-        })
-          .select(
-            "empid uid f_name l_name work_email role designation office_location department gender personal_contact e_contact profile_image reporting_manager reporting_manager_model organisation_id"
-          )
-          .populate({
-            path: "reporting_manager",
-            select: "empid uid f_name l_name work_email role",
+            organisation_id,
+            working_status: "working",
+            _id: { $in: teamManagerIds },
           })
-          .lean()
+            .select(
+              "empid uid f_name l_name work_email role designation office_location department gender personal_contact e_contact profile_image reporting_manager reporting_manager_model organisation_id",
+            )
+            .populate({
+              path: "reporting_manager",
+              select: "empid uid f_name l_name work_email role",
+            })
+            .lean()
         : [],
     ]);
 
@@ -1174,7 +1189,7 @@ const editemployee = async (req, res, next) => {
   try {
     if (!req.admin)
       return next(
-        Object.assign(new Error("Unauthorized"), { statusCode: 401 })
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
       );
 
     const { id } = req.params;
@@ -1207,8 +1222,8 @@ const editemployee = async (req, res, next) => {
         return next(
           Object.assign(
             new Error("Assigned manager not found in this organisation"),
-            { statusCode: 404 }
-          )
+            { statusCode: 404 },
+          ),
         );
     }
 
@@ -1223,15 +1238,15 @@ const editemployee = async (req, res, next) => {
         .lean();
       if (!existingContractor)
         return next(
-          Object.assign(new Error("Contractor not found"), { statusCode: 404 })
+          Object.assign(new Error("Contractor not found"), { statusCode: 404 }),
         );
       const prepared = prepareContractUpdate(
         existingContractor.contract,
-        contract
+        contract,
       );
       if (prepared.error)
         return next(
-          Object.assign(new Error(prepared.error), { statusCode: 400 })
+          Object.assign(new Error(prepared.error), { statusCode: 400 }),
         );
       contractUpdate = prepared.set;
     }
@@ -1255,12 +1270,12 @@ const editemployee = async (req, res, next) => {
     const user = await Usermodel.findOneAndUpdate(
       { _id: id, organisation_id },
       updateData,
-      { new: true, runValidators: true }
+      { new: true, runValidators: true },
     ).lean();
 
     if (!user)
       return next(
-        Object.assign(new Error("Employee not found"), { statusCode: 404 })
+        Object.assign(new Error("Employee not found"), { statusCode: 404 }),
       );
 
     return res
@@ -1275,7 +1290,7 @@ const editmanager = async (req, res, next) => {
   try {
     if (!req.admin)
       return next(
-        Object.assign(new Error("Unauthorized"), { statusCode: 401 })
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
       );
 
     const { id } = req.params;
@@ -1300,7 +1315,7 @@ const editmanager = async (req, res, next) => {
       return next(
         Object.assign(new Error("A manager cannot report to themselves"), {
           statusCode: 400,
-        })
+        }),
       );
 
     const { reportingManagerId, reportingManagerModel } =
@@ -1325,18 +1340,18 @@ const editmanager = async (req, res, next) => {
     const manager = await Managermodel.findOneAndUpdate(
       { _id: id, organisation_id },
       updateData,
-      { new: true, runValidators: true }
+      { new: true, runValidators: true },
     )
       .select(EXCLUDE)
       .populate(
         "reporting_manager",
-        "f_name l_name work_email designation role"
+        "f_name l_name work_email designation role",
       )
       .lean();
 
     if (!manager)
       return next(
-        Object.assign(new Error("Manager not found"), { statusCode: 404 })
+        Object.assign(new Error("Manager not found"), { statusCode: 404 }),
       );
 
     return res.status(200).json({
@@ -1355,7 +1370,7 @@ const promoteEmployeeToManager = async (req, res, next) => {
   try {
     if (!req.admin)
       return next(
-        Object.assign(new Error("Unauthorized"), { statusCode: 401 })
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
       );
 
     const { id } = req.params;
@@ -1365,7 +1380,7 @@ const promoteEmployeeToManager = async (req, res, next) => {
     const user = await Usermodel.findOne({ _id: id, organisation_id }).lean();
     if (!user)
       return next(
-        Object.assign(new Error("Employee not found"), { statusCode: 404 })
+        Object.assign(new Error("Employee not found"), { statusCode: 404 }),
       );
 
     const existing = await Managermodel.findOne({
@@ -1378,7 +1393,7 @@ const promoteEmployeeToManager = async (req, res, next) => {
       return next(
         Object.assign(new Error("A manager with this email already exists"), {
           statusCode: 400,
-        })
+        }),
       );
 
     const { reportingManagerId, reportingManagerModel } =
@@ -1388,7 +1403,7 @@ const promoteEmployeeToManager = async (req, res, next) => {
       (
         (Date.now() - new Date(user.createdAt).getTime()) /
         (1000 * 60 * 60 * 24 * 365)
-      ).toFixed(1)
+      ).toFixed(1),
     );
 
     const newRole = role || "manager";
@@ -1438,25 +1453,25 @@ const promoteEmployeeToManager = async (req, res, next) => {
           isFirstLogin: false,
         },
       ],
-      { session }
+      { session },
     );
 
     await Managermodel.findByIdAndUpdate(
       newManager._id,
       { $set: { password: user.password } },
-      { session }
+      { session },
     );
 
     await assignDefaultLeave(
       { ...newManager.toObject(), _id: newManager._id },
-      false
+      false,
     );
 
     await Promise.all([
       Usermodel.findByIdAndDelete(id, { session }),
       PermissionModel.findOneAndDelete(
         { user_id: id, user_model: "User", organisation_id },
-        { session }
+        { session },
       ),
       assignDefaultPermissions(
         newManager._id,
@@ -1464,12 +1479,12 @@ const promoteEmployeeToManager = async (req, res, next) => {
         organisation_id,
         req.admin._id,
         req.actorModel || "Admin",
-        session
+        session,
       ),
       Document.updateMany(
         { employee: id, organisation_id },
         { $set: { employee: newManager._id } },
-        { session }
+        { session },
       ),
       Ticket.updateMany(
         { submittedBy: id, submitterModel: "User", organisation_id },
@@ -1480,12 +1495,12 @@ const promoteEmployeeToManager = async (req, res, next) => {
             submitterRole: "manager",
           },
         },
-        { session }
+        { session },
       ),
       Ticket.updateMany(
         { against: id, againstModel: "User", organisation_id },
         { $set: { against: newManager._id, againstModel: "Manager" } },
-        { session }
+        { session },
       ),
       Leave.updateMany(
         { employee: id, organisation_id, applicantName: { $exists: false } },
@@ -1496,7 +1511,7 @@ const promoteEmployeeToManager = async (req, res, next) => {
             applicantRole: "Employee",
           },
         },
-        { session }
+        { session },
       ),
     ]);
 
@@ -1536,7 +1551,7 @@ const promoteManagerToAdmin = async (req, res, next) => {
   try {
     if (!req.admin)
       return next(
-        Object.assign(new Error("Unauthorized"), { statusCode: 401 })
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
       );
 
     const { id } = req.params;
@@ -1549,7 +1564,7 @@ const promoteManagerToAdmin = async (req, res, next) => {
     }).lean();
     if (!manager)
       return next(
-        Object.assign(new Error("Manager not found"), { statusCode: 404 })
+        Object.assign(new Error("Manager not found"), { statusCode: 404 }),
       );
 
     const existing = await Adminmodel.findOne({
@@ -1562,7 +1577,7 @@ const promoteManagerToAdmin = async (req, res, next) => {
       return next(
         Object.assign(new Error("An admin with this email already exists"), {
           statusCode: 400,
-        })
+        }),
       );
 
     const superAdmin = await SuperAdminModel.findById(organisation_id)
@@ -1570,14 +1585,14 @@ const promoteManagerToAdmin = async (req, res, next) => {
       .lean();
     if (!superAdmin)
       return next(
-        Object.assign(new Error("Organisation not found"), { statusCode: 404 })
+        Object.assign(new Error("Organisation not found"), { statusCode: 404 }),
       );
 
     if (reporting_manager && reporting_manager.toString() === id.toString())
       return next(
         Object.assign(new Error("A manager cannot report to themselves"), {
           statusCode: 400,
-        })
+        }),
       );
 
     let resolvedReportingManagerId = superAdmin._id;
@@ -1607,7 +1622,7 @@ const promoteManagerToAdmin = async (req, res, next) => {
       (
         (Date.now() - new Date(manager.createdAt).getTime()) /
         (1000 * 60 * 60 * 24 * 365)
-      ).toFixed(1)
+      ).toFixed(1),
     );
 
     const newUid = await generateUID(manager.department, organisation_id);
@@ -1658,31 +1673,31 @@ const promoteManagerToAdmin = async (req, res, next) => {
           last_login: null,
         },
       ],
-      { session }
+      { session },
     );
 
     await Adminmodel.findByIdAndUpdate(
       newAdmin._id,
       { $set: { password: manager.password } },
-      { session }
+      { session },
     );
 
     await assignDefaultLeave(
       { ...newAdmin.toObject(), _id: newAdmin._id },
-      true
+      true,
     );
 
     await LeavePolicy.findOneAndUpdate(
       { organisation_id: req.admin.organisation_id },
       { $set: { locked: true } },
-      { upsert: true }
+      { upsert: true },
     );
 
     await Promise.all([
       Managermodel.findByIdAndDelete(id, { session }),
       PermissionModel.findOneAndDelete(
         { user_id: id, user_model: "Manager", organisation_id },
-        { session }
+        { session },
       ),
       assignDefaultPermissions(
         newAdmin._id,
@@ -1690,12 +1705,12 @@ const promoteManagerToAdmin = async (req, res, next) => {
         organisation_id,
         req.admin._id,
         "Admin",
-        session
+        session,
       ),
       Usermodel.updateMany(
         { Under_manager: id, organisation_id },
         { $set: { Under_manager: null } },
-        { session }
+        { session },
       ),
       Managermodel.updateMany(
         {
@@ -1704,12 +1719,12 @@ const promoteManagerToAdmin = async (req, res, next) => {
           organisation_id,
         },
         { $set: { reporting_manager: null, reporting_manager_model: null } },
-        { session }
+        { session },
       ),
       Document.updateMany(
         { employee: id, organisation_id },
         { $set: { employee: newAdmin._id } },
-        { session }
+        { session },
       ),
       Ticket.updateMany(
         { submittedBy: id, submitterModel: "Manager", organisation_id },
@@ -1720,12 +1735,12 @@ const promoteManagerToAdmin = async (req, res, next) => {
             submitterRole: "admin",
           },
         },
-        { session }
+        { session },
       ),
       Ticket.updateMany(
         { against: id, againstModel: "Manager", organisation_id },
         { $set: { against: newAdmin._id, againstModel: "Admin" } },
-        { session }
+        { session },
       ),
       ManagerLeave.updateMany(
         { manager: id, organisation_id, applicantName: { $exists: false } },
@@ -1736,7 +1751,7 @@ const promoteManagerToAdmin = async (req, res, next) => {
             applicantRole: "Manager",
           },
         },
-        { session }
+        { session },
       ),
     ]);
 
@@ -1776,7 +1791,7 @@ const promoteEmployeeToAdmin = async (req, res, next) => {
   try {
     if (!req.admin)
       return next(
-        Object.assign(new Error("Unauthorized"), { statusCode: 401 })
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
       );
 
     const { id } = req.params;
@@ -1786,7 +1801,7 @@ const promoteEmployeeToAdmin = async (req, res, next) => {
     const user = await Usermodel.findOne({ _id: id, organisation_id }).lean();
     if (!user)
       return next(
-        Object.assign(new Error("Employee not found"), { statusCode: 404 })
+        Object.assign(new Error("Employee not found"), { statusCode: 404 }),
       );
 
     const existing = await Adminmodel.findOne({
@@ -1799,7 +1814,7 @@ const promoteEmployeeToAdmin = async (req, res, next) => {
       return next(
         Object.assign(new Error("An admin with this email already exists"), {
           statusCode: 400,
-        })
+        }),
       );
 
     const superAdmin = await SuperAdminModel.findById(organisation_id)
@@ -1807,7 +1822,7 @@ const promoteEmployeeToAdmin = async (req, res, next) => {
       .lean();
     if (!superAdmin)
       return next(
-        Object.assign(new Error("Organisation not found"), { statusCode: 404 })
+        Object.assign(new Error("Organisation not found"), { statusCode: 404 }),
       );
 
     let resolvedReportingManagerId = superAdmin._id;
@@ -1837,7 +1852,7 @@ const promoteEmployeeToAdmin = async (req, res, next) => {
       (
         (Date.now() - new Date(user.createdAt).getTime()) /
         (1000 * 60 * 60 * 24 * 365)
-      ).toFixed(1)
+      ).toFixed(1),
     );
 
     const newUid = await generateUID(user.department, organisation_id);
@@ -1888,31 +1903,31 @@ const promoteEmployeeToAdmin = async (req, res, next) => {
           last_login: null,
         },
       ],
-      { session }
+      { session },
     );
 
     await Adminmodel.findByIdAndUpdate(
       newAdmin._id,
       { $set: { password: user.password } },
-      { session }
+      { session },
     );
 
     await assignDefaultLeave(
       { ...newAdmin.toObject(), _id: newAdmin._id },
-      true
+      true,
     );
 
     await LeavePolicy.findOneAndUpdate(
       { organisation_id: req.admin.organisation_id },
       { $set: { locked: true } },
-      { upsert: true }
+      { upsert: true },
     );
 
     await Promise.all([
       Usermodel.findByIdAndDelete(id, { session }),
       PermissionModel.findOneAndDelete(
         { user_id: id, user_model: "User", organisation_id },
-        { session }
+        { session },
       ),
       assignDefaultPermissions(
         newAdmin._id,
@@ -1920,12 +1935,12 @@ const promoteEmployeeToAdmin = async (req, res, next) => {
         organisation_id,
         req.admin._id,
         "Admin",
-        session
+        session,
       ),
       Document.updateMany(
         { employee: id, organisation_id },
         { $set: { employee: newAdmin._id } },
-        { session }
+        { session },
       ),
       Ticket.updateMany(
         { submittedBy: id, submitterModel: "User", organisation_id },
@@ -1936,12 +1951,12 @@ const promoteEmployeeToAdmin = async (req, res, next) => {
             submitterRole: "admin",
           },
         },
-        { session }
+        { session },
       ),
       Ticket.updateMany(
         { against: id, againstModel: "User", organisation_id },
         { $set: { against: newAdmin._id, againstModel: "Admin" } },
-        { session }
+        { session },
       ),
       Leave.updateMany(
         { employee: id, organisation_id, applicantName: { $exists: false } },
@@ -1952,7 +1967,7 @@ const promoteEmployeeToAdmin = async (req, res, next) => {
             applicantRole: "Employee",
           },
         },
-        { session }
+        { session },
       ),
     ]);
 
@@ -1992,7 +2007,7 @@ const demoteManagerToEmployee = async (req, res, next) => {
   try {
     if (!req.admin)
       return next(
-        Object.assign(new Error("Unauthorized"), { statusCode: 401 })
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
       );
 
     const { id } = req.params;
@@ -2005,7 +2020,7 @@ const demoteManagerToEmployee = async (req, res, next) => {
     }).lean();
     if (!manager)
       return next(
-        Object.assign(new Error("Manager not found"), { statusCode: 404 })
+        Object.assign(new Error("Manager not found"), { statusCode: 404 }),
       );
 
     const existing = await Usermodel.findOne({
@@ -2018,7 +2033,7 @@ const demoteManagerToEmployee = async (req, res, next) => {
       return next(
         Object.assign(new Error("An employee with this email already exists"), {
           statusCode: 400,
-        })
+        }),
       );
 
     let resolvedUnderManager = null;
@@ -2033,8 +2048,8 @@ const demoteManagerToEmployee = async (req, res, next) => {
         return next(
           Object.assign(
             new Error("Assigned manager not found in this organisation"),
-            { statusCode: 404 }
-          )
+            { statusCode: 404 },
+          ),
         );
       resolvedUnderManager = mgr._id;
     }
@@ -2043,7 +2058,7 @@ const demoteManagerToEmployee = async (req, res, next) => {
       (
         (Date.now() - new Date(manager.createdAt).getTime()) /
         (1000 * 60 * 60 * 24 * 365)
-      ).toFixed(1)
+      ).toFixed(1),
     );
 
     const newUid = await generateUID(manager.department, organisation_id);
@@ -2091,25 +2106,25 @@ const demoteManagerToEmployee = async (req, res, next) => {
           isFirstLogin: false,
         },
       ],
-      { session }
+      { session },
     );
 
     await Usermodel.findByIdAndUpdate(
       newEmployee._id,
       { $set: { password: manager.password } },
-      { session }
+      { session },
     );
 
     await assignDefaultLeave(
       { ...newEmployee.toObject(), _id: newEmployee._id },
-      false
+      false,
     );
 
     await Promise.all([
       Managermodel.findByIdAndDelete(id, { session }),
       PermissionModel.findOneAndDelete(
         { user_id: id, user_model: "Manager", organisation_id },
-        { session }
+        { session },
       ),
       assignDefaultPermissions(
         newEmployee._id,
@@ -2117,12 +2132,12 @@ const demoteManagerToEmployee = async (req, res, next) => {
         organisation_id,
         req.admin._id,
         req.actorModel || "Admin",
-        session
+        session,
       ),
       Usermodel.updateMany(
         { Under_manager: id, organisation_id },
         { $set: { Under_manager: resolvedUnderManager } },
-        { session }
+        { session },
       ),
       Managermodel.updateMany(
         {
@@ -2131,12 +2146,12 @@ const demoteManagerToEmployee = async (req, res, next) => {
           organisation_id,
         },
         { $set: { reporting_manager: null, reporting_manager_model: null } },
-        { session }
+        { session },
       ),
       Document.updateMany(
         { employee: id, organisation_id },
         { $set: { employee: newEmployee._id } },
-        { session }
+        { session },
       ),
       Ticket.updateMany(
         { submittedBy: id, submitterModel: "Manager", organisation_id },
@@ -2147,12 +2162,12 @@ const demoteManagerToEmployee = async (req, res, next) => {
             submitterRole: "employee",
           },
         },
-        { session }
+        { session },
       ),
       Ticket.updateMany(
         { against: id, againstModel: "Manager", organisation_id },
         { $set: { against: newEmployee._id, againstModel: "User" } },
-        { session }
+        { session },
       ),
       ManagerLeave.updateMany(
         { manager: id, organisation_id, applicantName: { $exists: false } },
@@ -2163,7 +2178,7 @@ const demoteManagerToEmployee = async (req, res, next) => {
             applicantRole: "Manager",
           },
         },
-        { session }
+        { session },
       ),
     ]);
 
@@ -2202,7 +2217,7 @@ const demoteAdminToManager = async (req, res, next) => {
   try {
     if (!req.admin)
       return next(
-        Object.assign(new Error("Unauthorized"), { statusCode: 401 })
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
       );
 
     const { id } = req.params;
@@ -2213,7 +2228,7 @@ const demoteAdminToManager = async (req, res, next) => {
       return next(
         Object.assign(new Error("You cannot demote yourself"), {
           statusCode: 400,
-        })
+        }),
       );
 
     const adminToDemote = await Adminmodel.findOne({
@@ -2222,7 +2237,7 @@ const demoteAdminToManager = async (req, res, next) => {
     }).lean();
     if (!adminToDemote)
       return next(
-        Object.assign(new Error("Admin not found"), { statusCode: 404 })
+        Object.assign(new Error("Admin not found"), { statusCode: 404 }),
       );
 
     const existing = await Managermodel.findOne({
@@ -2235,14 +2250,14 @@ const demoteAdminToManager = async (req, res, next) => {
       return next(
         Object.assign(new Error("A manager with this email already exists"), {
           statusCode: 400,
-        })
+        }),
       );
 
     if (reporting_manager && reporting_manager.toString() === id.toString())
       return next(
         Object.assign(new Error("A manager cannot report to themselves"), {
           statusCode: 400,
-        })
+        }),
       );
 
     const { reportingManagerId, reportingManagerModel } =
@@ -2252,7 +2267,7 @@ const demoteAdminToManager = async (req, res, next) => {
       (
         (Date.now() - new Date(adminToDemote.createdAt).getTime()) /
         (1000 * 60 * 60 * 24 * 365)
-      ).toFixed(1)
+      ).toFixed(1),
     );
 
     const newUid = await generateUID(adminToDemote.department, organisation_id);
@@ -2305,25 +2320,25 @@ const demoteAdminToManager = async (req, res, next) => {
           isFirstLogin: false,
         },
       ],
-      { session }
+      { session },
     );
 
     await Managermodel.findByIdAndUpdate(
       newManager._id,
       { $set: { password: adminToDemote.password } },
-      { session }
+      { session },
     );
 
     await assignDefaultLeave(
       { ...newManager.toObject(), _id: newManager._id },
-      false
+      false,
     );
 
     await Promise.all([
       Adminmodel.findByIdAndDelete(id, { session }),
       PermissionModel.findOneAndDelete(
         { user_id: id, user_model: "Admin", organisation_id },
-        { session }
+        { session },
       ),
       assignDefaultPermissions(
         newManager._id,
@@ -2331,12 +2346,12 @@ const demoteAdminToManager = async (req, res, next) => {
         organisation_id,
         req.admin._id,
         "Admin",
-        session
+        session,
       ),
       Document.updateMany(
         { employee: id, organisation_id },
         { $set: { employee: newManager._id } },
-        { session }
+        { session },
       ),
       Ticket.updateMany(
         { submittedBy: id, submitterModel: "Admin", organisation_id },
@@ -2347,12 +2362,12 @@ const demoteAdminToManager = async (req, res, next) => {
             submitterRole: "manager",
           },
         },
-        { session }
+        { session },
       ),
       Ticket.updateMany(
         { against: id, againstModel: "Admin", organisation_id },
         { $set: { against: newManager._id, againstModel: "Manager" } },
-        { session }
+        { session },
       ),
       AdminLeave.updateMany(
         { admin: id, organisation_id, applicantName: { $exists: false } },
@@ -2364,7 +2379,7 @@ const demoteAdminToManager = async (req, res, next) => {
             applicantRole: "Admin",
           },
         },
-        { session }
+        { session },
       ),
     ]);
 
@@ -2404,7 +2419,7 @@ const demoteAdminToEmployee = async (req, res, next) => {
   try {
     if (!req.admin)
       return next(
-        Object.assign(new Error("Unauthorized"), { statusCode: 401 })
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
       );
 
     const { id } = req.params;
@@ -2415,7 +2430,7 @@ const demoteAdminToEmployee = async (req, res, next) => {
       return next(
         Object.assign(new Error("You cannot demote yourself"), {
           statusCode: 400,
-        })
+        }),
       );
 
     const adminToDemote = await Adminmodel.findOne({
@@ -2424,7 +2439,7 @@ const demoteAdminToEmployee = async (req, res, next) => {
     }).lean();
     if (!adminToDemote)
       return next(
-        Object.assign(new Error("Admin not found"), { statusCode: 404 })
+        Object.assign(new Error("Admin not found"), { statusCode: 404 }),
       );
 
     const existing = await Usermodel.findOne({
@@ -2437,7 +2452,7 @@ const demoteAdminToEmployee = async (req, res, next) => {
       return next(
         Object.assign(new Error("An employee with this email already exists"), {
           statusCode: 400,
-        })
+        }),
       );
 
     let resolvedUnderManager = null;
@@ -2452,8 +2467,8 @@ const demoteAdminToEmployee = async (req, res, next) => {
         return next(
           Object.assign(
             new Error("Assigned manager not found in this organisation"),
-            { statusCode: 404 }
-          )
+            { statusCode: 404 },
+          ),
         );
       resolvedUnderManager = mgr._id;
     }
@@ -2462,7 +2477,7 @@ const demoteAdminToEmployee = async (req, res, next) => {
       (
         (Date.now() - new Date(adminToDemote.createdAt).getTime()) /
         (1000 * 60 * 60 * 24 * 365)
-      ).toFixed(1)
+      ).toFixed(1),
     );
 
     const newUid = await generateUID(adminToDemote.department, organisation_id);
@@ -2514,25 +2529,25 @@ const demoteAdminToEmployee = async (req, res, next) => {
           isFirstLogin: false,
         },
       ],
-      { session }
+      { session },
     );
 
     await Usermodel.findByIdAndUpdate(
       newEmployee._id,
       { $set: { password: adminToDemote.password } },
-      { session }
+      { session },
     );
 
     await assignDefaultLeave(
       { ...newEmployee.toObject(), _id: newEmployee._id },
-      false
+      false,
     );
 
     await Promise.all([
       Adminmodel.findByIdAndDelete(id, { session }),
       PermissionModel.findOneAndDelete(
         { user_id: id, user_model: "Admin", organisation_id },
-        { session }
+        { session },
       ),
       assignDefaultPermissions(
         newEmployee._id,
@@ -2540,12 +2555,12 @@ const demoteAdminToEmployee = async (req, res, next) => {
         organisation_id,
         req.admin._id,
         "Admin",
-        session
+        session,
       ),
       Document.updateMany(
         { employee: id, organisation_id },
         { $set: { employee: newEmployee._id } },
-        { session }
+        { session },
       ),
       Ticket.updateMany(
         { submittedBy: id, submitterModel: "Admin", organisation_id },
@@ -2556,12 +2571,12 @@ const demoteAdminToEmployee = async (req, res, next) => {
             submitterRole: "employee",
           },
         },
-        { session }
+        { session },
       ),
       Ticket.updateMany(
         { against: id, againstModel: "Admin", organisation_id },
         { $set: { against: newEmployee._id, againstModel: "User" } },
-        { session }
+        { session },
       ),
       AdminLeave.updateMany(
         { admin: id, organisation_id, applicantName: { $exists: false } },
@@ -2573,7 +2588,7 @@ const demoteAdminToEmployee = async (req, res, next) => {
             applicantRole: "Admin",
           },
         },
-        { session }
+        { session },
       ),
     ]);
 
@@ -2610,7 +2625,7 @@ const changeManagerRole = async (req, res, next) => {
   try {
     if (!req.admin)
       return next(
-        Object.assign(new Error("Unauthorized"), { statusCode: 401 })
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
       );
 
     const { id } = req.params;
@@ -2621,23 +2636,23 @@ const changeManagerRole = async (req, res, next) => {
       return next(
         Object.assign(
           new Error(
-            "Invalid role. Must be manager, senior_manager, or official"
+            "Invalid role. Must be manager, senior_manager, or official",
           ),
-          { statusCode: 400 }
-        )
+          { statusCode: 400 },
+        ),
       );
 
     const manager = await Managermodel.findOneAndUpdate(
       { _id: id, organisation_id },
       { role },
-      { new: true, runValidators: true }
+      { new: true, runValidators: true },
     )
       .select("_id uid f_name l_name work_email role department designation")
       .lean();
 
     if (!manager)
       return next(
-        Object.assign(new Error("Manager not found"), { statusCode: 404 })
+        Object.assign(new Error("Manager not found"), { statusCode: 404 }),
       );
 
     return res.status(200).json({
@@ -2668,17 +2683,20 @@ const getperticularemployee = async (req, res, next) => {
     leavebalanceModel.findOne({ employee: id, organisation_id }).lean(),
     reviewModel
       .find({ reviewee: id, organisation_id })
-      .populate({ path: "reviewer", select: "f_name l_name work_email role profile_image" })
+      .populate({
+        path: "reviewer",
+        select: "f_name l_name work_email role profile_image",
+      })
       .lean(),
   ]);
 
   if (!user)
     return next(
-      Object.assign(new Error("User not found"), { statusCode: 404 })
+      Object.assign(new Error("User not found"), { statusCode: 404 }),
     );
   if (!leaveBalance && user.workerType !== "contractor")
     return next(
-      Object.assign(new Error("Leave balance not found"), { statusCode: 404 })
+      Object.assign(new Error("Leave balance not found"), { statusCode: 404 }),
     );
 
   res
@@ -2704,12 +2722,12 @@ const getperticularemanager = async (req, res, next) => {
       return next(
         Object.assign(new Error("This user is now an Admin, not a Manager"), {
           statusCode: 400,
-        })
+        }),
       );
     return next(
       Object.assign(new Error("Manager not found in any collection"), {
         statusCode: 404,
-      })
+      }),
     );
   }
 
@@ -2717,24 +2735,30 @@ const getperticularemanager = async (req, res, next) => {
     return next(
       Object.assign(new Error("Manager belongs to a different organisation"), {
         statusCode: 403,
-      })
+      }),
     );
 
   const [manager, leaveBalance, reviews] = await Promise.all([
     Managermodel.findOne({ _id: id, organisation_id })
       .select(PROFILE_EXCLUDE)
-      .populate("reporting_manager", "empid uid f_name l_name work_email role profile_image")
+      .populate(
+        "reporting_manager",
+        "empid uid f_name l_name work_email role profile_image",
+      )
       .lean(),
     leavebalanceModel.findOne({ employee: id, organisation_id }).lean(),
     reviewModel
       .find({ reviewee: id, organisation_id })
-      .populate({ path: "reviewer", select: "f_name l_name work_email role profile_image" })
+      .populate({
+        path: "reviewer",
+        select: "f_name l_name work_email role profile_image",
+      })
       .lean(),
   ]);
 
   if (!leaveBalance)
     return next(
-      Object.assign(new Error("Leave balance not found"), { statusCode: 404 })
+      Object.assign(new Error("Leave balance not found"), { statusCode: 404 }),
     );
 
   res
@@ -2756,7 +2780,7 @@ const deleteemployee = async (req, res, next) => {
 
   if (!user && !manager)
     return next(
-      Object.assign(new Error("User not found"), { statusCode: 404 })
+      Object.assign(new Error("User not found"), { statusCode: 404 }),
     );
 
   const target = user || manager;
@@ -2771,7 +2795,7 @@ const deleteemployee = async (req, res, next) => {
     await Promise.all([
       Usermodel.updateMany(
         { Under_manager: id, organisation_id },
-        { Under_manager: null }
+        { Under_manager: null },
       ),
       Managermodel.updateMany(
         {
@@ -2779,7 +2803,7 @@ const deleteemployee = async (req, res, next) => {
           reporting_manager_model: "Manager",
           organisation_id,
         },
-        { reporting_manager: null, reporting_manager_model: null }
+        { reporting_manager: null, reporting_manager_model: null },
       ),
     ]);
   }
@@ -2795,11 +2819,14 @@ const showallleaves = async (req, res, next) => {
   try {
     if (!req.admin)
       return next(
-        Object.assign(new Error("Unauthorized"), { statusCode: 401 })
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
       );
 
     const organisation_id = req.admin.organisation_id;
-    const adminScopeIds = await getAdminScopeIds(req.admin._id, organisation_id);
+    const adminScopeIds = await getAdminScopeIds(
+      req.admin._id,
+      organisation_id,
+    );
     const adminLeaveScopeIds = adminScopeIds.filter(
       (id) => String(id) !== String(req.admin._id),
     );
@@ -2903,18 +2930,29 @@ const showallleaves = async (req, res, next) => {
 const forwardAdminLeave = async (req, res, next) => {
   try {
     if (!req.admin)
-      return next(Object.assign(new Error("Unauthorized"), { statusCode: 401 }));
+      return next(
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
+      );
 
     const { id, leaveFor } = req.body;
     if (!id || !["employee", "manager", "admin"].includes(leaveFor))
-      return next(Object.assign(new Error("id and a valid leaveFor are required"), { statusCode: 400 }));
+      return next(
+        Object.assign(new Error("id and a valid leaveFor are required"), {
+          statusCode: 400,
+        }),
+      );
 
     const organisation_id = req.admin.organisation_id;
-    const actorAdmin = await Adminmodel.findOne({ _id: req.admin._id, organisation_id })
+    const actorAdmin = await Adminmodel.findOne({
+      _id: req.admin._id,
+      organisation_id,
+    })
       .select("f_name l_name reporting_manager reporting_manager_model")
       .lean();
     if (!actorAdmin)
-      return next(Object.assign(new Error("Admin not found"), { statusCode: 403 }));
+      return next(
+        Object.assign(new Error("Admin not found"), { statusCode: 403 }),
+      );
 
     let leave;
     if (leaveFor === "admin") {
@@ -2929,10 +2967,14 @@ const forwardAdminLeave = async (req, res, next) => {
           String(leave.directed_to) === String(req.admin._id);
         let legacyHere = false;
         if (!leave.directed_to) {
-          const applicant = await Adminmodel.findOne({ _id: leave.admin, organisation_id })
+          const applicant = await Adminmodel.findOne({
+            _id: leave.admin,
+            organisation_id,
+          })
             .select("reporting_manager")
             .lean();
-          legacyHere = String(applicant?.reporting_manager) === String(req.admin._id);
+          legacyHere =
+            String(applicant?.reporting_manager) === String(req.admin._id);
         }
         if (!directedHere && !legacyHere) leave = null;
       }
@@ -2954,9 +2996,19 @@ const forwardAdminLeave = async (req, res, next) => {
       });
     }
     if (!leave)
-      return next(Object.assign(new Error("This leave request is not pending in your queue"), { statusCode: 404 }));
+      return next(
+        Object.assign(
+          new Error("This leave request is not pending in your queue"),
+          { statusCode: 404 },
+        ),
+      );
     if (leave.approverPool?.length)
-      return next(Object.assign(new Error("Custom approval flow requests cannot be forwarded"), { statusCode: 403 }));
+      return next(
+        Object.assign(
+          new Error("Custom approval flow requests cannot be forwarded"),
+          { statusCode: 403 },
+        ),
+      );
 
     const nextTarget = await resolveNextEscalationTarget({
       currentHandlerId: req.admin._id,
@@ -2966,12 +3018,23 @@ const forwardAdminLeave = async (req, res, next) => {
       visited: leave.handlerChain || [],
     });
     if (!nextTarget)
-      return next(Object.assign(new Error("No reporting manager available to forward this leave to."), { statusCode: 400 }));
+      return next(
+        Object.assign(
+          new Error("No reporting manager available to forward this leave to."),
+          { statusCode: 400 },
+        ),
+      );
 
     let nextStatus;
     if (nextTarget.model === "SuperAdmin") nextStatus = "pending_superadmin";
-    else if (nextTarget.model === "Admin") nextStatus = leaveFor === "admin" ? "pending_reporting_manager" : "forwarded_admin";
-    else nextStatus = leaveFor === "employee" ? "forwarded_reporting_manager" : "pending_reporting_manager";
+    else if (nextTarget.model === "Admin")
+      nextStatus =
+        leaveFor === "admin" ? "pending_reporting_manager" : "forwarded_admin";
+    else
+      nextStatus =
+        leaveFor === "employee"
+          ? "forwarded_reporting_manager"
+          : "pending_reporting_manager";
 
     leave.handlerChain = leave.handlerChain || [];
     leave.handlerChain.push(req.admin._id);
@@ -2984,18 +3047,24 @@ const forwardAdminLeave = async (req, res, next) => {
     if (req.body.remarks) leave.remarks = req.body.remarks;
     await leave.save();
 
-    const requesterDoc = await (leaveFor === "employee"
-      ? Usermodel.findById(leave.employee)
-      : leaveFor === "manager"
-        ? Managermodel.findById(leave.manager)
-        : Adminmodel.findById(leave.admin)
+    const requesterDoc = await (
+      leaveFor === "employee"
+        ? Usermodel.findById(leave.employee)
+        : leaveFor === "manager"
+          ? Managermodel.findById(leave.manager)
+          : Adminmodel.findById(leave.admin)
     )
       .select("f_name l_name")
       .lean();
     notifyLeaveForwarded({
       requesterName: requesterDoc
         ? `${requesterDoc.f_name} ${requesterDoc.l_name || ""}`.trim()
-        : leave.applicantName || (leaveFor === "employee" ? "An employee" : leaveFor === "manager" ? "A manager" : "An admin"),
+        : leave.applicantName ||
+          (leaveFor === "employee"
+            ? "An employee"
+            : leaveFor === "manager"
+              ? "A manager"
+              : "An admin"),
       forwardedByName: `${actorAdmin.f_name} ${actorAdmin.l_name || ""}`.trim(),
       handlerModel: nextTarget.model,
       handlerId: nextTarget.handler,
@@ -3023,7 +3092,7 @@ const acceptLeave = async (req, res, next) => {
   try {
     if (!req.admin)
       return next(
-        Object.assign(new Error("Unauthorized"), { statusCode: 401 })
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
       );
 
     const { id } = req.params;
@@ -3032,7 +3101,7 @@ const acceptLeave = async (req, res, next) => {
 
     if (!leaveFor)
       return next(
-        Object.assign(new Error("leaveFor is required"), { statusCode: 400 })
+        Object.assign(new Error("leaveFor is required"), { statusCode: 400 }),
       );
 
     if (leaveFor === "employee") {
@@ -3041,27 +3110,32 @@ const acceptLeave = async (req, res, next) => {
         return next(
           Object.assign(new Error("Employee leave not found"), {
             statusCode: 404,
-          })
+          }),
         );
 
-      const adminScopeIds = await getAdminScopeIds(req.admin._id, organisation_id);
+      const adminScopeIds = await getAdminScopeIds(
+        req.admin._id,
+        organisation_id,
+      );
       if (
         !adminScopeIds.includes(String(leave.directed_to)) ||
         leave.directed_to_model !== "Admin"
       )
-
         if (!isAdminHandler(leave, req.admin._id))
-
           return next(
             Object.assign(new Error("This leave is not directed to you"), {
               statusCode: 403,
-            })
+            }),
           );
-      if (!["pending_admin", "pending_coadmin", "forwarded_admin"].includes(leave.status))
+      if (
+        !["pending_admin", "pending_coadmin", "forwarded_admin"].includes(
+          leave.status,
+        )
+      )
         return next(
           Object.assign(new Error("Leave is not pending for admin action"), {
             statusCode: 400,
-          })
+          }),
         );
 
       if (leave.leaveType === "ml") {
@@ -3090,7 +3164,7 @@ const acceptLeave = async (req, res, next) => {
       } catch (deductionError) {
         console.error(
           "Leave approved but balance deduction failed:",
-          deductionError.message
+          deductionError.message,
         );
       }
 
@@ -3119,28 +3193,35 @@ const acceptLeave = async (req, res, next) => {
         return next(
           Object.assign(new Error("Manager leave not found"), {
             statusCode: 404,
-          })
+          }),
         );
 
-      const adminScopeIds = await getAdminScopeIds(req.admin._id, organisation_id);
+      const adminScopeIds = await getAdminScopeIds(
+        req.admin._id,
+        organisation_id,
+      );
       if (
         !adminScopeIds.includes(String(leave.directed_to)) ||
         leave.directed_to_model !== "Admin"
       )
-
         if (!isAdminHandler(leave, req.admin._id))
           return next(
             Object.assign(new Error("This leave is not directed to you"), {
               statusCode: 403,
-            })
+            }),
           );
       if (
-        !["pending_admin", "pending_coadmin", "forwarded_admin", "pending_reporting_manager"].includes(leave.status)
+        ![
+          "pending_admin",
+          "pending_coadmin",
+          "forwarded_admin",
+          "pending_reporting_manager",
+        ].includes(leave.status)
       )
         return next(
           Object.assign(new Error("Leave is not pending for admin action"), {
             statusCode: 400,
-          })
+          }),
         );
 
       leave.status = "approved_admin";
@@ -3154,7 +3235,7 @@ const acceptLeave = async (req, res, next) => {
       } catch (deductionError) {
         console.error(
           "Leave approved but balance deduction failed:",
-          deductionError.message
+          deductionError.message,
         );
       }
 
@@ -3190,11 +3271,22 @@ const acceptLeave = async (req, res, next) => {
         (String(leave.directed_to) === String(req.admin._id) || adminScopeIds.includes(String(leave.directed_to)));
       const isLegacySub = !leave.directed_to && adminScopeIds.filter((x) => x !== String(req.admin._id)).includes(String(leave.admin));
       if (!isDirectedHere && !isLegacySub)
-        return next(Object.assign(new Error("This admin leave is not assigned to you"), { statusCode: 403 }));
+        return next(
+          Object.assign(new Error("This admin leave is not assigned to you"), {
+            statusCode: 403,
+          }),
+        );
 
-      const leaveBalance = await leavebalanceModel.findOne({ employee: leave.admin, organisation_id });
+      const leaveBalance = await leavebalanceModel.findOne({
+        employee: leave.admin,
+        organisation_id,
+      });
       if (!leaveBalance)
-        return next(Object.assign(new Error("Admin leave balance not found"), { statusCode: 404 }));
+        return next(
+          Object.assign(new Error("Admin leave balance not found"), {
+            statusCode: 404,
+          }),
+        );
       if (leave.leaveType === "ml") {
         const start = new Date(leave.startDate);
         const end = new Date(start);
@@ -3221,11 +3313,13 @@ const acceptLeave = async (req, res, next) => {
         decidedByName: `${req.admin.f_name} ${req.admin.l_name || ""}`.trim(),
         remarks: leave.remarks,
       });
-      return res.status(200).json({ success: true, message: "Admin leave approved", leave });
+      return res
+        .status(200)
+        .json({ success: true, message: "Admin leave approved", leave });
     }
 
     return next(
-      Object.assign(new Error("Invalid leaveFor value"), { statusCode: 400 })
+      Object.assign(new Error("Invalid leaveFor value"), { statusCode: 400 }),
     );
   } catch (error) {
     next(error);
@@ -3236,7 +3330,7 @@ const rejectLeave = async (req, res, next) => {
   try {
     if (!req.admin)
       return next(
-        Object.assign(new Error("Unauthorized"), { statusCode: 401 })
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
       );
 
     const { id } = req.params;
@@ -3247,7 +3341,7 @@ const rejectLeave = async (req, res, next) => {
 
     if (!leaveFor)
       return next(
-        Object.assign(new Error("leaveFor is required"), { statusCode: 400 })
+        Object.assign(new Error("leaveFor is required"), { statusCode: 400 }),
       );
 
     if (leaveFor === "employee") {
@@ -3256,27 +3350,32 @@ const rejectLeave = async (req, res, next) => {
         return next(
           Object.assign(new Error("Employee leave not found"), {
             statusCode: 404,
-          })
+          }),
         );
 
-      const adminScopeIds = await getAdminScopeIds(req.admin._id, organisation_id);
+      const adminScopeIds = await getAdminScopeIds(
+        req.admin._id,
+        organisation_id,
+      );
       if (
         !adminScopeIds.includes(String(leave.directed_to)) ||
         leave.directed_to_model !== "Admin"
       )
-
         if (!isAdminHandler(leave, req.admin._id))
-
           return next(
             Object.assign(new Error("This leave is not directed to you"), {
               statusCode: 403,
-            })
+            }),
           );
-      if (!["pending_admin", "pending_coadmin", "forwarded_admin"].includes(leave.status))
+      if (
+        !["pending_admin", "pending_coadmin", "forwarded_admin"].includes(
+          leave.status,
+        )
+      )
         return next(
           Object.assign(new Error("Leave is not pending for admin action"), {
             statusCode: 400,
-          })
+          }),
         );
 
       leave.status = "rejected_admin";
@@ -3311,29 +3410,35 @@ const rejectLeave = async (req, res, next) => {
         return next(
           Object.assign(new Error("Manager leave not found"), {
             statusCode: 404,
-          })
+          }),
         );
 
-      const adminScopeIds = await getAdminScopeIds(req.admin._id, organisation_id);
+      const adminScopeIds = await getAdminScopeIds(
+        req.admin._id,
+        organisation_id,
+      );
       if (
         !adminScopeIds.includes(String(leave.directed_to)) ||
         leave.directed_to_model !== "Admin"
       )
-
         if (!isAdminHandler(leave, req.admin._id))
-
           return next(
             Object.assign(new Error("This leave is not directed to you"), {
               statusCode: 403,
-            })
+            }),
           );
       if (
-        !["pending_admin", "pending_coadmin", "forwarded_admin", "pending_reporting_manager"].includes(leave.status)
+        ![
+          "pending_admin",
+          "pending_coadmin",
+          "forwarded_admin",
+          "pending_reporting_manager",
+        ].includes(leave.status)
       )
         return next(
           Object.assign(new Error("Leave is not pending for admin action"), {
             statusCode: 400,
-          })
+          }),
         );
 
       leave.status = "rejected_admin";
@@ -3375,7 +3480,11 @@ const rejectLeave = async (req, res, next) => {
         (String(leave.directed_to) === String(req.admin._id) || adminScopeIds.includes(String(leave.directed_to)));
       const isLegacySub = !leave.directed_to && adminScopeIds.filter((x) => x !== String(req.admin._id)).includes(String(leave.admin));
       if (!isDirectedHere && !isLegacySub)
-        return next(Object.assign(new Error("This admin leave is not assigned to you"), { statusCode: 403 }));
+        return next(
+          Object.assign(new Error("This admin leave is not assigned to you"), {
+            statusCode: 403,
+          }),
+        );
 
       leave.status = "rejected_reporting_manager";
       leave.rejectedBy = req.admin._id;
@@ -3395,11 +3504,13 @@ const rejectLeave = async (req, res, next) => {
         decidedByName: `${req.admin.f_name} ${req.admin.l_name || ""}`.trim(),
         remarks: leave.remarks,
       });
-      return res.status(200).json({ success: true, message: "Admin leave rejected", leave });
+      return res
+        .status(200)
+        .json({ success: true, message: "Admin leave rejected", leave });
     }
 
     return next(
-      Object.assign(new Error("Invalid leaveFor value"), { statusCode: 400 })
+      Object.assign(new Error("Invalid leaveFor value"), { statusCode: 400 }),
     );
   } catch (error) {
     next(error);
@@ -3412,7 +3523,7 @@ const applyleave = async (req, res, next) => {
       return next(
         Object.assign(new Error("Unauthorized"), {
           statusCode: 401,
-        })
+        }),
       );
     }
 
@@ -3421,11 +3532,9 @@ const applyleave = async (req, res, next) => {
     if (!leaveType || !startDate || !endDate || !reason) {
       return next(
         Object.assign(
-          new Error(
-            "leaveType, startDate, endDate and reason are required"
-          ),
-          { statusCode: 400 }
-        )
+          new Error("leaveType, startDate, endDate and reason are required"),
+          { statusCode: 400 },
+        ),
       );
     }
 
@@ -3434,35 +3543,28 @@ const applyleave = async (req, res, next) => {
 
     if (end < start) {
       return next(
-        Object.assign(
-          new Error("End date cannot be before start date"),
-          { statusCode: 400 }
-        )
+        Object.assign(new Error("End date cannot be before start date"), {
+          statusCode: 400,
+        }),
       );
     }
 
-    const days =
-      Math.round(
-        (end - start) / (1000 * 60 * 60 * 24)
-      ) + 1;
+    const days = Math.round((end - start) / (1000 * 60 * 60 * 24)) + 1;
 
     const organisation_id = req.admin.organisation_id;
 
-    const normalizedLeaveType = String(leaveType)
-      .trim()
-      .toLowerCase();
+    const normalizedLeaveType = String(leaveType).trim().toLowerCase();
 
-    const requiresSupportingDocument =
-      normalizedLeaveType === "sl" && days > 4;
+    const requiresSupportingDocument = normalizedLeaveType === "sl" && days > 4;
 
     if (requiresSupportingDocument && !req.file) {
       return next(
         Object.assign(
           new Error(
-            "Supporting document is mandatory for Sick Leave of more than 3 days"
+            "Supporting document is mandatory for Sick Leave of more than 3 days",
           ),
-          { statusCode: 400 }
-        )
+          { statusCode: 400 },
+        ),
       );
     }
 
@@ -3484,10 +3586,9 @@ const applyleave = async (req, res, next) => {
 
     if (overlapping) {
       return next(
-        Object.assign(
-          new Error("Leave already applied for these dates"),
-          { statusCode: 400 }
-        )
+        Object.assign(new Error("Leave already applied for these dates"), {
+          statusCode: 400,
+        }),
       );
     }
 
@@ -3513,10 +3614,10 @@ const applyleave = async (req, res, next) => {
         return next(
           Object.assign(
             new Error(
-              `Supporting document upload failed: ${uploadError.message}`
+              `Supporting document upload failed: ${uploadError.message}`,
             ),
-            { statusCode: 500 }
-          )
+            { statusCode: 500 },
+          ),
         );
       }
     }
@@ -3526,13 +3627,13 @@ const applyleave = async (req, res, next) => {
       actorModel: "Admin",
       organisation_id,
     });
-    const isDirectSuperAdmin = !directTarget || directTarget.model === "SuperAdmin";
+    const isDirectSuperAdmin =
+      !directTarget || directTarget.model === "SuperAdmin";
 
     const leave = await AdminLeave.create({
       organisation_id,
       admin: req.admin._id,
-      applicantName:
-        `${req.admin.f_name} ${req.admin.l_name || ""}`.trim(),
+      applicantName: `${req.admin.f_name} ${req.admin.l_name || ""}`.trim(),
       applicantEmail: req.admin.work_email,
       applicantRole: "Admin",
       leaveType: normalizedLeaveType,
@@ -3576,7 +3677,7 @@ const editleaveadmin = async (req, res, next) => {
       return next(
         Object.assign(new Error("Unauthorized"), {
           statusCode: 401,
-        })
+        }),
       );
     }
 
@@ -3592,18 +3693,20 @@ const editleaveadmin = async (req, res, next) => {
       return next(
         Object.assign(new Error("Leave not found"), {
           statusCode: 404,
-        })
+        }),
       );
     }
 
-    if (!['pending_superadmin', 'pending_reporting_manager'].includes(leave.status)) {
+    if (
+      !["pending_superadmin", "pending_reporting_manager"].includes(
+        leave.status,
+      )
+    ) {
       return next(
         Object.assign(
-          new Error(
-            "Cannot edit leave that is already processed or forwarded"
-          ),
-          { statusCode: 400 }
-        )
+          new Error("Cannot edit leave that is already processed or forwarded"),
+          { statusCode: 400 },
+        ),
       );
     }
 
@@ -3619,10 +3722,9 @@ const editleaveadmin = async (req, res, next) => {
 
       if (end < start) {
         return next(
-          Object.assign(
-            new Error("End date cannot be before start date"),
-            { statusCode: 400 }
-          )
+          Object.assign(new Error("End date cannot be before start date"), {
+            statusCode: 400,
+          }),
         );
       }
 
@@ -3631,19 +3733,13 @@ const editleaveadmin = async (req, res, next) => {
     }
 
     if (leaveType) {
-      nextLeaveType = String(leaveType)
-        .trim()
-        .toLowerCase();
+      nextLeaveType = String(leaveType).trim().toLowerCase();
     }
 
     const nextDays =
-      Math.round(
-        (nextEnd - nextStart) /
-        (1000 * 60 * 60 * 24)
-      ) + 1;
+      Math.round((nextEnd - nextStart) / (1000 * 60 * 60 * 24)) + 1;
 
-    const requiresSupportingDocument =
-      nextLeaveType === "sl" && nextDays > 4;
+    const requiresSupportingDocument = nextLeaveType === "sl" && nextDays > 4;
 
     if (
       requiresSupportingDocument &&
@@ -3653,10 +3749,10 @@ const editleaveadmin = async (req, res, next) => {
       return next(
         Object.assign(
           new Error(
-            "Supporting document is mandatory for Sick Leave of more than 3 days"
+            "Supporting document is mandatory for Sick Leave of more than 3 days",
           ),
-          { statusCode: 400 }
-        )
+          { statusCode: 400 },
+        ),
       );
     }
 
@@ -3694,10 +3790,10 @@ const editleaveadmin = async (req, res, next) => {
         return next(
           Object.assign(
             new Error(
-              `Supporting document upload failed: ${uploadError.message}`
+              `Supporting document upload failed: ${uploadError.message}`,
             ),
-            { statusCode: 500 }
-          )
+            { statusCode: 500 },
+          ),
         );
       }
     }
@@ -3727,14 +3823,16 @@ const deleteleaveadmin = async (req, res, next) => {
   });
   if (!leave)
     return next(
-      Object.assign(new Error("Leave not found"), { statusCode: 404 })
+      Object.assign(new Error("Leave not found"), { statusCode: 404 }),
     );
-  if (!['pending_superadmin', 'pending_reporting_manager'].includes(leave.status))
+  if (
+    !["pending_superadmin", "pending_reporting_manager"].includes(leave.status)
+  )
     return next(
       Object.assign(
         new Error("Cannot delete leave that is already processed or forwarded"),
-        { statusCode: 400 }
-      )
+        { statusCode: 400 },
+      ),
     );
 
   await AdminLeave.findByIdAndDelete(req.params.id);
@@ -3774,7 +3872,7 @@ const noofemployee = async (req, res, next) => {
     ([name, data]) => ({
       department: name,
       lastNumber: data.lastNumber,
-    })
+    }),
   );
 
   const total = departmentList.reduce((sum, dep) => sum + dep.lastNumber, 0);
@@ -3786,7 +3884,7 @@ const createannouncement = async (req, res, next) => {
     const creator = req.admin || req.superAdmin;
     if (!creator)
       return next(
-        Object.assign(new Error("Unauthorized"), { statusCode: 401 })
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
       );
 
     const { title, message, audience, priority, notice_image, expiresAt } =
@@ -3795,7 +3893,7 @@ const createannouncement = async (req, res, next) => {
       return next(
         Object.assign(new Error("Title and message are required"), {
           statusCode: 400,
-        })
+        }),
       );
 
     const organisation_id = req.admin
@@ -3831,7 +3929,7 @@ const getallannouncement = async (req, res, next) => {
       : req.superAdmin?._id;
     if (!organisation_id)
       return next(
-        Object.assign(new Error("Unauthorized"), { statusCode: 401 })
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
       );
 
     const announcements = await announcementmodel
@@ -3851,7 +3949,7 @@ const updateAnnouncement = async (req, res, next) => {
     const user = req.admin || req.superAdmin;
     if (!user)
       return next(
-        Object.assign(new Error("Unauthorized"), { statusCode: 401 })
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
       );
 
     const { id } = req.params;
@@ -3865,7 +3963,7 @@ const updateAnnouncement = async (req, res, next) => {
     });
     if (!announcement)
       return next(
-        Object.assign(new Error("Announcement not found"), { statusCode: 404 })
+        Object.assign(new Error("Announcement not found"), { statusCode: 404 }),
       );
 
     const isOwner = announcement.createdBy.toString() === user._id.toString();
@@ -3874,8 +3972,8 @@ const updateAnnouncement = async (req, res, next) => {
       return next(
         Object.assign(
           new Error("You are not allowed to edit this announcement"),
-          { statusCode: 403 }
-        )
+          { statusCode: 403 },
+        ),
       );
 
     const { title, message, audience, priority, notice_image, expiresAt } =
@@ -3903,7 +4001,7 @@ const deleteAnnouncement = async (req, res, next) => {
     const user = req.admin || req.superAdmin;
     if (!user)
       return next(
-        Object.assign(new Error("Unauthorized"), { statusCode: 401 })
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
       );
 
     const { id } = req.params;
@@ -3917,7 +4015,7 @@ const deleteAnnouncement = async (req, res, next) => {
     });
     if (!announcement)
       return next(
-        Object.assign(new Error("Announcement not found"), { statusCode: 404 })
+        Object.assign(new Error("Announcement not found"), { statusCode: 404 }),
       );
 
     const isOwner = announcement.createdBy.toString() === user._id.toString();
@@ -3926,8 +4024,8 @@ const deleteAnnouncement = async (req, res, next) => {
       return next(
         Object.assign(
           new Error("You are not allowed to delete this announcement"),
-          { statusCode: 403 }
-        )
+          { statusCode: 403 },
+        ),
       );
 
     await announcementmodel.findByIdAndDelete(id);
@@ -3946,7 +4044,7 @@ const reviewtomanager = async (req, res, next) => {
   const { managerid } = req.body;
   if (!managerid)
     return next(
-      Object.assign(new Error("managerid is required"), { statusCode: 400 })
+      Object.assign(new Error("managerid is required"), { statusCode: 400 }),
     );
 
   const organisation_id = req.admin.organisation_id;
@@ -3959,7 +4057,7 @@ const reviewtomanager = async (req, res, next) => {
     .lean();
   if (!manager)
     return next(
-      Object.assign(new Error("Manager not found"), { statusCode: 404 })
+      Object.assign(new Error("Manager not found"), { statusCode: 404 }),
     );
 
   try {
@@ -3981,7 +4079,7 @@ const reviewtomanager = async (req, res, next) => {
           fields.revieweeDesignation || manager.designation || "",
         ...fields,
       },
-      "You have already reviewed this manager this month."
+      "You have already reviewed this manager this month.",
     );
 
     res.status(201).json({ message: "Review submitted successfully", review });
@@ -3997,7 +4095,7 @@ const respondToMyReview = async (req, res, next) => {
   const { reviewId, status, comment } = req.body;
   if (!reviewId)
     return next(
-      Object.assign(new Error("reviewId is required"), { statusCode: 400 })
+      Object.assign(new Error("reviewId is required"), { statusCode: 400 }),
     );
 
   try {
@@ -4025,16 +4123,16 @@ const hrAcknowledgeReviewHandler = async (req, res, next) => {
     return next(
       Object.assign(
         new Error(
-          "Only an Admin designated as HR can give the final acknowledgement"
+          "Only an Admin designated as HR can give the final acknowledgement",
         ),
-        { statusCode: 403 }
-      )
+        { statusCode: 403 },
+      ),
     );
 
   const { reviewId, decision, comment } = req.body;
   if (!reviewId)
     return next(
-      Object.assign(new Error("reviewId is required"), { statusCode: 400 })
+      Object.assign(new Error("reviewId is required"), { statusCode: 400 }),
     );
 
   try {
@@ -4065,10 +4163,14 @@ const getAllReviewsForAdmin = async (req, res, next) => {
   if (monthYear) filter.monthYear = monthYear;
 
   const reviews = await Review.find(filter)
-    .populate({ path: "reviewer", select: "f_name l_name work_email role profile_image" })
+    .populate({
+      path: "reviewer",
+      select: "f_name l_name work_email role profile_image",
+    })
     .populate({
       path: "reviewee",
-      select: "f_name l_name work_email role designation department profile_image",
+      select:
+        "f_name l_name work_email role designation department profile_image",
     })
     .sort({ createdAt: -1 })
     .lean();
@@ -4080,7 +4182,7 @@ const forgetpasswordloginotp = async (req, res, next) => {
   const { email } = req.body;
   if (!email)
     return next(
-      Object.assign(new Error("Email is required"), { statusCode: 400 })
+      Object.assign(new Error("Email is required"), { statusCode: 400 }),
     );
 
   const admin = await Adminmodel.findOne({ work_email: email })
@@ -4088,7 +4190,7 @@ const forgetpasswordloginotp = async (req, res, next) => {
     .lean();
   if (!admin)
     return next(
-      Object.assign(new Error("Admin not found"), { statusCode: 404 })
+      Object.assign(new Error("Admin not found"), { statusCode: 404 }),
     );
 
   const otp = generateOTP();
@@ -4096,7 +4198,7 @@ const forgetpasswordloginotp = async (req, res, next) => {
     OtpModel.findOneAndUpdate(
       { email },
       { otp, expiry: Date.now() + 5 * 60 * 1000 },
-      { upsert: true, new: true }
+      { upsert: true, new: true },
     ),
     sendEmail({
       to: email,
@@ -4115,7 +4217,7 @@ const verifyAotp = async (req, res, next) => {
     return next(Object.assign(new Error("OTP not found"), { statusCode: 404 }));
   if (otpRecord.isExpired())
     return next(
-      Object.assign(new Error("OTP has expired"), { statusCode: 400 })
+      Object.assign(new Error("OTP has expired"), { statusCode: 400 }),
     );
   if (!otpRecord.compareOtp(String(otp)))
     return next(Object.assign(new Error("Invalid OTP"), { statusCode: 400 }));
@@ -4125,13 +4227,13 @@ const verifyAotp = async (req, res, next) => {
     .lean();
   if (!admin)
     return next(
-      Object.assign(new Error("Admin not found"), { statusCode: 404 })
+      Object.assign(new Error("Admin not found"), { statusCode: 404 }),
     );
 
   const token = jwt.sign(
     { adminid: admin._id, role: admin.role },
     process.env.JWT_SECRET,
-    { expiresIn: "7d" }
+    { expiresIn: "15d" },
   );
 
   const resetToken = jwt.sign(
@@ -4141,7 +4243,7 @@ const verifyAotp = async (req, res, next) => {
       purpose: "password_reset",
     },
     process.env.JWT_SECRET,
-    { expiresIn: "15m" }
+    { expiresIn: "15m" },
   );
 
   await OtpModel.deleteOne({ email });
@@ -4156,7 +4258,7 @@ const verifyAotp = async (req, res, next) => {
 
   res.cookie("token", token, {
     ...cookieOpts,
-    maxAge: 7 * 24 * 60 * 60 * 1000,
+    maxAge: 15 * 24 * 60 * 60 * 1000,
   });
   res.cookie("resetToken", resetToken, {
     ...cookieOpts,
@@ -4191,17 +4293,17 @@ const resetAdminPassword = async (req, res, next) => {
     return next(
       Object.assign(new Error("Both password fields are required"), {
         statusCode: 400,
-      })
+      }),
     );
   if (newPassword !== confirmPassword)
     return next(
-      Object.assign(new Error("Passwords do not match"), { statusCode: 400 })
+      Object.assign(new Error("Passwords do not match"), { statusCode: 400 }),
     );
   if (newPassword.length < 8)
     return next(
       Object.assign(new Error("Password must be at least 8 characters"), {
         statusCode: 400,
-      })
+      }),
     );
 
   const resetToken = req.cookies?.resetToken;
@@ -4209,8 +4311,8 @@ const resetAdminPassword = async (req, res, next) => {
     return next(
       Object.assign(
         new Error("Reset session expired. Please verify OTP again."),
-        { statusCode: 401 }
-      )
+        { statusCode: 401 },
+      ),
     );
 
   let decode;
@@ -4220,19 +4322,19 @@ const resetAdminPassword = async (req, res, next) => {
     return next(
       Object.assign(new Error("Invalid or expired reset token"), {
         statusCode: 401,
-      })
+      }),
     );
   }
 
   if (decode.purpose !== "password_reset" && decode.purpose !== "first_login")
     return next(
-      Object.assign(new Error("Invalid reset token"), { statusCode: 401 })
+      Object.assign(new Error("Invalid reset token"), { statusCode: 401 }),
     );
 
   const admin = await Adminmodel.findById(decode.adminid);
   if (!admin)
     return next(
-      Object.assign(new Error("Admin not found"), { statusCode: 404 })
+      Object.assign(new Error("Admin not found"), { statusCode: 404 }),
     );
 
   admin.password = newPassword;
@@ -4260,7 +4362,7 @@ const getme = async (req, res, next) => {
 
   const GETME_SELECT = EXCLUDE.replace(" -createdAt", "").replace(
     " -isFirstLogin",
-    ""
+    "",
   );
 
   const [admin, leaveBalance, reviews] = await Promise.all([
@@ -4270,17 +4372,21 @@ const getme = async (req, res, next) => {
       .lean(),
     reviewModel
       .find({ reviewee: req.admin._id, organisation_id })
-      .populate({ path: "reviewer", select: "f_name l_name work_email role profile_image" })
+      .populate({
+        path: "reviewer",
+        select: "f_name l_name work_email role profile_image",
+      })
       .populate({
         path: "reviewee",
-        select: "f_name l_name work_email role designation department profile_image",
+        select:
+          "f_name l_name work_email role designation department profile_image",
       })
       .lean(),
   ]);
 
   if (!admin)
     return next(
-      Object.assign(new Error("Admin not found"), { statusCode: 404 })
+      Object.assign(new Error("Admin not found"), { statusCode: 404 }),
     );
 
   res.status(200).json({
@@ -4327,7 +4433,7 @@ const editadminprofile = async (req, res, next) => {
         return next(
           Object.assign(new Error("Invalid date of joining"), {
             statusCode: 400,
-          })
+          }),
         );
       admin.date_of_joining = parsedDOJ;
     }
@@ -4342,13 +4448,13 @@ const editadminprofile = async (req, res, next) => {
         return next(
           Object.assign(new Error("Invalid date of birth"), {
             statusCode: 400,
-          })
+          }),
         );
       if (parsedDOB > new Date())
         return next(
           Object.assign(new Error("Date of birth cannot be in the future"), {
             statusCode: 400,
-          })
+          }),
         );
       admin.date_of_birth = parsedDOB;
     }
@@ -4357,7 +4463,7 @@ const editadminprofile = async (req, res, next) => {
   if (f_name !== undefined) {
     if (typeof f_name !== "string" || !f_name.trim() || f_name.length > 50)
       return next(
-        Object.assign(new Error("Invalid first name"), { statusCode: 400 })
+        Object.assign(new Error("Invalid first name"), { statusCode: 400 }),
       );
     admin.f_name = f_name.trim();
   }
@@ -4365,7 +4471,7 @@ const editadminprofile = async (req, res, next) => {
   if (l_name !== undefined) {
     if (typeof l_name !== "string" || !l_name.trim() || l_name.length > 50)
       return next(
-        Object.assign(new Error("Invalid last name"), { statusCode: 400 })
+        Object.assign(new Error("Invalid last name"), { statusCode: 400 }),
       );
     admin.l_name = l_name.trim();
   }
@@ -4378,8 +4484,8 @@ const editadminprofile = async (req, res, next) => {
       return next(
         Object.assign(
           new Error("Phone number must be a valid 10-digit number"),
-          { statusCode: 400 }
-        )
+          { statusCode: 400 },
+        ),
       );
     admin.personal_contact = personal_contact;
   }
@@ -4389,8 +4495,8 @@ const editadminprofile = async (req, res, next) => {
       return next(
         Object.assign(
           new Error("Emergency contact must be a valid 10-digit number"),
-          { statusCode: 400 }
-        )
+          { statusCode: 400 },
+        ),
       );
     admin.e_contact = e_contact;
   }
@@ -4400,7 +4506,7 @@ const editadminprofile = async (req, res, next) => {
       return next(
         Object.assign(new Error("Profile image must be a string"), {
           statusCode: 400,
-        })
+        }),
       );
     if (
       profile_image === "" ||
@@ -4410,7 +4516,7 @@ const editadminprofile = async (req, res, next) => {
       admin.profile_image = profile_image;
     } else {
       return next(
-        Object.assign(new Error("Invalid avatar format"), { statusCode: 400 })
+        Object.assign(new Error("Invalid avatar format"), { statusCode: 400 }),
       );
     }
   }
@@ -4424,10 +4530,10 @@ const editadminprofile = async (req, res, next) => {
       return next(
         Object.assign(
           new Error(
-            "Office location must be a valid, non-empty location name (max 100 characters)"
+            "Office location must be a valid, non-empty location name (max 100 characters)",
           ),
-          { statusCode: 400 }
-        )
+          { statusCode: 400 },
+        ),
       );
     admin.office_location = office_location.trim();
   }
@@ -4437,7 +4543,7 @@ const editadminprofile = async (req, res, next) => {
       return next(
         Object.assign(new Error("Resume must be a string"), {
           statusCode: 400,
-        })
+        }),
       );
     admin.resume = resume;
   }
@@ -4447,7 +4553,7 @@ const editadminprofile = async (req, res, next) => {
       return next(
         Object.assign(new Error("Aadhaar card must be a string"), {
           statusCode: 400,
-        })
+        }),
       );
     admin.aadhaar_card = aadhaar_card;
   }
@@ -4457,7 +4563,7 @@ const editadminprofile = async (req, res, next) => {
       return next(
         Object.assign(new Error("PAN card must be a string"), {
           statusCode: 400,
-        })
+        }),
       );
     admin.pan_card = pan_card;
   }
@@ -4467,7 +4573,7 @@ const editadminprofile = async (req, res, next) => {
       return next(
         Object.assign(new Error("Experience letter must be a string"), {
           statusCode: 400,
-        })
+        }),
       );
     admin.experience_letter = experience_letter;
   }
@@ -4475,7 +4581,7 @@ const editadminprofile = async (req, res, next) => {
   if (bank_name !== undefined) {
     if (typeof bank_name !== "string" || bank_name.length > 100)
       return next(
-        Object.assign(new Error("Invalid bank name"), { statusCode: 400 })
+        Object.assign(new Error("Invalid bank name"), { statusCode: 400 }),
       );
     admin.bank_name = bank_name.trim();
   }
@@ -4489,7 +4595,7 @@ const editadminprofile = async (req, res, next) => {
       return next(
         Object.assign(new Error("Invalid account holder name"), {
           statusCode: 400,
-        })
+        }),
       );
     admin.account_holder_name = account_holder_name.trim();
   }
@@ -4500,7 +4606,7 @@ const editadminprofile = async (req, res, next) => {
       !/^[0-9]{9,18}$/.test(account_number)
     )
       return next(
-        Object.assign(new Error("Invalid account number"), { statusCode: 400 })
+        Object.assign(new Error("Invalid account number"), { statusCode: 400 }),
       );
     admin.account_number = account_number;
   }
@@ -4511,7 +4617,7 @@ const editadminprofile = async (req, res, next) => {
       !IFSC_REGEX.test(ifsc_code.toUpperCase())
     )
       return next(
-        Object.assign(new Error("Invalid IFSC code"), { statusCode: 400 })
+        Object.assign(new Error("Invalid IFSC code"), { statusCode: 400 }),
       );
     admin.ifsc_code = ifsc_code.toUpperCase();
   }
@@ -4554,8 +4660,8 @@ const changepassword = async (req, res, next) => {
     return next(
       Object.assign(
         new Error("Current password and new password are required"),
-        { statusCode: 400 }
-      )
+        { statusCode: 400 },
+      ),
     );
 
   const admin = await Adminmodel.findById(req.admin._id);
@@ -4564,14 +4670,14 @@ const changepassword = async (req, res, next) => {
     return next(
       Object.assign(new Error("Current password is incorrect"), {
         statusCode: 400,
-      })
+      }),
     );
   if (currentPassword === newPassword)
     return next(
       Object.assign(
         new Error("New password must be different from current password"),
-        { statusCode: 400 }
-      )
+        { statusCode: 400 },
+      ),
     );
 
   admin.password = newPassword;
@@ -4608,7 +4714,10 @@ const getTodayCheckins = async (req, res) => {
     checkIn: { $exists: true },
     employee: { $in: scopedEmployeeIds },
   })
-    .populate("employee", "f_name l_name work_email department designation profile_image")
+    .populate(
+      "employee",
+      "f_name l_name work_email department designation profile_image",
+    )
     .select("employee onModel role latitude longitude checkIn checkOut source")
     .lean();
 
@@ -4624,7 +4733,8 @@ const getTodayCheckins = async (req, res) => {
     lat: c.latitude ?? null,
     lng: c.longitude ?? null,
     hasLocation: c.latitude != null && c.longitude != null,
-    source: c.source === "face" ? "face" : c.source === "field" ? "field" : "live",
+    source:
+      c.source === "face" ? "face" : c.source === "field" ? "field" : "live",
     checkIn: c.checkIn,
     checkedOut: !!c.checkOut,
   }));
@@ -4644,14 +4754,26 @@ const getAttendanceOverview = async (req, res, next) => {
 
     const [admins, managers, employees] = await Promise.all([
       teamAdminIds.length
-        ? Adminmodel.find({ organisation_id, working_status: "working", _id: { $in: teamAdminIds } })
-          .select("empid f_name l_name work_email role designation department office_location profile_image reporting_manager reporting_manager_model")
-          .lean()
+        ? Adminmodel.find({
+            organisation_id,
+            working_status: "working",
+            _id: { $in: teamAdminIds },
+          })
+            .select(
+              "empid f_name l_name work_email role designation department office_location profile_image reporting_manager reporting_manager_model",
+            )
+            .lean()
         : [],
       teamManagerIds.length
-        ? Managermodel.find({ organisation_id, working_status: "working", _id: { $in: teamManagerIds } })
-          .select("empid f_name l_name work_email role designation department office_location profile_image reporting_manager reporting_manager_model")
-          .lean()
+        ? Managermodel.find({
+            organisation_id,
+            working_status: "working",
+            _id: { $in: teamManagerIds },
+          })
+            .select(
+              "empid f_name l_name work_email role designation department office_location profile_image reporting_manager reporting_manager_model",
+            )
+            .lean()
         : [],
       Usermodel.find({ organisation_id, working_status: "working" })
         .select("empid f_name l_name work_email role designation department office_location profile_image Under_manager")
@@ -4659,30 +4781,45 @@ const getAttendanceOverview = async (req, res, next) => {
         .lean(),
     ]);
 
-    const reportingManagerIds = [...new Set([...admins, ...managers]
-      .filter((person) => person.reporting_manager)
-      .map((person) => String(person.reporting_manager)))];
-    const [reportingAdmins, reportingManagers, reportingSuperAdmins] = await Promise.all([
-      Adminmodel.find({
-        organisation_id,
-        _id: { $in: reportingManagerIds },
-      }).select("_id f_name l_name").lean(),
-      Managermodel.find({
-        organisation_id,
-        _id: { $in: reportingManagerIds },
-      }).select("_id f_name l_name").lean(),
-      SuperAdminModel.find({
-        _id: { $in: reportingManagerIds },
-      }).select("_id f_name l_name").lean(),
-    ]);
+    const reportingManagerIds = [
+      ...new Set(
+        [...admins, ...managers]
+          .filter((person) => person.reporting_manager)
+          .map((person) => String(person.reporting_manager)),
+      ),
+    ];
+    const [reportingAdmins, reportingManagers, reportingSuperAdmins] =
+      await Promise.all([
+        Adminmodel.find({
+          organisation_id,
+          _id: { $in: reportingManagerIds },
+        })
+          .select("_id f_name l_name")
+          .lean(),
+        Managermodel.find({
+          organisation_id,
+          _id: { $in: reportingManagerIds },
+        })
+          .select("_id f_name l_name")
+          .lean(),
+        SuperAdminModel.find({
+          _id: { $in: reportingManagerIds },
+        })
+          .select("_id f_name l_name")
+          .lean(),
+      ]);
     const reportingManagerNames = new Map(
-      [...reportingAdmins, ...reportingManagers, ...reportingSuperAdmins].map((manager) => [
-        String(manager._id),
-        [manager.f_name, manager.l_name].filter(Boolean).join(" "),
-      ])
+      [...reportingAdmins, ...reportingManagers, ...reportingSuperAdmins].map(
+        (manager) => [
+          String(manager._id),
+          [manager.f_name, manager.l_name].filter(Boolean).join(" "),
+        ],
+      ),
     );
     const getReportingManagerName = (person) =>
-      (person.reporting_manager && reportingManagerNames.get(String(person.reporting_manager))) || "—";
+      (person.reporting_manager &&
+        reportingManagerNames.get(String(person.reporting_manager))) ||
+      "—";
 
     const people = [
       ...admins.map((a) => ({
@@ -4724,8 +4861,8 @@ const getAttendanceOverview = async (req, res, next) => {
         avatar: u.profile_image || null,
         reportingManager: u.Under_manager
           ? [u.Under_manager.f_name, u.Under_manager.l_name]
-            .filter(Boolean)
-            .join(" ")
+              .filter(Boolean)
+              .join(" ")
           : "—",
       })),
     ];
@@ -4743,7 +4880,7 @@ const getAttendanceOverview = async (req, res, next) => {
         employee: { $in: peopleIds },
       })
         .select(
-          "employee checkIn checkOut latitude longitude source activeMinutes idleMinutes status"
+          "employee checkIn checkOut latitude longitude source activeMinutes idleMinutes status",
         )
         .lean();
 
@@ -4751,7 +4888,11 @@ const getAttendanceOverview = async (req, res, next) => {
       // Approved leave for today outranks check-in state: a person on leave is
       // "on_leave" - never "Not Checked In" / "On Duty" / "Present". A half-day
       // leave only takes over while the person has not checked in.
-      const leaveMap = await fetchLeaveMapForDate({ organisation_id, people, date: today });
+      const leaveMap = await fetchLeaveMapForDate({
+        organisation_id,
+        people,
+        date: today,
+      });
       const data = people.map((p) => {
         const r = byEmp.get(p.id);
         const checkedIn = !!r?.checkIn;
@@ -4773,7 +4914,14 @@ const getAttendanceOverview = async (req, res, next) => {
           checkIn: r?.checkIn || null,
           checkOut: r?.checkOut || null,
           status,
-          source: r?.source === "face" ? "face" : r?.source === "field" ? "field" : r ? "live" : null,
+          source:
+            r?.source === "face"
+              ? "face"
+              : r?.source === "field"
+                ? "field"
+                : r
+                  ? "live"
+                  : null,
           lat: r?.latitude ?? null,
           lng: r?.longitude ?? null,
           activeMinutes: r?.activeMinutes ?? 0,
@@ -4793,7 +4941,7 @@ const getAttendanceOverview = async (req, res, next) => {
     const now = new Date();
     const month = Math.min(
       Math.max(parseInt(req.query.month, 10) || now.getMonth() + 1, 1),
-      12
+      12,
     );
     const year = parseInt(req.query.year, 10) || now.getFullYear();
 
@@ -4804,7 +4952,12 @@ const getAttendanceOverview = async (req, res, next) => {
     }).lean();
     const summaryByEmp = new Map(summaries.map((s) => [String(s.employee), s]));
 
-    const paidByEmp = await computeMonthPaidDays({ organisation_id, people, month, year });
+    const paidByEmp = await computeMonthPaidDays({
+      organisation_id,
+      people,
+      month,
+      year,
+    });
 
     const data = people.map(({ roleKey, ...p }) => {
       const s = summaryByEmp.get(p.id);
@@ -4864,26 +5017,31 @@ const getAttendanceHistory = async (req, res, next) => {
 
     const [admin, manager, employee] = await Promise.all([
       teamAdminIds.length
-        ? Adminmodel.findOne({ organisation_id, $and: [{ _id: employeeId }, { _id: { $in: teamAdminIds } }] })
-          .select("empid f_name l_name work_email role designation department office_location")
-          .lean()
+        ? Adminmodel.findOne({
+            organisation_id,
+            $and: [{ _id: employeeId }, { _id: { $in: teamAdminIds } }],
+          })
+            .select(
+              "empid f_name l_name work_email role designation department office_location",
+            )
+            .lean()
         : null,
       teamManagerIds.length
         ? Managermodel.findOne({
-          organisation_id,
-          $and: [{ _id: employeeId }, { _id: { $in: teamManagerIds } }],
-        })
-          .select(
-            "empid f_name l_name work_email role designation department office_location"
-          )
-          .lean()
+            organisation_id,
+            $and: [{ _id: employeeId }, { _id: { $in: teamManagerIds } }],
+          })
+            .select(
+              "empid f_name l_name work_email role designation department office_location",
+            )
+            .lean()
         : null,
       Usermodel.findOne({
         _id: employeeId,
         organisation_id,
       })
         .select(
-          "empid f_name l_name work_email role designation department office_location"
+          "empid f_name l_name work_email role designation department office_location",
         )
         .lean(),
     ]);
@@ -4910,7 +5068,7 @@ const getAttendanceHistory = async (req, res, next) => {
       date: { $gte: rangeStart, $lte: rangeEnd },
     })
       .select(
-        "date checkIn checkOut source status activeMinutes idleMinutes isLate lateMinutes lateCountInMonth latePenalty overtimeMinutes checkoutRemark checkInGate checkOutGate"
+        "date checkIn checkOut source status activeMinutes idleMinutes isLate lateMinutes lateCountInMonth latePenalty overtimeMinutes checkoutRemark checkInGate checkOutGate",
       )
       .sort({ date: -1 })
       .lean();
@@ -5007,16 +5165,18 @@ const getOrgInfo = async (req, res, next) => {
         .json({ success: false, message: "Admin not found" });
 
     const organisation_id = currentAdmin.organisation_id;
-    const chartAdmin = currentAdmin.reporting_manager_model === "Admin" && currentAdmin.reporting_manager
-      ? await Adminmodel.findOne({
-        _id: currentAdmin.reporting_manager,
-        organisation_id,
-      })
-        .select(
-          "empid f_name l_name work_email designation department office_location organisation_id profile_image reporting_manager reporting_manager_model"
-        )
-        .lean() || currentAdmin
-      : currentAdmin;
+    const chartAdmin =
+      currentAdmin.reporting_manager_model === "Admin" &&
+      currentAdmin.reporting_manager
+        ? (await Adminmodel.findOne({
+            _id: currentAdmin.reporting_manager,
+            organisation_id,
+          })
+            .select(
+              "empid f_name l_name work_email designation department office_location organisation_id profile_image reporting_manager reporting_manager_model",
+            )
+            .lean()) || currentAdmin
+        : currentAdmin;
 
     const superAdmin = await SuperAdminModel.findById(organisation_id)
       .select("f_name l_name email organisation_name profile_image")
@@ -5027,7 +5187,7 @@ const getOrgInfo = async (req, res, next) => {
 
     const allManagers = await Managermodel.find({ organisation_id })
       .select(
-        "empid f_name l_name work_email role designation department office_location reporting_manager reporting_manager_model profile_image working_status"
+        "empid f_name l_name work_email role designation department office_location reporting_manager reporting_manager_model profile_image working_status",
       )
       .lean();
 
@@ -5104,10 +5264,12 @@ const getOrgInfo = async (req, res, next) => {
 
     const makeReportingManagers = (reportingManagerId, reportingManagerModel) =>
       managers
-        .filter((mgr) =>
-          mgr.reporting_manager &&
-          mgr.reporting_manager.toString() === reportingManagerId.toString() &&
-          mgr.reporting_manager_model === reportingManagerModel
+        .filter(
+          (mgr) =>
+            mgr.reporting_manager &&
+            mgr.reporting_manager.toString() ===
+              reportingManagerId.toString() &&
+            mgr.reporting_manager_model === reportingManagerModel,
         )
         .map((mgr) => ({
           id: mgr._id,
@@ -5120,9 +5282,16 @@ const getOrgInfo = async (req, res, next) => {
           office_location: mgr.office_location,
           profile_image: mgr.profile_image || null,
           employees: employees
-            .filter((emp) => emp.Under_manager?.toString() === mgr._id.toString())
+            .filter(
+              (emp) => emp.Under_manager?.toString() === mgr._id.toString(),
+            )
             .map(mapOrgEmployee),
-          subManagers: buildManagerTree(managers, mgr._id, "Manager", employees),
+          subManagers: buildManagerTree(
+            managers,
+            mgr._id,
+            "Manager",
+            employees,
+          ),
         }));
     const makeAdminManagers = (adminId) =>
       makeReportingManagers(adminId, "Admin");
@@ -5130,7 +5299,7 @@ const getOrgInfo = async (req, res, next) => {
     const rootManagers = makeAdminManagers(chartAdmin._id);
     const superAdminManagers = makeReportingManagers(
       superAdmin?._id || organisation_id,
-      "SuperAdmin"
+      "SuperAdmin",
     );
     const chartCoAdmins = coAdmins.map((coAdmin) => ({
       id: coAdmin._id,
@@ -5161,10 +5330,7 @@ const getOrgInfo = async (req, res, next) => {
           .map(mapOrgEmployee),
         subManagers: buildManagerTree(managers, mgr._id, "Manager", employees),
       }));
-    const topLevelManagers = [
-      ...unassignedManagers,
-      ...rootManagers,
-    ];
+    const topLevelManagers = [...unassignedManagers, ...rootManagers];
 
     return res.status(200).json({
       success: true,
@@ -5173,11 +5339,11 @@ const getOrgInfo = async (req, res, next) => {
       organisation_logo: superAdmin?.profile_image || null,
       super_admin: superAdmin
         ? {
-          id: superAdmin._id,
-          name: `${superAdmin.f_name} ${superAdmin.l_name}`,
-          email: superAdmin.email,
-          profile_image: superAdmin.profile_image || null,
-        }
+            id: superAdmin._id,
+            name: `${superAdmin.f_name} ${superAdmin.l_name}`,
+            email: superAdmin.email,
+            profile_image: superAdmin.profile_image || null,
+          }
         : null,
       admin: {
         id: chartAdmin._id,
@@ -5231,7 +5397,7 @@ const buildManagerTreeWithCurrentFlags = (
   parentModel,
   employees,
   currentManagerId,
-  currentEmployeeId
+  currentEmployeeId,
 ) => {
   return managers
     .filter((mgr) => {
@@ -5254,10 +5420,10 @@ const buildManagerTreeWithCurrentFlags = (
         : false,
       isCurrentUserManager: currentEmployeeId
         ? employees.some(
-          (e) =>
-            e.Under_manager?.toString() === mgr._id.toString() &&
-            e._id.toString() === currentEmployeeId.toString()
-        )
+            (e) =>
+              e.Under_manager?.toString() === mgr._id.toString() &&
+              e._id.toString() === currentEmployeeId.toString(),
+          )
         : false,
       employees: employees
         .filter((emp) => emp.Under_manager?.toString() === mgr._id.toString())
@@ -5278,7 +5444,7 @@ const buildManagerTreeWithCurrentFlags = (
         "Manager",
         employees,
         currentManagerId,
-        currentEmployeeId
+        currentEmployeeId,
       ),
     }));
 };
@@ -5295,14 +5461,14 @@ const getAllPersonalDocumentsAdmin = async (req, res, next) => {
   })
     .populate(
       "uploader",
-      "f_name l_name work_email personal_contact department designation"
+      "f_name l_name work_email personal_contact department designation",
     )
     .sort({ uploadedAt: -1 })
     .lean();
 
   Document.updateMany(
     { fileType: "personal", organisation_id, viewedByAdmin: false },
-    { $set: { viewedByAdmin: true } }
+    { $set: { viewedByAdmin: true } },
   ).exec();
 
   res.status(200).json({
@@ -5319,13 +5485,13 @@ const getAllPersonalDocumentsAdmin = async (req, res, next) => {
       uploaderModel: doc.uploaderModel,
       uploader: doc.uploader
         ? {
-          id: doc.uploader._id,
-          name: `${doc.uploader.f_name} ${doc.uploader.l_name}`,
-          email: doc.uploader.work_email,
-          contact: doc.uploader.personal_contact,
-          department: doc.uploader.department,
-          designation: doc.uploader.designation,
-        }
+            id: doc.uploader._id,
+            name: `${doc.uploader.f_name} ${doc.uploader.l_name}`,
+            email: doc.uploader.work_email,
+            contact: doc.uploader.personal_contact,
+            department: doc.uploader.department,
+            designation: doc.uploader.designation,
+          }
         : null,
     })),
   });
@@ -5343,14 +5509,14 @@ const getAllExpenseDocumentsAdmin = async (req, res, next) => {
   })
     .populate(
       "uploader",
-      "f_name l_name work_email personal_contact department designation"
+      "f_name l_name work_email personal_contact department designation",
     )
     .sort({ uploadedAt: -1 })
     .lean();
 
   Document.updateMany(
     { fileType: "expense", organisation_id, viewedByAdmin: false },
-    { $set: { viewedByAdmin: true } }
+    { $set: { viewedByAdmin: true } },
   ).exec();
 
   res.status(200).json({
@@ -5367,13 +5533,13 @@ const getAllExpenseDocumentsAdmin = async (req, res, next) => {
       uploaderModel: doc.uploaderModel,
       uploader: doc.uploader
         ? {
-          id: doc.uploader._id,
-          name: `${doc.uploader.f_name} ${doc.uploader.l_name}`,
-          email: doc.uploader.work_email,
-          contact: doc.uploader.personal_contact,
-          department: doc.uploader.department,
-          designation: doc.uploader.designation,
-        }
+            id: doc.uploader._id,
+            name: `${doc.uploader.f_name} ${doc.uploader.l_name}`,
+            email: doc.uploader.work_email,
+            contact: doc.uploader.personal_contact,
+            department: doc.uploader.department,
+            designation: doc.uploader.designation,
+          }
         : null,
     })),
   });
@@ -5386,7 +5552,7 @@ const getDocumentDetailsAdmin = async (req, res, next) => {
   const { documentId } = req.params;
   if (!documentId)
     return next(
-      Object.assign(new Error("Document ID is required"), { statusCode: 400 })
+      Object.assign(new Error("Document ID is required"), { statusCode: 400 }),
     );
 
   const organisation_id = req.admin.organisation_id;
@@ -5396,12 +5562,12 @@ const getDocumentDetailsAdmin = async (req, res, next) => {
     organisation_id,
   }).populate(
     "uploader",
-    "f_name l_name work_email personal_contact department designation"
+    "f_name l_name work_email personal_contact department designation",
   );
 
   if (!document)
     return next(
-      Object.assign(new Error("Document not found"), { statusCode: 404 })
+      Object.assign(new Error("Document not found"), { statusCode: 404 }),
     );
 
   document.viewedByAdmin = true;
@@ -5420,12 +5586,12 @@ const getDocumentDetailsAdmin = async (req, res, next) => {
       uploaderModel: document.uploaderModel,
       uploader: document.uploader
         ? {
-          id: document.uploader._id,
-          name: `${document.uploader.f_name} ${document.uploader.l_name}`,
-          email: document.uploader.work_email,
-          department: document.uploader.department,
-          designation: document.uploader.designation,
-        }
+            id: document.uploader._id,
+            name: `${document.uploader.f_name} ${document.uploader.l_name}`,
+            email: document.uploader.work_email,
+            department: document.uploader.department,
+            designation: document.uploader.designation,
+          }
         : null,
     },
   });
@@ -5435,7 +5601,7 @@ const adminActionOnLeave = async (req, res, next) => {
   try {
     if (!req.admin)
       return next(
-        Object.assign(new Error("Unauthorized"), { statusCode: 401 })
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
       );
 
     const { leaveId, action, remarks } = req.body;
@@ -5444,14 +5610,14 @@ const adminActionOnLeave = async (req, res, next) => {
       return next(
         Object.assign(new Error("leaveId and action are required"), {
           statusCode: 400,
-        })
+        }),
       );
 
     if (!["approve", "reject"].includes(action))
       return next(
         Object.assign(new Error("action must be 'approve' or 'reject'"), {
           statusCode: 400,
-        })
+        }),
       );
 
     if (action === "reject" && !(typeof remarks === "string" && remarks.trim()))
@@ -5466,7 +5632,7 @@ const adminActionOnLeave = async (req, res, next) => {
 
     if (!leave)
       return next(
-        Object.assign(new Error("Leave not found"), { statusCode: 404 })
+        Object.assign(new Error("Leave not found"), { statusCode: 404 }),
       );
 
     if (
@@ -5476,10 +5642,10 @@ const adminActionOnLeave = async (req, res, next) => {
       return next(
         Object.assign(
           new Error(
-            "Only pending or forwarded leaves can be actioned by admin"
+            "Only pending or forwarded leaves can be actioned by admin",
           ),
-          { statusCode: 400 }
-        )
+          { statusCode: 400 },
+        ),
       );
 
     if (action === "approve") {
@@ -5496,7 +5662,7 @@ const adminActionOnLeave = async (req, res, next) => {
       } catch (deductionError) {
         console.error(
           "Leave approved but balance deduction failed:",
-          deductionError.message
+          deductionError.message,
         );
       }
     } else {
@@ -5683,7 +5849,7 @@ const adminGetTicketDetail = async (req, res, next) => {
     })
       .populate(
         "submittedBy",
-        "f_name l_name work_email department designation"
+        "f_name l_name work_email department designation",
       )
       .populate("against", "f_name l_name work_email department designation")
       .select("-internalNotes")
@@ -5704,7 +5870,7 @@ const setEmployeeWorkingStatus = async (req, res, next) => {
   try {
     if (!req.admin)
       return next(
-        Object.assign(new Error("Unauthorized"), { statusCode: 401 })
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
       );
 
     const { id } = req.params;
@@ -5720,7 +5886,7 @@ const setEmployeeWorkingStatus = async (req, res, next) => {
       return next(
         Object.assign(new Error("working_status is required"), {
           statusCode: 400,
-        })
+        }),
       );
 
     const allowedStatuses = ["working", "resigned", "fired", "terminated"];
@@ -5728,10 +5894,10 @@ const setEmployeeWorkingStatus = async (req, res, next) => {
       return next(
         Object.assign(
           new Error(
-            `Invalid working_status. Must be one of: ${allowedStatuses.join(", ")}`
+            `Invalid working_status. Must be one of: ${allowedStatuses.join(", ")}`,
           ),
-          { statusCode: 400 }
-        )
+          { statusCode: 400 },
+        ),
       );
 
     const existingUser = await Usermodel.findOne({ _id: id, organisation_id })
@@ -5740,7 +5906,7 @@ const setEmployeeWorkingStatus = async (req, res, next) => {
 
     if (!existingUser)
       return next(
-        Object.assign(new Error("Employee not found"), { statusCode: 404 })
+        Object.assign(new Error("Employee not found"), { statusCode: 404 }),
       );
 
     if (working_status !== "working" && noticePeriodAllowed) {
@@ -5748,10 +5914,10 @@ const setEmployeeWorkingStatus = async (req, res, next) => {
         return next(
           Object.assign(
             new Error(
-              "noticePeriodMonths and lastWorkingDay are required when noticePeriodAllowed is true"
+              "noticePeriodMonths and lastWorkingDay are required when noticePeriodAllowed is true",
             ),
-            { statusCode: 400 }
-          )
+            { statusCode: 400 },
+          ),
         );
 
       const updated = await Usermodel.findOneAndUpdate(
@@ -5769,10 +5935,10 @@ const setEmployeeWorkingStatus = async (req, res, next) => {
             },
           },
         },
-        { new: true, runValidators: true }
+        { new: true, runValidators: true },
       )
         .select(
-          "_id uid f_name l_name work_email role department designation working_status status noticePeriod"
+          "_id uid f_name l_name work_email role department designation working_status status noticePeriod",
         )
         .lean();
 
@@ -5798,7 +5964,7 @@ const setEmployeeWorkingStatus = async (req, res, next) => {
         },
       })
         .select(
-          "_id asset_id asset_name asset_type serial_number brand assignments"
+          "_id asset_id asset_name asset_type serial_number brand assignments",
         )
         .lean();
 
@@ -5806,7 +5972,7 @@ const setEmployeeWorkingStatus = async (req, res, next) => {
         return next(
           Object.assign(
             new Error(
-              `Cannot offboard ${existingUser.f_name} ${existingUser.l_name}. ${pendingAssets.length} asset(s) must be revoked first.`
+              `Cannot offboard ${existingUser.f_name} ${existingUser.l_name}. ${pendingAssets.length} asset(s) must be revoked first.`,
             ),
             {
               statusCode: 409,
@@ -5816,8 +5982,8 @@ const setEmployeeWorkingStatus = async (req, res, next) => {
                 assets: pendingAssets,
                 message: `⚠️ ${pendingAssets.length} asset(s) are still assigned to this employee. Please revoke them before changing working status.`,
               },
-            }
-          )
+            },
+          ),
         );
       }
     }
@@ -5831,10 +5997,10 @@ const setEmployeeWorkingStatus = async (req, res, next) => {
           ...(willBeWorking ? { status: "active" } : { status: "inactive" }),
         },
       },
-      { new: true, runValidators: true }
+      { new: true, runValidators: true },
     )
       .select(
-        "_id uid f_name l_name work_email role department designation working_status status"
+        "_id uid f_name l_name work_email role department designation working_status status",
       )
       .lean();
 
@@ -5858,7 +6024,7 @@ const setManagerWorkingStatus = async (req, res, next) => {
   try {
     if (!req.admin)
       return next(
-        Object.assign(new Error("Unauthorized"), { statusCode: 401 })
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
       );
 
     const { id } = req.params;
@@ -5874,7 +6040,7 @@ const setManagerWorkingStatus = async (req, res, next) => {
       return next(
         Object.assign(new Error("working_status is required"), {
           statusCode: 400,
-        })
+        }),
       );
 
     const allowedStatuses = ["working", "resigned", "fired", "terminated"];
@@ -5882,10 +6048,10 @@ const setManagerWorkingStatus = async (req, res, next) => {
       return next(
         Object.assign(
           new Error(
-            `Invalid working_status. Must be one of: ${allowedStatuses.join(", ")}`
+            `Invalid working_status. Must be one of: ${allowedStatuses.join(", ")}`,
           ),
-          { statusCode: 400 }
-        )
+          { statusCode: 400 },
+        ),
       );
 
     const existingManager = await Managermodel.findOne({
@@ -5897,7 +6063,7 @@ const setManagerWorkingStatus = async (req, res, next) => {
 
     if (!existingManager)
       return next(
-        Object.assign(new Error("Manager not found"), { statusCode: 404 })
+        Object.assign(new Error("Manager not found"), { statusCode: 404 }),
       );
 
     if (working_status !== "working" && noticePeriodAllowed) {
@@ -5905,10 +6071,10 @@ const setManagerWorkingStatus = async (req, res, next) => {
         return next(
           Object.assign(
             new Error(
-              "noticePeriodMonths and lastWorkingDay are required when noticePeriodAllowed is true"
+              "noticePeriodMonths and lastWorkingDay are required when noticePeriodAllowed is true",
             ),
-            { statusCode: 400 }
-          )
+            { statusCode: 400 },
+          ),
         );
 
       const updated = await Managermodel.findOneAndUpdate(
@@ -5926,10 +6092,10 @@ const setManagerWorkingStatus = async (req, res, next) => {
             },
           },
         },
-        { new: true, runValidators: true }
+        { new: true, runValidators: true },
       )
         .select(
-          "_id uid f_name l_name work_email role department designation working_status status noticePeriod"
+          "_id uid f_name l_name work_email role department designation working_status status noticePeriod",
         )
         .lean();
 
@@ -5955,7 +6121,7 @@ const setManagerWorkingStatus = async (req, res, next) => {
         },
       })
         .select(
-          "_id asset_id asset_name asset_type serial_number brand assignments"
+          "_id asset_id asset_name asset_type serial_number brand assignments",
         )
         .lean();
 
@@ -5963,7 +6129,7 @@ const setManagerWorkingStatus = async (req, res, next) => {
         return next(
           Object.assign(
             new Error(
-              `Cannot offboard ${existingManager.f_name} ${existingManager.l_name}. ${pendingAssets.length} asset(s) must be revoked first.`
+              `Cannot offboard ${existingManager.f_name} ${existingManager.l_name}. ${pendingAssets.length} asset(s) must be revoked first.`,
             ),
             {
               statusCode: 409,
@@ -5973,8 +6139,8 @@ const setManagerWorkingStatus = async (req, res, next) => {
                 assets: pendingAssets,
                 message: `⚠️ ${pendingAssets.length} asset(s) are still assigned to this manager. Please revoke them before changing working status.`,
               },
-            }
-          )
+            },
+          ),
         );
       }
     }
@@ -5988,10 +6154,10 @@ const setManagerWorkingStatus = async (req, res, next) => {
           ...(willBeWorking ? { status: "active" } : { status: "inactive" }),
         },
       },
-      { new: true, runValidators: true }
+      { new: true, runValidators: true },
     )
       .select(
-        "_id uid f_name l_name work_email role department designation working_status status"
+        "_id uid f_name l_name work_email role department designation working_status status",
       )
       .lean();
 
@@ -6015,7 +6181,7 @@ const getInactiveUsers = async (req, res, next) => {
   try {
     if (!req.admin)
       return next(
-        Object.assign(new Error("Unauthorized"), { statusCode: 401 })
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
       );
 
     const organisation_id = req.admin.organisation_id;
@@ -6027,7 +6193,7 @@ const getInactiveUsers = async (req, res, next) => {
         working_status: { $in: inactiveStatuses },
       })
         .select(
-          "uid f_name l_name work_email role department designation working_status status profile_image"
+          "uid f_name l_name work_email role department designation working_status status profile_image",
         )
         .lean(),
       Usermodel.find({
@@ -6035,7 +6201,7 @@ const getInactiveUsers = async (req, res, next) => {
         working_status: { $in: inactiveStatuses },
       })
         .select(
-          "uid f_name l_name work_email role department designation working_status status profile_image"
+          "uid f_name l_name work_email role department designation working_status status profile_image",
         )
         .lean(),
     ]);
@@ -6061,7 +6227,7 @@ const getActiveUserCount = async (req, res, next) => {
   try {
     if (!req.admin)
       return next(
-        Object.assign(new Error("Unauthorized"), { statusCode: 401 })
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
       );
 
     const superAdmin = await SuperAdminModel.findById(req.admin.organisation_id)
@@ -6070,14 +6236,14 @@ const getActiveUserCount = async (req, res, next) => {
 
     if (!superAdmin)
       return next(
-        Object.assign(new Error("Organisation not found"), { statusCode: 404 })
+        Object.assign(new Error("Organisation not found"), { statusCode: 404 }),
       );
 
     const license = superAdmin.licenses?.find(
       (l) =>
         l.product === "torchx_talent" &&
         l.isActive &&
-        new Date(l.expiresAt) > new Date()
+        new Date(l.expiresAt) > new Date(),
     );
 
     const trialActive =
@@ -6085,7 +6251,9 @@ const getActiveUserCount = async (req, res, next) => {
       new Date() < new Date(superAdmin.trial_expires_at);
 
     const activeCount = superAdmin.active_user_count || 0;
-    const allowedUsers = trialActive ? TRIAL_USER_LIMIT : (license?.users || FREE_USER_LIMIT);
+    const allowedUsers = trialActive
+      ? TRIAL_USER_LIMIT
+      : license?.users || FREE_USER_LIMIT;
     const isLimitReached =
       allowedUsers > 0 ? activeCount >= allowedUsers : false;
 
@@ -6107,7 +6275,7 @@ const getAllAdminsForOrg = async (req, res, next) => {
   try {
     if (!req.admin)
       return next(
-        Object.assign(new Error("Unauthorized"), { statusCode: 401 })
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
       );
 
     const organisation_id = req.admin.organisation_id;
@@ -6117,7 +6285,7 @@ const getAllAdminsForOrg = async (req, res, next) => {
       working_status: "working",
     })
       .select(
-        "empid uid f_name l_name work_email role department designation office_location organisation_id"
+        "empid uid f_name l_name work_email role department designation office_location organisation_id",
       )
       .lean();
 
@@ -6136,7 +6304,7 @@ const getMyAttendanceHistory = async (req, res, next) => {
   try {
     if (!req.admin)
       return next(
-        Object.assign(new Error("Unauthorized"), { statusCode: 401 })
+        Object.assign(new Error("Unauthorized"), { statusCode: 401 }),
       );
     const attendance = await Attendance.find({
       employee: req.admin._id,

@@ -32,11 +32,12 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 const PERSON_MODELS = { Manager, Admin, User, SuperAdmin };
 
+// "?tab=fixes" makes the timesheet page open straight on the Fix Requests tab.
 const PAGE_BY_MODEL = {
-  User: "/employee-timesheet",
-  Manager: "/manager-timesheet",
-  Admin: "/admin-timesheet",
-  SuperAdmin: "/superadmin-timesheet",
+  User: "/employee-timesheet?tab=fixes",
+  Manager: "/manager-timesheet?tab=fixes",
+  Admin: "/admin-timesheet?tab=fixes",
+  SuperAdmin: "/superadmin-timesheet?tab=fixes",
 };
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
@@ -66,9 +67,15 @@ const canActOnFix = (fix, actor) => {
   );
 };
 
+// Mirrors automatic/Timesheetfixautoforward.js: first hop after
+// AUTO_FORWARD_DAYS, every later hop after 48 hours.
+const SUBSEQUENT_HOP_MS = 48 * 60 * 60 * 1000;
 const autoForwardAt = (fix) =>
   new Date(
-    new Date(fix.handler_assigned_at).getTime() + AUTO_FORWARD_DAYS * DAY_MS,
+    new Date(fix.handler_assigned_at).getTime() +
+      ((fix.escalation_level || 0) > 0
+        ? SUBSEQUENT_HOP_MS
+        : AUTO_FORWARD_DAYS * DAY_MS),
   );
 
 const fmtMins = (m) => `${Math.floor(m / 60)}h ${m % 60}m`;
@@ -122,7 +129,7 @@ const notifyFix = async (fix, event, { comment = "" } = {}) => {
               ? " It was auto-forwarded to you because it was not actioned in time."
               : ""),
           link: PAGE_BY_MODEL[fix.currentHandlerModel] || null,
-          priority: "medium",
+          priority: "high",
         });
       }
       if (event !== "new") {
@@ -133,7 +140,11 @@ const notifyFix = async (fix, event, { comment = "" } = {}) => {
           title: "Timesheet fix request forwarded",
           message:
             event === "auto_forwarded"
-              ? `Your fix request for ${when} was not actioned within ${AUTO_FORWARD_DAYS} days and was forwarded to the next approver.`
+              ? `Your fix request for ${when} was not actioned ${
+                  (fix.escalation_level || 0) > 1
+                    ? "within 48 hours"
+                    : `within ${AUTO_FORWARD_DAYS} days`
+                } and was forwarded to the next approver.`
               : `Your fix request for ${when} was forwarded to the next approver.`,
           link: PAGE_BY_MODEL[fix.requester_model] || null,
         });
@@ -593,7 +604,7 @@ const rejectFixRequest = async (req, res, next) => {
 
 // ─── POST /timesheet/fix-requests/forward ────────────────────────────────────
 // Body: { requestId, comment? }
-// Sends the request to the approver's own reporting manager. The 5-day clock
+// Sends the request to the approver's own reporting manager. The 7-day clock
 // restarts for the new approver.
 
 const forwardFixRequest = async (req, res, next) => {
@@ -632,7 +643,7 @@ const forwardFixRequest = async (req, res, next) => {
     set: {
       currentHandler: next_.handler,
       currentHandlerModel: next_.model,
-      handler_assigned_at: new Date(), // restart the 5-day clock
+      handler_assigned_at: new Date(), // restart the 7-day clock
     },
     inc: { escalation_level: 1 },
     historyEntry: {
@@ -647,13 +658,11 @@ const forwardFixRequest = async (req, res, next) => {
   if (!updated) return next(httpError(STALE_MSG, 409));
 
   notifyFix(updated, "forwarded");
-  res
-    .status(200)
-    .json({
-      success: true,
-      message: "Fix request forwarded",
-      request: updated,
-    });
+  res.status(200).json({
+    success: true,
+    message: "Fix request forwarded",
+    request: updated,
+  });
 };
 
 module.exports = {

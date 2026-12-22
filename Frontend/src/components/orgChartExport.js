@@ -18,8 +18,7 @@ export function collectMatches(root, q, deptFilter = "") {
   const targetDept = norm(deptFilter);
   const walk = (n) => {
     const qMatch =
-      !hasQ ||
-      [n.name, ...(n.hay || [])].some((s) => s && norm(s).includes(q));
+      !hasQ || [n.name, ...(n.hay || [])].some((s) => s && norm(s).includes(q));
     const dMatch = !hasDept || norm(n.department) === targetDept;
     if (qMatch && dMatch && (hasQ || n.kind !== "sa")) {
       set.add(n.key);
@@ -63,10 +62,11 @@ function collectCenteredTexts(target, badSrc) {
     target.querySelector(".ot-name") || target,
   ).fontFamily;
   const out = [];
-  const push = (el, text, font, color, ls = 0, shape = null) => {
+  const push = (el, text, font, color, ls = 0, shape = null, idx = -1) => {
     if (!text) return;
     const r = el.getBoundingClientRect();
     out.push({
+      idx,
       text,
       font,
       color,
@@ -83,41 +83,7 @@ function collectCenteredTexts(target, badSrc) {
     });
   };
 
-  // target.querySelectorAll(".ot-av").forEach((el) => {
-    target.querySelectorAll(".ot-you, .ot-id").forEach((el) => {
-    if (el.tagName === "IMG") {
-      if (!badSrc.has(el.getAttribute("src"))) return;
-      const w = el.getBoundingClientRect().width;
-      const size = w >= 48 ? 16 : w >= 36 ? 13 : 11;
-      const card = el.closest(".ot-card");
-      const wrap = el.closest(".ot-cardwrap");
-      const bg =
-        card && card.classList.contains("is-active") && wrap
-          ? getComputedStyle(wrap).getPropertyValue("--ot-acc").trim() ||
-            "#730042"
-          : "#64748b";
-      push(
-        el,
-        initialsOf(el.getAttribute("alt") || ""),
-        `700 ${size}px ${headFont}`,
-        "#ffffff",
-        0,
-        { kind: "circle", bg },
-      );
-    } else {
-      const cs = getComputedStyle(el);
-      push(
-        el,
-        el.textContent.trim(),
-        `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`,
-        cs.color,
-        0,
-        { kind: "circle", bg: cs.backgroundColor },
-      );
-    }
-  });
-
-  target.querySelectorAll(".ot-you, .ot-id").forEach((el) => {
+  target.querySelectorAll(".ot-you, .ot-id").forEach((el, idx) => {
     const cs = getComputedStyle(el);
     let text = el.textContent.trim();
     if (cs.textTransform === "uppercase") text = text.toUpperCase();
@@ -130,6 +96,7 @@ function collectCenteredTexts(target, badSrc) {
       cs.color,
       ls,
       isYou ? { kind: "pill", bg: cs.backgroundColor, ring: true } : null,
+      idx,
     );
   });
 
@@ -247,6 +214,27 @@ export async function exportOrgChartPng({ target, scroller, filename }) {
         }
         if (t) {
           t.classList.add("ot-h2c");
+          // Employee codes / "You" badges are painted by us on top of the canvas.
+          // Measure them in THIS clone, because html2canvas paints from the clone's
+          // layout - measuring the live page puts the text in the wrong place.
+          try {
+            const cr = t.getBoundingClientRect();
+            const cloneEls = t.querySelectorAll(".ot-you, .ot-id");
+            centered.forEach((it) => {
+              const node = cloneEls[it.idx];
+              if (!node) return;
+              const r = node.getBoundingClientRect();
+              if (!r.width && !r.height) return;
+              const x = r.left - cr.left;
+              const y = r.top - cr.top;
+              it.cx = x + r.width / 2;
+              it.cy = y + r.height / 2;
+              if (it.shape)
+                Object.assign(it.shape, { x, y, w: r.width, h: r.height });
+            });
+          } catch (_) {
+            /* keep the live-page positions */
+          }
           t.querySelectorAll("img.ot-av").forEach((im) => {
             if (badSrc.has(im.getAttribute("src"))) {
               const d = doc.createElement("div");

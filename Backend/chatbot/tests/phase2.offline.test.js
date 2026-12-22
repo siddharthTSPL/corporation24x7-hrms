@@ -1,3 +1,4 @@
+process.env.CHATBOT_HINGLISH_REPLY = "hinglish";
 const test = require("node:test");
 const assert = require("node:assert");
 

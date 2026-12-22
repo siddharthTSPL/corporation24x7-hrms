@@ -131,7 +131,7 @@ const buildDecisionTool = (decision) => {
     description: isReject
       ? "Rejects ONE pending request (leave, WFH, timesheet or reimbursement claim) from the manager's or admin's own approval queue after they confirm. A reason is mandatory. Never bulk."
       : "Approves ONE pending request (leave, WFH or timesheet) from the manager's or admin's own approval queue after they confirm. Never bulk. Reimbursement claims are approved in the app.",
-    roles: ["manager", "admin"],
+    roles: ["manager", "admin", "superadmin"],
     params: z.object({ ...baseShape(), ...(isReject ? { reason: z.string().max(300).optional() } : {}) }).strict(),
     required: isReject ? ["reason"] : [],
     askFor: isReject ? { reason: { hinglish: "Reject karne ka reason kya likhoon? (employee ko dikhega)", english: "What reason should I give for rejecting? (the employee will see it)", hindi: "रिजेक्ट करने का कारण क्या लिखूँ? (कर्मचारी को दिखेगा)" } } : {},
@@ -196,4 +196,4 @@ const buildDecisionTool = (decision) => {
   };
 };
 
-module.exports = { buildDecisionTool, loadQueue, storeFrom, timesheetAllowed, baseShape };
+module.exports = { z, resolveTarget, extractTarget, fromRouteTarget, buildDecisionTool, loadQueue, storeFrom, timesheetAllowed, baseShape };

@@ -5,9 +5,19 @@ const LIMIT = 20;
 const PENDING_WFH = ["pending_manager", "pending_reporting_manager"];
 const PENDING_TS = ["pending_manager", "pending_reporting_manager", "pending_coadmin", "pending_admin", "pending_superadmin"];
 const DAY = 24 * 60 * 60 * 1000;
+const PENDING_ADMIN_LEAVE = ["pending_admin", "pending_coadmin", "forwarded_admin"];
+const PENDING_ADMIN_WFH = ["pending_admin", "forwarded_admin"];
+// Whose leave it is: which model holds it, the applicant field and the applicant's account type.
+const LEAVE_SOURCES = {
+  employee: { model: "Leave", field: "employee", person: "User" },
+  manager: { model: "ManagerLeave", field: "manager", person: "Manager" },
+  admin: { model: "AdminLeave", field: "admin", person: "Admin" },
+};
 
 const defaultModels = () => ({
   Leave: require("../../../Models/leave.model"),
+  ManagerLeave: require("../../../Models/maleave.model"),
+  AdminLeave: require("../../../Models/adleave.model"),
   LeaveBalance: require("../../../Models/leavebalance.model"),
   WFH: require("../../../Models/wfh.model"),
   Timesheet: require("../../../Models/Timesheet.model"),
@@ -16,6 +26,7 @@ const defaultModels = () => ({
   User: require("../../../Models/user.model"),
   Manager: require("../../../Models/manager.model"),
   Admin: require("../../../Models/Admin.model"),
+  SuperAdmin: require("../../../Models/superadmin.model"),
 });
 
 const defaultUtils = () => {
@@ -31,6 +42,18 @@ const defaultUtils = () => {
 
 const fail = (code, why) => ({ ok: false, code, why });
 const same = (a, b) => !!a && !!b && String(a) === String(b);
+
+// Super Admin decisions run through the app's own handlers, so balance, status and notification rules stay identical.
+const superadminHandlers = () => {
+  const sa = require("../../../controllers/superadmin.controller");
+  const wfh = require("../../../controllers/wfh.controller");
+  return { acceptLeave: sa.acceptleavebyadmin, rejectLeave: sa.rejectleavebyadmin, approveWfh: wfh.superadminApproveWFH, rejectWfh: wfh.superadminRejectWFH };
+};
+const LEAVE_PENDING_SA = [
+  ["employee", "Leave", "employee", "User", { directed_to_model: "SuperAdmin" }],
+  ["manager", "ManagerLeave", "manager", "Manager", {}],
+  ["admin", "AdminLeave", "admin", "Admin", {}],
+];
 
 const createApprovalsStore = ({ models, utils } = {}) => {
   let m = models || null;
@@ -86,45 +109,186 @@ const createApprovalsStore = ({ models, utils } = {}) => {
     };
   };
 
+  // Admins who report (directly or indirectly) to the same top admin as this one.
+  const adminReports = async (ctx) => {
+    const admins = await M().Admin.find({ organisation_id: ctx.orgId }).select("_id reporting_manager reporting_manager_model").lean();
+    const parentOf = new Map(admins.filter((a) => a.reporting_manager_model === "Admin" && a.reporting_manager).map((a) => [String(a._id), String(a.reporting_manager)]));
+    let root = String(ctx.userId);
+    const seen = new Set([root]);
+    while (parentOf.has(root) && !seen.has(parentOf.get(root))) {
+      root = parentOf.get(root);
+      seen.add(root);
+    }
+    const reports = new Set();
+    let frontier = [root];
+    while (frontier.length) {
+      frontier = [...parentOf].filter(([id, parent]) => frontier.includes(parent) && id !== root && !reports.has(id)).map(([id]) => id);
+      frontier.forEach((id) => reports.add(id));
+    }
+    return [...reports];
+  };
+
+  const leaveQueries = async (ctx) => {
+    const mine = { $or: [{ directed_to: ctx.userId, directed_to_model: "Admin" }, { approverPool: ctx.userId }] };
+    if (ctx.role === "manager") {
+      const toMe = { directed_to: ctx.userId, directed_to_model: "Manager" };
+      return [
+        ["employee", { manager: ctx.userId, status: "pending_manager" }],
+        ["employee", { ...toMe, status: "forwarded_reporting_manager" }],
+        ["manager", { ...toMe, status: "pending_reporting_manager" }],
+      ];
+    }
+    const reports = (await adminReports(ctx)).filter((id) => id !== String(ctx.userId));
+    return [
+      ["employee", { ...mine, status: { $in: PENDING_ADMIN_LEAVE } }],
+      ["manager", { ...mine, status: { $in: [...PENDING_ADMIN_LEAVE, "pending_reporting_manager"] } }],
+      ["admin", { status: "pending_reporting_manager", admin: { $ne: ctx.userId }, $or: [{ directed_to: ctx.userId, directed_to_model: "Admin" }, { directed_to: null, admin: { $in: reports } }] }],
+    ];
+  };
+
+  const listLeaves = async (ctx) => {
+    const groups = await Promise.all(
+      (await leaveQueries(ctx)).map(async ([source, query]) => {
+        const { model, field } = LEAVE_SOURCES[source];
+        const rows = await M()[model].find({ organisation_id: ctx.orgId, ...query }).select(`${field} leaveType startDate endDate days createdAt`).sort({ createdAt: 1 }).limit(LIMIT).lean();
+        return rows.map((row) => ({ ...row, source }));
+      }),
+    );
+    return groups.flat().sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+  };
+
+  const wfhFilter = (ctx, model) => ({
+    organisation_id: ctx.orgId,
+    ...(model === "Admin"
+      ? { $or: [{ currentHandler: ctx.userId, currentHandlerModel: "Admin" }, { approverPool: ctx.userId }], status: { $in: PENDING_ADMIN_WFH } }
+      : { currentHandler: ctx.userId, currentHandlerModel: model, status: { $in: PENDING_WFH } }),
+    $nor: [{ requester: ctx.userId, requesterModel: model }],
+  });
+
+  const listForSuperadmin = async (ctx) => {
+    const where = { organisation_id: ctx.orgId, status: "pending_superadmin" };
+    const groups = await Promise.all(
+      LEAVE_PENDING_SA.map(async ([source, model, field, person, extra]) => {
+        const rows = await M()[model].find({ ...where, ...extra }).select(`${field} leaveType startDate endDate days`).sort({ createdAt: 1 }).limit(LIMIT).lean();
+        return rows.map((x) => ({ x, source, person, id: x[field] }));
+      }),
+    );
+    const leaves = groups.flat();
+    const wfhs = await M().WFH.find(where).select("requester requesterModel startDate endDate days").sort({ createdAt: 1 }).limit(LIMIT).lean();
+    const sheets = await M().Timesheet.find({ ...where, currentHandlerModel: "SuperAdmin" }).select("owner owner_model week_start total_minutes overtime_minutes").limit(LIMIT).lean();
+    const claims = await M().Reimbursement.find({ organisation_id: ctx.orgId, isDeleted: false, status: "submitted", approverModel: "SuperAdmin" }).select("employeeName reimbursementType amountClaimed expenseDate").limit(LIMIT).lean();
+    const nameOf = await nameResolver(ctx, [...sheets.map((s) => ({ model: s.owner_model, id: s.owner })), ...leaves.map((l) => ({ model: l.person, id: l.id })), ...wfhs.map((w) => ({ model: w.requesterModel, id: w.requester }))]);
+    const span = (x) => ({ startKey: dateToKey(x.startDate), endKey: dateToKey(x.endDate), days: x.days });
+    return [
+      ...leaves.map((l) => ({ kind: "leave", id: String(l.x._id), requester: nameOf(l.person, l.id), data: { source: l.source, leaveType: l.x.leaveType, ...span(l.x) } })),
+      ...wfhs.map((w) => ({ kind: "wfh", id: String(w._id), requester: nameOf(w.requesterModel, w.requester), data: span(w) })),
+      ...sheets.map((s) => ({ kind: "timesheet", id: String(s._id), requester: nameOf(s.owner_model, s.owner), data: { weekKey: dateToKey(s.week_start), totalMinutes: s.total_minutes || 0, overtimeMinutes: s.overtime_minutes || 0 } })),
+      ...claims.map((c) => ({ kind: "reimbursement", id: String(c._id), requester: c.employeeName || "", data: { claimType: c.reimbursementType, amount: c.amountClaimed, expenseKey: c.expenseDate ? dateToKey(c.expenseDate) : "" } })),
+    ];
+  };
+
+  const decideAsSuperadmin = async (ctx, item, decision, reason) => {
+    if (item.kind === "timesheet") return decideTimesheet(ctx, item, decision, reason);
+    // Claims can only be rejected in chat: approving needs the bill to be seen.
+    if (item.kind === "reimbursement" && decision !== "reject") return fail("ROLE_NOT_ALLOWED", "unsupported");
+    const superAdmin = await M().SuperAdmin.findById(ctx.orgId).select("-password");
+    if (!superAdmin) return fail("NOT_FOUND", "not_found");
+    const handlers = (utils && utils.superadminHandlers) || superadminHandlers();
+    if (item.kind === "reimbursement") {
+      const reject = (utils && utils.superadminHandlers && utils.superadminHandlers.rejectClaim) || require("../../../controllers/reimbursement.controller").superadminReject;
+      let ok = true;
+      const out = { status(c) { ok = c < 400; return this; }, json() { return this; } };
+      try {
+        await reject({ superAdmin, body: { id: item.id, reason } }, out, () => { ok = false; });
+      } catch (e) {
+        ok = false;
+      }
+      return ok ? { ok: true, result: {} } : fail("VALIDATION_FAILED", "processed");
+    }
+    const name = item.kind === "leave" ? `${decision}Leave`.replace("approveLeave", "acceptLeave") : `${decision}Wfh`;
+    const req = {
+      superAdmin,
+      params: { id: item.id },
+      query: { leaveFor: item.data && item.data.source },
+      body: { wfhId: item.id, remarks: reason, reason, rejectionReason: reason },
+    };
+    let code = 200;
+    const res = { status(c) { code = c; return this; }, json() { return this; } };
+    let error = null;
+    await handlers[name](req, res, (e) => { error = e; });
+    if (error || code >= 400) return fail("VALIDATION_FAILED", "processed");
+    return { ok: true, result: {} };
+  };
+
   const listQueue = async (ctx, { timesheet = true } = {}) => {
+    if (ctx.role === "superadmin") return listForSuperadmin(ctx);
     const model = PERSON[ctx.role];
     if (!model) return [];
     const [leaves, wfhs, sheets, claims] = await Promise.all([
-      ctx.role === "manager"
-        ? M().Leave.find({ organisation_id: ctx.orgId, manager: ctx.userId, status: "pending_manager" }).select("employee leaveType startDate endDate days createdAt").sort({ createdAt: 1 }).limit(LIMIT).lean()
-        : [],
-      ctx.role === "manager"
-        ? M().WFH.find({ organisation_id: ctx.orgId, currentHandler: ctx.userId, currentHandlerModel: "Manager", status: { $in: PENDING_WFH }, $nor: [{ requester: ctx.userId, requesterModel: "Manager" }] }).select("requester requesterModel startDate endDate days createdAt").sort({ createdAt: 1 }).limit(LIMIT).lean()
-        : [],
+      listLeaves(ctx),
+      M().WFH.find(wfhFilter(ctx, model)).select("requester requesterModel startDate endDate days createdAt").sort({ createdAt: 1 }).limit(LIMIT).lean(),
       timesheet ? M().Timesheet.find(await timesheetFilter(ctx, model)).select("owner owner_model week_start total_minutes overtime_minutes submitted_at").sort({ submitted_at: 1 }).limit(LIMIT).lean() : [],
       M().Reimbursement.find(reimbursementFilter(ctx, model)).select("employeeName reimbursementType amountClaimed expenseDate createdAt").sort({ createdAt: 1 }).limit(LIMIT).lean(),
     ]);
 
     const nameOf = await nameResolver(ctx, [
-      ...leaves.map((x) => ({ model: "User", id: x.employee })),
+      ...leaves.map((x) => ({ model: LEAVE_SOURCES[x.source].person, id: x[LEAVE_SOURCES[x.source].field] })),
       ...wfhs.map((x) => ({ model: x.requesterModel, id: x.requester })),
       ...sheets.map((x) => ({ model: x.owner_model, id: x.owner })),
     ]);
 
     return [
-      ...leaves.map((x) => ({ kind: "leave", id: String(x._id), requester: nameOf("User", x.employee), data: { leaveType: x.leaveType, startKey: dateToKey(x.startDate), endKey: dateToKey(x.endDate), days: x.days } })),
+      ...leaves.map((x) => ({ kind: "leave", id: String(x._id), requester: nameOf(LEAVE_SOURCES[x.source].person, x[LEAVE_SOURCES[x.source].field]), data: { source: x.source, leaveType: x.leaveType, startKey: dateToKey(x.startDate), endKey: dateToKey(x.endDate), days: x.days } })),
       ...wfhs.map((x) => ({ kind: "wfh", id: String(x._id), requester: nameOf(x.requesterModel, x.requester), data: { startKey: dateToKey(x.startDate), endKey: dateToKey(x.endDate), days: x.days } })),
       ...sheets.map((x) => ({ kind: "timesheet", id: String(x._id), requester: nameOf(x.owner_model, x.owner), data: { weekKey: dateToKey(x.week_start), totalMinutes: x.total_minutes || 0, overtimeMinutes: x.overtime_minutes || 0 } })),
       ...claims.map((x) => ({ kind: "reimbursement", id: String(x._id), requester: x.employeeName || "", data: { claimType: x.reimbursementType, amount: x.amountClaimed, expenseKey: x.expenseDate ? dateToKey(x.expenseDate) : "" } })),
     ];
   };
 
-  const approveLeave = async (ctx, item) => {
-    const { Leave, LeaveBalance } = M();
-    const leave = await Leave.findOne({ _id: item.id, organisation_id: ctx.orgId });
-    if (!leave) return fail("NOT_FOUND", "not_found");
-    if (leave.status !== "pending_manager") return fail("VALIDATION_FAILED", "processed");
-    if (!same(leave.manager, ctx.userId)) return fail("ROLE_NOT_ALLOWED", "not_yours");
-    const balance = await LeaveBalance.findOne({ employee: leave.employee, organisation_id: ctx.orgId });
-    if (!balance) return fail("NOT_FOUND", "no_balance");
-    const name = await actorName(ctx, "Manager");
+  // Mirrors the accept/reject rules of the manager and admin leave screens.
+  const loadLeave = async (ctx, item) => {
+    const source = (item.data && item.data.source) || "employee";
+    const { model, field, person } = LEAVE_SOURCES[source];
+    const leave = await M()[model].findOne({ _id: item.id, organisation_id: ctx.orgId });
+    if (!leave) return { err: fail("NOT_FOUND", "not_found") };
+    const actor = PERSON[ctx.role];
+    const directed = same(leave.directed_to, ctx.userId) && leave.directed_to_model === actor;
+    let pending;
+    let mine;
+    let level;
+    if (ctx.role === "manager") {
+      const direct = source === "employee" && leave.status === "pending_manager";
+      pending = direct || leave.status === (source === "employee" ? "forwarded_reporting_manager" : "pending_reporting_manager");
+      mine = source !== "admin" && (direct ? same(leave.manager, ctx.userId) : directed);
+      level = direct ? "manager" : "reporting_manager";
+    } else if (source === "admin") {
+      pending = leave.status === "pending_reporting_manager";
+      mine = !same(leave.admin, ctx.userId) && (directed || (!leave.directed_to && (await adminReports(ctx)).includes(String(leave.admin))));
+      level = "reporting_manager";
+    } else {
+      pending = [...PENDING_ADMIN_LEAVE, ...(source === "manager" ? ["pending_reporting_manager"] : [])].includes(leave.status);
+      mine = directed || !!(leave.approverPool || []).some((id) => same(id, ctx.userId));
+      level = "admin";
+    }
+    if (!pending) return { err: fail("VALIDATION_FAILED", "processed") };
+    if (!mine) return { err: fail("ROLE_NOT_ALLOWED", "not_yours") };
+    return { leave, source, level, actor, person, applicantId: leave[field] };
+  };
 
-    if (leave.leaveType === "ml") {
+  const notifyLeave = (found, decision, decidedByName) => {
+    const { leave, person, applicantId } = found;
+    Promise.resolve(U().notifyLeaveDecision({ recipientModel: person, recipientId: applicantId, leaveType: leave.leaveType, startDate: leave.startDate, endDate: leave.endDate, days: leave.days, decision, decidedByName, remarks: leave.remarks })).catch(() => null);
+  };
+
+  const approveLeave = async (ctx, item) => {
+    const found = await loadLeave(ctx, item);
+    if (found.err) return found.err;
+    const { leave, source, level, actor, applicantId } = found;
+    const balance = await M().LeaveBalance.findOne({ employee: applicantId, organisation_id: ctx.orgId });
+    if (!balance && (level === "manager" || source === "admin")) return fail("NOT_FOUND", "no_balance");
+    const name = await actorName(ctx, actor);
+
+    if (leave.leaveType === "ml" && balance) {
       const start = new Date(leave.startDate);
       const end = new Date(start);
       end.setDate(end.getDate() + 181);
@@ -133,10 +297,10 @@ const createApprovalsStore = ({ models, utils } = {}) => {
       await balance.save();
     }
 
-    leave.status = "approved_manager";
+    leave.status = `approved_${level}`;
     leave.approvedBy = ctx.userId;
-    leave.approvedByModel = "Manager";
-    leave.remarks = `Approved by Manager (${name.first})`;
+    leave.approvedByModel = actor;
+    leave.remarks = `Approved by ${actor} (${name.first})`;
     await leave.save();
 
     let deductionFailed = false;
@@ -145,47 +309,51 @@ const createApprovalsStore = ({ models, utils } = {}) => {
     } catch (err) {
       deductionFailed = true;
     }
-    Promise.resolve(U().notifyLeaveDecision({ recipientModel: "User", recipientId: leave.employee, leaveType: leave.leaveType, startDate: leave.startDate, endDate: leave.endDate, days: leave.days, decision: "approved", decidedByName: name.full, remarks: leave.remarks })).catch(() => null);
+    notifyLeave(found, "approved", name.full);
     return { ok: true, result: { deductionFailed } };
   };
 
   const rejectLeave = async (ctx, item, reason) => {
-    const leave = await M().Leave.findOne({ _id: item.id, organisation_id: ctx.orgId });
-    if (!leave) return fail("NOT_FOUND", "not_found");
-    if (leave.status !== "pending_manager") return fail("VALIDATION_FAILED", "processed");
-    if (!same(leave.manager, ctx.userId)) return fail("ROLE_NOT_ALLOWED", "not_yours");
-    const name = await actorName(ctx, "Manager");
+    const found = await loadLeave(ctx, item);
+    if (found.err) return found.err;
+    const { leave, level, actor } = found;
+    const name = await actorName(ctx, actor);
 
-    leave.status = "rejected_manager";
+    leave.status = `rejected_${level}`;
     leave.rejectedBy = ctx.userId;
-    leave.rejectedByModel = "Manager";
-    leave.remarks = `Rejected by Manager (${name.first}): ${reason}`;
+    leave.rejectedByModel = actor;
+    leave.remarks = `Rejected by ${actor} (${name.first}): ${reason}`;
     leave.deleteAt = new Date(Date.now() + DAY);
     await leave.save();
 
-    Promise.resolve(U().notifyLeaveDecision({ recipientModel: "User", recipientId: leave.employee, leaveType: leave.leaveType, startDate: leave.startDate, endDate: leave.endDate, days: leave.days, decision: "rejected", decidedByName: name.full, remarks: leave.remarks })).catch(() => null);
+    notifyLeave(found, "rejected", name.full);
     return { ok: true, result: {} };
   };
 
   const loadWfh = async (ctx, item) => {
+    const model = PERSON[ctx.role];
     const wfh = await M().WFH.findOne({ _id: item.id, organisation_id: ctx.orgId });
     if (!wfh) return { err: fail("NOT_FOUND", "not_found") };
-    if (!same(wfh.currentHandler, ctx.userId) || wfh.currentHandlerModel !== "Manager") return { err: fail("ROLE_NOT_ALLOWED", "not_yours") };
-    if (!PENDING_WFH.includes(wfh.status)) return { err: fail("VALIDATION_FAILED", "processed") };
-    if (same(wfh.requester, ctx.userId) && wfh.requesterModel === "Manager") return { err: fail("ROLE_NOT_ALLOWED", "self") };
-    return { wfh };
+    const handler = same(wfh.currentHandler, ctx.userId) && wfh.currentHandlerModel === model;
+    const pooled = model === "Admin" && (wfh.approverPool || []).some((id) => same(id, ctx.userId));
+    if (!handler && !pooled) return { err: fail("ROLE_NOT_ALLOWED", "not_yours") };
+    if (!(model === "Admin" ? PENDING_ADMIN_WFH : PENDING_WFH).includes(wfh.status)) return { err: fail("VALIDATION_FAILED", "processed") };
+    if (same(wfh.requester, ctx.userId) && wfh.requesterModel === model) return { err: fail("ROLE_NOT_ALLOWED", "self") };
+    return { wfh, model };
   };
 
   const decideWfh = async (ctx, item, decision, reason) => {
-    const { wfh, err } = await loadWfh(ctx, item);
+    const { wfh, model, err } = await loadWfh(ctx, item);
     if (err) return err;
-    const name = await actorName(ctx, "Manager");
+    const name = await actorName(ctx, model);
+    let level = wfh.status === "pending_manager" ? "manager" : "reporting_manager";
+    if (model === "Admin") level = wfh.requesterModel === "Admin" ? "reporting_manager" : "admin";
     if (decision === "approve") {
-      wfh.status = wfh.status === "pending_manager" ? "approved_manager" : "approved_reporting_manager";
+      wfh.status = `approved_${level}`;
       wfh.approvedBy = ctx.userId;
       wfh.remarks = "";
     } else {
-      wfh.status = wfh.status === "pending_manager" ? "rejected_manager" : "rejected_reporting_manager";
+      wfh.status = `rejected_${level}`;
       wfh.rejectedBy = ctx.userId;
       wfh.remarks = reason;
       wfh.deleteAt = new Date(Date.now() + DAY);
@@ -205,7 +373,7 @@ const createApprovalsStore = ({ models, utils } = {}) => {
   };
 
   const decideTimesheet = async (ctx, item, decision, reason) => {
-    const model = PERSON[ctx.role];
+    const model = PERSON[ctx.role] || "SuperAdmin";
     const { Timesheet, TimeLog } = M();
     const ts = await Timesheet.findOne({ _id: item.id, organisation_id: ctx.orgId });
     if (!ts) return fail("NOT_FOUND", "not_found");
@@ -265,15 +433,17 @@ const createApprovalsStore = ({ models, utils } = {}) => {
   };
 
   const approve = (ctx, item) => {
-    if (item.kind === "leave" && ctx.role === "manager") return approveLeave(ctx, item);
-    if (item.kind === "wfh" && ctx.role === "manager") return decideWfh(ctx, item, "approve", "");
+    if (ctx.role === "superadmin") return decideAsSuperadmin(ctx, item, "approve", "");
+    if (item.kind === "leave") return approveLeave(ctx, item);
+    if (item.kind === "wfh") return decideWfh(ctx, item, "approve", "");
     if (item.kind === "timesheet") return decideTimesheet(ctx, item, "approve", "");
     return Promise.resolve(fail("ROLE_NOT_ALLOWED", "unsupported"));
   };
 
   const reject = (ctx, item, reason) => {
-    if (item.kind === "leave" && ctx.role === "manager") return rejectLeave(ctx, item, reason);
-    if (item.kind === "wfh" && ctx.role === "manager") return decideWfh(ctx, item, "reject", reason);
+    if (ctx.role === "superadmin") return decideAsSuperadmin(ctx, item, "reject", reason);
+    if (item.kind === "leave") return rejectLeave(ctx, item, reason);
+    if (item.kind === "wfh") return decideWfh(ctx, item, "reject", reason);
     if (item.kind === "timesheet") return decideTimesheet(ctx, item, "reject", reason);
     if (item.kind === "reimbursement") return rejectClaim(ctx, item, reason);
     return Promise.resolve(fail("ROLE_NOT_ALLOWED", "unsupported"));
