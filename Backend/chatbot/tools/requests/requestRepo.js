@@ -2,6 +2,8 @@ const { keyToDate, keyToEndDate } = require("../../core/dateParser");
 
 const defaultModels = () => ({
   User: require("../../../Models/user.model"),
+  Manager: require("../../../Models/manager.model"),
+  Admin: require("../../../Models/Admin.model"),
   Reimbursement: require("../../../Models/reimbursement.model"),
 });
 
@@ -17,8 +19,10 @@ const createRequestRepo = ({ models, utils } = {}) => {
   const M = () => (m = m || defaultModels());
   const U = () => (u = u || defaultUtils());
 
+  const personKey = (ctx) => ({ manager: "Manager", admin: "Admin" })[ctx.role] || "User";
+
   const hasBankDetails = async (ctx) => {
-    const user = await M().User.findOne({ _id: ctx.userId, organisation_id: ctx.orgId }).select("bank_name account_holder_name account_number ifsc_code").lean();
+    const user = await M()[personKey(ctx)].findOne({ _id: ctx.userId, organisation_id: ctx.orgId }).select("bank_name account_holder_name account_number ifsc_code").lean();
     return !!user && ["bank_name", "account_holder_name", "account_number", "ifsc_code"].every((k) => String(user[k] || "").trim());
   };
 
@@ -27,7 +31,7 @@ const createRequestRepo = ({ models, utils } = {}) => {
       .Reimbursement.findOne({
         organisation_id: ctx.orgId,
         submittedBy: ctx.userId,
-        submitterModel: "User",
+        submitterModel: personKey(ctx),
         reimbursementType: type,
         amountClaimed: amount,
         expenseDate: { $gte: keyToDate(dateKey), $lte: keyToEndDate(dateKey) },

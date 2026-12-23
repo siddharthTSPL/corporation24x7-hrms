@@ -73,8 +73,8 @@ const resolveUnanswered = async (req, res) => {
 };
 
 const getRolloutState = async (req, res) => {
-  const ctx = requireAdmin(req, res);
-  if (!ctx) return;
+  const ctx = buildCtx(req);
+  if (!ctx || !ADMIN_ROLES.has(ctx.role)) return res.status(200).json({ success: true, canEdit: false });
   const state = getRollout().getState();
   return res.status(200).json({
     success: true,

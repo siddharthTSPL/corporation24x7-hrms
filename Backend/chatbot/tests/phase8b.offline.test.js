@@ -53,7 +53,7 @@ test("submit_reimbursement: never writes, asks to submit in the app", async () =
   const r = await setup().start("submit_reimbursement", "kal ka 500 rs travel claim");
   assert.strictEqual(r.status, "ok");
   assert.match(r.reply, /Travel, ₹500, 14 Dec/);
-  assert.match(r.reply, /koi claim ya draft nahi banaya/);
+  assert.strictEqual(r.card.type, "claim_form");
   assert.match((await setup({ bank: false }).start("submit_reimbursement", "claim karna hai")).reply, /bank details/);
 });
 

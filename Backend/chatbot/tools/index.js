@@ -78,7 +78,7 @@ let defaultRegistry = null;
 const getRegistry = () => {
   if (!defaultRegistry) {
     // eslint-disable-next-line global-require
-    defaultRegistry = createRegistry([...require("./leave"), ...require("./wfh"), ...require("./requests"), ...require("./tickets"), ...require("./timesheet"), ...require("./approvals"), ...require("./team"), ...require("./recruitment"), ...require("./attendance"), ...require("./profile"), ...require("./payroll"), ...require("./misc")]);
+    defaultRegistry = createRegistry([...require("./leave"), ...require("./wfh"), ...require("./requests"), ...require("./services"), ...require("./tickets"), ...require("./timesheet"), ...require("./approvals"), ...require("./team"), ...require("./recruitment"), ...require("./attendance"), ...require("./profile"), ...require("./payroll"), ...require("./misc")]);
   }
   return defaultRegistry;
 };

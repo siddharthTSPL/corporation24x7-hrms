@@ -29,6 +29,7 @@ router.get("/health", asyncHandler(controller.health));
 router.post("/message", asyncHandler(controller.message));
 router.post("/confirm", asyncHandler(controller.confirm));
 router.post("/clear", asyncHandler(controller.clear));
+router.get("/reminders", asyncHandler(controller.reminders));
 router.get("/history", asyncHandler(controller.history));
 router.post("/feedback", asyncHandler(controller.feedback));
 router.get("/admin/metrics", asyncHandler(adminController.metrics));

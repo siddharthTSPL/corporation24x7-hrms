@@ -155,6 +155,7 @@ app.use("/ticket", ticketroute);
 app.use("/recruitment", recruitmentroute);
 app.use("/wfh", wfhroute);
 app.use("/regularization", require("../routes/regularization.routes"));
+app.use("/service-requests", require("../routes/serviceRequest.routes"));
 app.use("/approval-flow", approvalFlowRoute);
 app.use("/permission", permissionroute);
 app.use("/timesheet", timesheetroute);

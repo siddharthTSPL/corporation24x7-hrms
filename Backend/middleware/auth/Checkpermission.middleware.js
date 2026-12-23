@@ -51,6 +51,7 @@ const checkPermission = (permissionPath) => {
       if (!permDoc) {
         if ([
           "leave.can_apply_leave",
+          "attendance.can_regularize",
           "reimbursement.can_submit_claim",
           "timesheet.can_access",
           "review.can_access",
@@ -83,6 +84,7 @@ const checkPermission = (permissionPath) => {
       // the new permission off.
       if (value === undefined && [
         "leave.can_apply_leave",
+        "attendance.can_regularize",
         "reimbursement.can_submit_claim",
         "timesheet.can_access",
         "review.can_access",

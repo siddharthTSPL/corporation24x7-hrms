@@ -1,4 +1,3 @@
-import Regularization from "./pages/Regularization";
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from "react-router-dom";
 import { lazy, Suspense, useEffect } from "react";
 import { useAuth } from "./auth/store/getmeauth/getmeauth";
@@ -205,7 +204,6 @@ function App() {
       <RouteSeo />
       <Suspense fallback={<PageSkeleton />}>
         <Routes>
-        <Route path="/regularization/:role" element={<Regularization />} />
           <Route path="/" element={<LandingPage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/platform-features" element={<PlatformFeaturesPage />} />

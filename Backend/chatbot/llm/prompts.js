@@ -12,12 +12,16 @@ const PLANNED_TOOLS = [
   "apply_leave", "cancel_leave", "apply_half_day", "apply_regularization", "apply_wfh", "cancel_wfh", "apply_comp_off", "forward_request",
   "apply_on_duty", "submit_reimbursement", "request_asset", "request_document", "request_profile_update",
   "create_ticket", "submit_feedback", "submit_timesheet",
+  "apply_overtime", "get_ticket_status", "get_pending_claims",
   "get_pending_approvals", "approve_request", "reject_request", "get_team_attendance_today",
   "get_team_leave_calendar", "get_team_balance", "get_report_summary",
   "get_interview_schedule", "get_candidate_status",
 ];
 
 const ROUTER_EXAMPLES = [
+  ['mujhe naya laptop chahiye', '{"intent":"action","tool":"request_asset","topic":null,"params":{"item":"laptop"},"emotion":"neutral","language":"hinglish","confidence":0.92}'],
+  ['salary certificate chahiye', '{"intent":"action","tool":"request_document","topic":null,"params":{"item":"salary certificate"},"emotion":"neutral","language":"hinglish","confidence":0.92}'],
+  ['mere ticket ka kya update hai', '{"intent":"query","tool":"get_ticket_status","topic":null,"params":{},"emotion":"neutral","language":"hinglish","confidence":0.92}'],
   ['kal ki sick leave laga do', '{"intent":"action","tool":"apply_leave","topic":null,"params":{"startDate":"kal","leaveType":"sick"},"emotion":"neutral","language":"hinglish","confidence":0.93}'],
   ['15 dec ko meri leave hai kya', '{"intent":"query","tool":"check_leave_on_date","topic":null,"params":{"startDate":"15 dec"},"emotion":"neutral","language":"hinglish","confidence":0.92}'],
   ['january ki holidays dikhao', '{"intent":"query","tool":"get_holidays","topic":null,"params":{"startDate":"january"},"emotion":"neutral","language":"hinglish","confidence":0.92}'],

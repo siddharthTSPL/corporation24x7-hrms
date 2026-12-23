@@ -325,4 +325,11 @@ const feedback = async (req, res) => {
   return res.status(200).json({ success: true });
 };
 
-module.exports = { health, message, confirm, history, feedback, clear };
+const reminders = async (req, res) => {
+  const ctx = requireCtx(req, res);
+  if (!ctx) return;
+  const items = await require("../core/reminders").getReminders(ctx);
+  return res.status(200).json({ success: true, items });
+};
+
+module.exports = { health, message, confirm, history, feedback, clear, reminders };
