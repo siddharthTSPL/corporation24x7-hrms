@@ -5101,7 +5101,17 @@ function RecordsTab({ notify, directory }) {
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
 
-  const payrolls = data?.payrolls || [];
+  // A to Z by the name shown in the row. Names that can't be found go to the bottom.
+  const payrolls = useMemo(() => {
+    const nameOf = (p) =>
+      p.employeeSnapshot?.name || directory.byId.get(String(p.employee))?.name;
+    return [...(data?.payrolls || [])].sort((a, b) => {
+      const nameA = nameOf(a);
+      const nameB = nameOf(b);
+      if (!nameA || !nameB) return Number(!nameA) - Number(!nameB);
+      return nameA.localeCompare(nameB, "en", { sensitivity: "base" });
+    });
+  }, [data, directory]);
 
   const selectableIds = useMemo(
     () => payrolls.filter((p) => isBulkSelectable(p.status)).map((p) => p._id),
