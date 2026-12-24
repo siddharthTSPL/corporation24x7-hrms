@@ -4,10 +4,16 @@ const { emitToRecipient } = require("../config/socket");
 
 // Tells the person's OTHER open tabs/devices to refresh their bell.
 const syncOtherTabs = (actor, action, id = null) =>
-  emitToRecipient(actor.recipientModel, actor.id, "notification:changed", { action, id });
+  emitToRecipient(actor.recipientModel, actor.id, "notification:changed", {
+    action,
+    id,
+  });
 
 const getMyNotifications = async (req, res) => {
-  const { recipientModel, id } = { recipientModel: req.actor.recipientModel, id: req.actor.id };
+  const { recipientModel, id } = {
+    recipientModel: req.actor.recipientModel,
+    id: req.actor.id,
+  };
 
   const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
   const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 100);
@@ -24,17 +30,25 @@ const getMyNotifications = async (req, res) => {
       .limit(limit)
       .lean(),
     NotificationModel.countDocuments(query),
-    NotificationModel.countDocuments({ recipient: id, recipientModel, isRead: false }),
+    NotificationModel.countDocuments({
+      recipient: id,
+      recipientModel,
+      isRead: false,
+    }),
   ]);
 
   const featureLaunchIds = items
     .filter((item) => item.meta?.featureLaunchId)
     .map((item) => item.meta.featureLaunchId);
   if (featureLaunchIds.length) {
-    const launches = await FeatureLaunchModel.find({ _id: { $in: featureLaunchIds } })
+    const launches = await FeatureLaunchModel.find({
+      _id: { $in: featureLaunchIds },
+    })
       .select("name description")
       .lean();
-    const launchesById = new Map(launches.map((launch) => [String(launch._id), launch]));
+    const launchesById = new Map(
+      launches.map((launch) => [String(launch._id), launch]),
+    );
     items.forEach((item) => {
       const launch = launchesById.get(String(item.meta?.featureLaunchId));
       if (!launch) return;
@@ -58,7 +72,10 @@ const getMyNotifications = async (req, res) => {
 };
 
 const getUnreadCount = async (req, res) => {
-  const { recipientModel, id } = { recipientModel: req.actor.recipientModel, id: req.actor.id };
+  const { recipientModel, id } = {
+    recipientModel: req.actor.recipientModel,
+    id: req.actor.id,
+  };
 
   const unreadCount = await NotificationModel.countDocuments({
     recipient: id,
@@ -70,16 +87,21 @@ const getUnreadCount = async (req, res) => {
 };
 
 const markAsRead = async (req, res) => {
-  const { recipientModel, id } = { recipientModel: req.actor.recipientModel, id: req.actor.id };
+  const { recipientModel, id } = {
+    recipientModel: req.actor.recipientModel,
+    id: req.actor.id,
+  };
 
   const notification = await NotificationModel.findOneAndUpdate(
     { _id: req.params.id, recipient: id, recipientModel },
     { isRead: true, readAt: new Date() },
-    { new: true }
+    { new: true },
   );
 
   if (!notification) {
-    return res.status(404).json({ success: false, message: "Notification not found" });
+    return res
+      .status(404)
+      .json({ success: false, message: "Notification not found" });
   }
 
   syncOtherTabs(req.actor, "read", req.params.id);
@@ -87,19 +109,31 @@ const markAsRead = async (req, res) => {
 };
 
 const markAllAsRead = async (req, res) => {
-  const { recipientModel, id } = { recipientModel: req.actor.recipientModel, id: req.actor.id };
+  const { recipientModel, id } = {
+    recipientModel: req.actor.recipientModel,
+    id: req.actor.id,
+  };
 
-  await NotificationModel.updateMany(
-    { recipient: id, recipientModel, isRead: false },
-    { isRead: true, readAt: new Date() }
-  );
+  const query = { recipient: id, recipientModel, isRead: false };
+  // Optional ?type=timesheet marks only that type as read.
+  if (typeof req.query.type === "string") query.type = req.query.type;
+
+  await NotificationModel.updateMany(query, {
+    isRead: true,
+    readAt: new Date(),
+  });
 
   syncOtherTabs(req.actor, "read-all");
-  return res.status(200).json({ success: true, message: "All notifications marked as read" });
+  return res
+    .status(200)
+    .json({ success: true, message: "All notifications marked as read" });
 };
 
 const deleteNotification = async (req, res) => {
-  const { recipientModel, id } = { recipientModel: req.actor.recipientModel, id: req.actor.id };
+  const { recipientModel, id } = {
+    recipientModel: req.actor.recipientModel,
+    id: req.actor.id,
+  };
 
   const notification = await NotificationModel.findOneAndDelete({
     _id: req.params.id,
@@ -108,15 +142,22 @@ const deleteNotification = async (req, res) => {
   });
 
   if (!notification) {
-    return res.status(404).json({ success: false, message: "Notification not found" });
+    return res
+      .status(404)
+      .json({ success: false, message: "Notification not found" });
   }
 
   syncOtherTabs(req.actor, "delete", req.params.id);
-  return res.status(200).json({ success: true, message: "Notification deleted" });
+  return res
+    .status(200)
+    .json({ success: true, message: "Notification deleted" });
 };
 
 const clearReadNotifications = async (req, res) => {
-  const { recipientModel, id } = { recipientModel: req.actor.recipientModel, id: req.actor.id };
+  const { recipientModel, id } = {
+    recipientModel: req.actor.recipientModel,
+    id: req.actor.id,
+  };
 
   const result = await NotificationModel.deleteMany({
     recipient: id,
@@ -125,7 +166,13 @@ const clearReadNotifications = async (req, res) => {
   });
 
   syncOtherTabs(req.actor, "clear-read");
-  return res.status(200).json({ success: true, message: "Read notifications cleared", deletedCount: result.deletedCount });
+  return res
+    .status(200)
+    .json({
+      success: true,
+      message: "Read notifications cleared",
+      deletedCount: result.deletedCount,
+    });
 };
 
 module.exports = {

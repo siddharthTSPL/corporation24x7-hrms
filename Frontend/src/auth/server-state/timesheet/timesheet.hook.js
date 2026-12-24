@@ -407,13 +407,15 @@ export const useMyTimesheets = () =>
     refetchOnWindowFocus: true,
   });
 
-export const usePendingApprovals = () =>
+// "options" is optional: the sidebar uses it, the pages call this with nothing.
+export const usePendingApprovals = (options = {}) =>
   useQuery({
     queryKey: ["tsPendingApprovals"],
     queryFn: getPendingApprovals,
     staleTime: 0,
     refetchOnMount: true,
     refetchOnWindowFocus: true,
+    ...options,
   });
 
 export const useApproveTimesheet = () => {
@@ -580,13 +582,15 @@ export const useMyFixRequests = () =>
   });
 
 // Approver inbox
-export const usePendingFixRequests = () =>
+// "options" is optional: the sidebar uses it, the pages call this with nothing.
+export const usePendingFixRequests = (options = {}) =>
   useQuery({
     queryKey: ["tsPendingFixRequests"],
     queryFn: getPendingFixRequests,
     staleTime: 0,
     refetchOnMount: true,
     refetchOnWindowFocus: true,
+    ...options,
   });
 
 // Approve / reject / forward all change what is in the inbox, and approving

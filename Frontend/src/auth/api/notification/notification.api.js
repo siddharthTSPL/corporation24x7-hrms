@@ -5,7 +5,12 @@ const api = axios.create({
   withCredentials: true,
 });
 
-export const getNotifications = async ({ page = 1, limit = 20, filter = "all", type } = {}) => {
+export const getNotifications = async ({
+  page = 1,
+  limit = 20,
+  filter = "all",
+  type,
+} = {}) => {
   const params = { page, limit };
   if (filter && filter !== "all") params.filter = filter;
   if (type) params.type = type;
@@ -23,8 +28,10 @@ export const markNotificationAsRead = async (id) => {
   return res.data;
 };
 
-export const markAllNotificationsAsRead = async () => {
-  const res = await api.patch("notifications/read-all");
+export const markAllNotificationsAsRead = async (type) => {
+  const res = await api.patch("notifications/read-all", null, {
+    params: type ? { type } : undefined,
+  });
   return res.data;
 };
 

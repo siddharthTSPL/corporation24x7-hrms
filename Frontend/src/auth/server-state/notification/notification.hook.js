@@ -22,7 +22,11 @@ export const useUnreadNotificationCount = (enabled = true) => {
   });
 };
 
-export const useNotifications = ({ page = 1, limit = 20, filter = "all", type } = {}, enabled = true, options = {}) => {
+export const useNotifications = (
+  { page = 1, limit = 20, filter = "all", type } = {},
+  enabled = true,
+  options = {},
+) => {
   return useQuery({
     queryKey: ["notifications", "list", { page, limit, filter, type }],
     queryFn: () => getNotifications({ page, limit, filter, type }),
@@ -72,6 +76,23 @@ export const useClearReadNotifications = () => {
   return useMutation({
     mutationKey: ["clearReadNotifications"],
     mutationFn: clearReadNotifications,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["notifications"] });
+    },
+  });
+};
+
+// Unread count for one notification type (used for sidebar badges).
+// limit: 1 because we only need the total, not the list.
+export const useUnreadCountByType = (type) => {
+  const { data } = useNotifications({ filter: "unread", type, limit: 1 });
+  return data?.pagination?.total ?? 0;
+};
+
+export const useMarkTypeAsRead = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (type) => markAllNotificationsAsRead(type),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["notifications"] });
     },
