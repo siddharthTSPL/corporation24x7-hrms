@@ -16,6 +16,7 @@ const { parseISTDateOnly } = require("../utils/Istdate.utils");
 const imagekit = require("../utils/imagekit.utils");
 
 const announcementmodel = require("../Models/announcement.model");
+const { notifyAnnouncement } = require("../utils/announcementNotify.utils");
 const uidmodel = require("../Models/UIDmodel.model");
 const Usermodel = require("../Models/user.model");
 const generateUID = require("../automatic/uidgeneration");
@@ -3910,6 +3911,13 @@ const createannouncement = async (req, res, next) => {
       expiresAt,
       createdBy: creator._id,
       createdByModel: req.admin ? "Admin" : "SuperAdmin",
+    });
+
+    // bell notification for everyone in the audience (never blocks the response)
+    notifyAnnouncement({
+      announcement,
+      creatorId: creator._id,
+      creatorModel: req.admin ? "Admin" : "SuperAdmin",
     });
 
     res.status(201).json({

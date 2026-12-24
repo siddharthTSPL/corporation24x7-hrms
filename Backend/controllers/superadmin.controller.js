@@ -14,6 +14,7 @@ const AdminModel = require("../Models/Admin.model");
 const Managermodel = require("../Models/manager.model");
 const Usermodel = require("../Models/user.model");
 const announcementmodel = require("../Models/announcement.model");
+const { notifyAnnouncement } = require("../utils/announcementNotify.utils");
 const uidmodel = require("../Models/UIDmodel.model");
 const LeaveBalance = require("../Models/leavebalance.model");
 const Leave = require("../Models/leave.model");
@@ -2988,6 +2989,13 @@ const createannouncement = async (req, res, next) => {
       expiresAt,
       createdBy: req.superAdmin._id,
       createdByModel: "SuperAdmin",
+    });
+
+    // bell notification for everyone in the audience (never blocks the response)
+    notifyAnnouncement({
+      announcement,
+      creatorId: req.superAdmin._id,
+      creatorModel: "SuperAdmin",
     });
 
     res.status(201).json({
