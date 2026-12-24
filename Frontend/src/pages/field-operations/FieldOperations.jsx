@@ -74,6 +74,7 @@ import FieldMap from "./FieldMap";
 const newId = () =>
   window.crypto?.randomUUID?.() ||
   `field_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+const EMPTY_ARRAY = Object.freeze([]);
 const MIN_VISIT_MINUTES = 20;
 const formatTime = (value) =>
   value
@@ -473,11 +474,11 @@ function RouteTrail({
   big = false,
 }) {
   const { data, isLoading } = useFieldRoute(employeeId, date, undefined, !date);
-  const gpsPoints = data?.points || [];
+  const gpsPoints = data?.points || EMPTY_ARRAY;
   const points = data?.routePoints || gpsPoints;
-  const sessions = data?.sessions || [];
+  const sessions = data?.sessions || EMPTY_ARRAY;
   const summary = data?.summary;
-  const dayVisits = data?.visits || [];
+  const dayVisits = data?.visits || EMPTY_ARRAY;
 
   const MIN_MOVE_METERS = 25;
   const MAX_USABLE_ACCURACY_METERS = 75;
@@ -563,7 +564,11 @@ function RouteTrail({
       roadSnapKeyRef.current = cacheKey;
     }
     if (!rawPath.length) {
-      setRoadPath([]);
+      setRoadPath((current) => {
+        if (current !== null && current.length === 0) return current;
+        return [];
+      });
+      setSnappingRoads(false);
       return;
     }
     const controller = new AbortController();

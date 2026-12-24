@@ -278,7 +278,7 @@ function Calendar({ month, joiningDate, attendanceMap=new Map(), approvedLeaves=
     weekoff:{ bg:"bg-slate-100", text:"text-slate-500 font-medium" },
     future:{ bg:"", text:"text-[#d4c8c4]" },
     pending:{ bg:"bg-gray-50", text:"text-gray-400 font-medium" },
-    before_joining:{ bg:"", text:"text-[#cfc6c1] opacity-35" },
+    before_joining:{ bg:"bg-[#f7f4f2]", text:"text-[#a8998f] font-medium" },
   };
 
   return (
@@ -294,7 +294,7 @@ function Calendar({ month, joiningDate, attendanceMap=new Map(), approvedLeaves=
           return (
             <div
               key={i}
-              title={cell ? ([cell.label ? `Holiday: ${cell.label}` : cell.status.replace(/_/g," "), ...(meetingDays.get(cell.day)||[]).map(m=>`Meeting: ${m.title}`)].join(" · ")) : ""}
+              title={cell ? ([cell.label ? `Holiday: ${cell.label}` : (cell.status==="before_joining" ? "Before joining - not counted" : cell.status.replace(/_/g," ")), ...(meetingDays.get(cell.day)||[]).map(m=>`Meeting: ${m.title}`)].join(" · ")) : ""}
               className={`relative aspect-square flex items-center justify-center rounded text-[10px] font-sans transition-transform hover:scale-110 cursor-default ${s.bg} ${s.text} ${cell?.isToday?"outline outline-[1.5px] outline-[#730042] outline-offset-[-1.5px]":""}`}
             >
               {cell?.day}
@@ -1013,4 +1013,4 @@ export default function EmployeeDashboard() {
       </div>
     </div>
   );
-} 
+}

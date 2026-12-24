@@ -313,7 +313,16 @@ export default function AttendanceDetailsModal({ open, onClose, useOverviewHook,
   // working_status isn't "working" must never appear in this directory —
   // no name, no attendance data — regardless of tab, filters, or search.
   const isActiveEmployee = (p) => (p?.working_status || "working").toLowerCase() === "working";
-  const rows = (activeQuery.data?.data ?? []).filter(isActiveEmployee);
+  // Consultants and Contract employees are NOT required to punch attendance
+  // (they fill timesheets instead), so they are left out of this directory,
+  // its stats, the CSV exports and the bulk history entirely.
+  const isAttendanceRequired = (p) => {
+    const type = String(p?.employeeType ?? p?.employee_type ?? p?.employment_type ?? "")
+      .toLowerCase()
+      .replace(/[\s_-]+/g, " ");
+    return !/\b(consultant|contract|contractor|contractual)\b/.test(type);
+  };
+  const rows = (activeQuery.data?.data ?? []).filter(isActiveEmployee).filter(isAttendanceRequired);
 
   const STATUS_FILTER_OPTIONS = [
     { value: "all", label: "All Status" },

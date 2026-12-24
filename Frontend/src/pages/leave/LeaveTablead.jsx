@@ -1,4 +1,5 @@
 import React, { useRef, useState } from "react";
+import LeaveDatePicker, { isWeekendStr } from "../../components/leave/LeaveDatePicker";
 import { useGetMeAdmin } from "../../auth/server-state/adminauth/adminauth.hook";
 import RejectReasonModal from "../../components/leave/RejectReasonModal";
 import {
@@ -821,7 +822,9 @@ const ApplyLeavePanel = ({ admin, leaveBalance, showToast }) => {
     const e = {};
     if (!form.leaveType) e.leaveType = "Select a leave type";
     if (!form.startDate) e.startDate = "Required";
+    else if (isWeekendStr(form.startDate)) e.startDate = "Leave cannot start on a Saturday or Sunday";
     if (!form.endDate)   e.endDate   = "Required";
+    else if (isWeekendStr(form.endDate)) e.endDate = "Leave cannot end on a Saturday or Sunday";
     if ((form.reason || "").trim().length < 10) e.reason = "Minimum 10 characters";
     if (form.startDate && form.endDate && new Date(form.endDate) < new Date(form.startDate)) e.endDate = "End date cannot precede start date";
     const selectedDays = daysDiff(form.startDate, form.endDate);
@@ -919,17 +922,18 @@ const ApplyLeavePanel = ({ admin, leaveBalance, showToast }) => {
             </select>
           </FormField>
           <FormField label="Start Date" error={errors.startDate}>
-            <input
-              type="date" value={form.startDate} min={todayStr()}
-              onChange={(e) => set("startDate", e.target.value)}
+            <LeaveDatePicker
+              value={form.startDate}
+              onChange={(v) => set("startDate", v)}
               className="w-full px-3 sm:px-3.5 py-2.5 rounded-[12px] text-[13px] text-[#1C1028] outline-none transition-all focus:ring-[3px] focus:ring-[rgba(139,58,138,0.10)] min-h-[44px]"
               style={{ background: "#FDFBFF", border: `1.5px solid ${ib("startDate")}` }}
             />
           </FormField>
           <FormField label="End Date" error={errors.endDate}>
-            <input
-              type="date" value={form.endDate} min={form.startDate || todayStr()}
-              onChange={(e) => set("endDate", e.target.value)}
+            <LeaveDatePicker
+              value={form.endDate}
+              onChange={(v) => set("endDate", v)}
+              min={form.startDate || undefined}
               className="w-full px-3 sm:px-3.5 py-2.5 rounded-[12px] text-[13px] text-[#1C1028] outline-none transition-all focus:ring-[3px] focus:ring-[rgba(139,58,138,0.10)] min-h-[44px]"
               style={{ background: "#FDFBFF", border: `1.5px solid ${ib("endDate")}` }}
             />
@@ -1163,7 +1167,7 @@ const AllLeavesPanel = ({ showToast, canForward, forwardLabel }) => {
   const employeeLeaves = Array.isArray(rawData?.employeeLeaves?.leaves) ? rawData.employeeLeaves.leaves : [];
 
   const isStatus = (leave, key) => {
-    if (key === "pending")   return leave.status?.includes("pending") || leave.status === "forwarded_admin";
+    if (key === "pending")   return leave.status?.includes("pending") || leave.status?.includes("forwarded");
     if (key === "approved")  return leave.status?.includes("approved");
     if (key === "rejected")  return leave.status?.includes("rejected");
     if (key === "forwarded") return leave.status?.includes("forwarded");

@@ -1,4 +1,5 @@
 import React, { useRef, useState } from "react";
+import LeaveDatePicker, { isWeekendStr } from "../../components/leave/LeaveDatePicker";
 import RejectReasonModal from "../../components/leave/RejectReasonModal";
 import {
   LeaveTrackerDropdown,
@@ -577,6 +578,28 @@ const FORWARDED_STATUSES = [
   "pending_coadmin",
   "pending_superadmin",
 ];
+
+// Leaves that other people forwarded TO this manager (shown in the "Forwarded
+// Leaves" / "Manager Leaves" tabs) and that still wait for his decision.
+// actionableByMe is false once he has forwarded the leave on.
+const isForwardedToMePending = (leave, leaveFor) =>
+  leave?.actionableByMe !== false &&
+  (leaveFor === "manager"
+    ? leave?.status === "pending_reporting_manager"
+    : leave?.status === "forwarded_reporting_manager");
+
+// kind: "employee" | "manager" | undefined (= both)
+const countForwardedToMePending = (data, kind) =>
+  (kind === "manager"
+    ? 0
+    : (data?.employeeLeaves?.leaves || []).filter((l) =>
+        isForwardedToMePending(l, "employee"),
+      ).length) +
+  (kind === "employee"
+    ? 0
+    : (data?.managerLeaves?.leaves || []).filter((l) =>
+        isForwardedToMePending(l, "manager"),
+      ).length);
 
 const NON_ACTIONABLE = [
   "approved_manager",
@@ -1545,6 +1568,8 @@ const EmployeeLeavesPanel = ({ showToast }) => {
   const PAGE_SIZE = 5;
 
   const { data: rawLeaves, isLoading, refetch } = useGetAllManagerLeaves();
+  const { data: fwdToMeData } = useGetForwardedLeavesManager();
+  const fwdToMePending = countForwardedToMePending(fwdToMeData, "employee");
   const acceptMut = useAcceptLeaveRequest();
   const rejectMut = useRejectLeaveRequest();
   const forwardMut = useForwardLeaveToReportingManager();
@@ -1562,7 +1587,10 @@ const EmployeeLeavesPanel = ({ showToast }) => {
         ? FORWARDED_STATUSES.includes(l.status)
         : l.status === key;
   const statusFiltered = leaves.filter((l) => matchesFilter(l, filter));
-  const count = (key) => leaves.filter((l) => matchesFilter(l, key)).length;
+  // "Pending" = waiting on this manager: own team's pending leaves + leaves forwarded to him
+  const count = (key) =>
+    leaves.filter((l) => matchesFilter(l, key)).length +
+    (key === "pending_manager" || key === "all" ? fwdToMePending : 0);
 
   const filtered = statusFiltered.filter((l) => {
     const emp = l.employee || {};
@@ -1632,6 +1660,8 @@ const EmployeeLeavesPanel = ({ showToast }) => {
 
   return (
     <div>
+      {/* Summary cards (Total / Pending / Approved / Forwarded) - hidden for now.
+         The pending count is shown on the 'Employee Leaves' tab and in the sidebar instead.
       <div className="mlw-summary-counters">
         {[
           {
@@ -1701,6 +1731,7 @@ const EmployeeLeavesPanel = ({ showToast }) => {
           </div>
         ))}
       </div>
+      */}
 
       <FilterExportBar
         search={search}
@@ -1763,7 +1794,9 @@ const EmployeeLeavesPanel = ({ showToast }) => {
       </div>
 
       {filtered.length === 0 ? (
-        <EmptyState msg="No leave requests found" />
+        (filter === "pending_manager" || filter === "all") && fwdToMePending > 0 ? null : (
+          <EmptyState msg="No leave requests found" />
+        )
       ) : (
         paged.map((leave, idx) => {
           const emp = leave.employee || {};
@@ -1888,6 +1921,10 @@ const EmployeeLeavesPanel = ({ showToast }) => {
         })
       )}
       <Pagination page={page} setPage={setPage} totalPages={totalPages} />
+      {/* employee leaves forwarded to this manager also appear here (All + Pending) */}
+      {(filter === "pending_manager" || filter === "all") && (
+        <ForwardedLeavesPanel showToast={showToast} onlyType="employee" pendingOnly />
+      )}
       <RejectReasonModal
         open={!!rejectTarget}
         loading={rejectMut.isPending}
@@ -1903,7 +1940,7 @@ const EmployeeLeavesPanel = ({ showToast }) => {
 };
 
 // onlyType: "employee" | "manager" -> show just that list (no inner chips).
-const ForwardedLeavesPanel = ({ showToast, onlyType }) => {
+const ForwardedLeavesPanel = ({ showToast, onlyType, pendingOnly = false }) => {
   const [activeTab, setActiveTab] = useState(onlyType || "employee");
   const [processingId, setProcessingId] = useState(null);
   const [rejectTarget, setRejectTarget] = useState(null);
@@ -1913,12 +1950,11 @@ const ForwardedLeavesPanel = ({ showToast, onlyType }) => {
   const rejectFwdMut = useRejectForwardedLeave();
   const forwardChainMut = useForwardLeaveUpChain();
 
-  // A leave that was handled by the employee's own reporting manager
-  // (pending / approved / rejected at the manager stage) was never forwarded
-  // up the chain, so it must not show in the Forwarded Leaves tab.
-  const MANAGER_STAGE_STATUSES = ["pending_manager", "approved_manager", "rejected_manager"];
+  // Leaves already approved/rejected by THIS manager are final; they must not
+  // show up again under "Forwarded" (only leaves that were actually forwarded).
+  const MANAGER_FINAL_STATUSES = ["pending_manager", "approved_manager", "rejected_manager"];
   const employeeLeaves = (rawData?.employeeLeaves?.leaves || []).filter(
-    (l) => !MANAGER_STAGE_STATUSES.includes(l.status),
+    (l) => !MANAGER_FINAL_STATUSES.includes(l.status),
   );
   const managerLeaves = rawData?.managerLeaves?.leaves || [];
 
@@ -2130,18 +2166,30 @@ const ForwardedLeavesPanel = ({ showToast, onlyType }) => {
               </>
             ) : (
               <span
-                style={{
-                  fontSize: 11,
-                  fontWeight: 600,
-                  color: "#9B8BAE",
-                  fontFamily: "'DM Sans',sans-serif",
-                  padding: "5px 9px",
-                }}
-              >
-                {/^(approved|rejected)/.test(leave.status)
-                  ? "Decided"
-                  : "Forwarded by you"}
-              </span>
+  style={{
+    fontSize: 11,
+    fontWeight: 700,
+    color: leave.status.startsWith("approved")
+      ? "#14803D"
+      : leave.status.startsWith("rejected")
+        ? "#DC2626"
+        : "#9B8BAE",
+    background: leave.status.startsWith("approved")
+      ? "#DCFCE7"
+      : leave.status.startsWith("rejected")
+        ? "#FEE2E2"
+        : "#F3F4F6",
+    borderRadius: 6,
+    fontFamily: "'DM Sans',sans-serif",
+    padding: "5px 10px",
+  }}
+>
+  {leave.status.startsWith("approved")
+    ? "Approved"
+    : leave.status.startsWith("rejected")
+      ? "Rejected"
+      : "Forwarded by you"}
+</span>
             )}
           </div>
         </div>
@@ -2154,7 +2202,47 @@ const ForwardedLeavesPanel = ({ showToast, onlyType }) => {
     );
   };
 
-  if (isLoading) return <Spinner />;
+  if (isLoading) return pendingOnly ? null : <Spinner />;
+
+  // Compact mode used inside "Employee Leaves > Pending": only the leaves that
+  // were forwarded to this manager and still need his decision.
+  if (pendingOnly) {
+    const pe = employeeLeaves.filter((l) => isForwardedToMePending(l, "employee"));
+    const pm =
+      onlyType === "employee"
+        ? []
+        : managerLeaves.filter((l) => isForwardedToMePending(l, "manager"));
+    if (pe.length + pm.length === 0) return null;
+    return (
+      <div>
+        <div
+          style={{
+            fontSize: 11,
+            fontWeight: 700,
+            letterSpacing: ".6px",
+            textTransform: "uppercase",
+            color: "#1D4ED8",
+            margin: "6px 0 12px",
+            fontFamily: "'DM Sans',sans-serif",
+          }}
+        >
+          Forwarded to you ({pe.length + pm.length})
+        </div>
+        {pe.map((l, i) => renderCard(l, i, "employee"))}
+        {pm.map((l, i) => renderCard(l, i, "manager"))}
+        <RejectReasonModal
+          open={!!rejectTarget}
+          loading={rejectFwdMut.isPending}
+          onClose={() => setRejectTarget(null)}
+          onConfirm={async (reason) => {
+            const target = rejectTarget;
+            await handleAction(target.leaveId, target.leaveFor, "reject", reason);
+            setRejectTarget(null);
+          }}
+        />
+      </div>
+    );
+  }
 
   const innerTabs = [
     { key: "employee", label: `Employee (${employeeLeaves.length})` },
@@ -2624,7 +2712,9 @@ const ApplyLeavePanel = ({ manager, showToast }) => {
     const e = {};
     if (!form.leaveType) e.leaveType = "Select a leave type";
     if (!form.startDate) e.startDate = "Required";
+    else if (isWeekendStr(form.startDate)) e.startDate = "Leave cannot start on a Saturday or Sunday";
     if (!form.endDate) e.endDate = "Required";
+    else if (isWeekendStr(form.endDate)) e.endDate = "Leave cannot end on a Saturday or Sunday";
     if ((form.reason || "").trim().length < 10)
       e.reason = "Minimum 10 characters";
     if (
@@ -2756,21 +2846,18 @@ const ApplyLeavePanel = ({ manager, showToast }) => {
               </select>
             </FormField>
             <FormField label="Start Date" error={errors.startDate}>
-              <input
-                type="date"
+              <LeaveDatePicker
                 value={form.startDate}
-                onChange={(e) => set("startDate", e.target.value)}
-                min={todayStr()}
+                onChange={(v) => set("startDate", v)}
                 className="mlw-input"
                 style={{ border: `1.5px solid ${ib("startDate")}` }}
               />
             </FormField>
             <FormField label="End Date" error={errors.endDate}>
-              <input
-                type="date"
+              <LeaveDatePicker
                 value={form.endDate}
-                onChange={(e) => set("endDate", e.target.value)}
-                min={form.startDate || todayStr()}
+                onChange={(v) => set("endDate", v)}
+                min={form.startDate || undefined}
                 className="mlw-input"
                 style={{ border: `1.5px solid ${ib("endDate")}` }}
               />
@@ -3700,6 +3787,19 @@ const ManagerLeaveWFH = () => {
   const manager = meData?.manager || null;
   const leavebalance = meData?.leavebalance || [];
 
+  // Number of employee leave requests waiting for this manager's action.
+  // Same query as the Employee Leaves panel, so no extra API call.
+  const { data: tabLeaves } = useGetAllManagerLeaves();
+  const { data: tabForwarded } = useGetForwardedLeavesManager();
+  // own team's pending leaves + leaves forwarded to this manager that await his decision
+  const tabBadges = {
+    employeeLeaves:
+      extractArray(tabLeaves).filter((l) => l.status === "pending_manager").length +
+      countForwardedToMePending(tabForwarded, "employee"),
+    forwardedLeaves: countForwardedToMePending(tabForwarded, "employee"),
+    managerLeaves: countForwardedToMePending(tabForwarded, "manager"),
+  };
+
   const showToast = (message, type = "success") => {
     setToast({ visible: true, message, type });
     setTimeout(() => setToast((p) => ({ ...p, visible: false })), 3400);
@@ -3851,6 +3951,26 @@ const ManagerLeaveWFH = () => {
                 onClick={() => setTab(t.key)}
               >
                 {t.label}
+                {(tabBadges[t.key] || 0) > 0 && (
+                  <span
+                    style={{
+                      marginLeft: 7,
+                      minWidth: 18,
+                      height: 18,
+                      padding: "0 5px",
+                      borderRadius: 999,
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      fontSize: 10,
+                      fontWeight: 700,
+                      background: active ? "#fff" : "#EB5757",
+                      color: active ? "#6B1A4A" : "#fff",
+                    }}
+                  >
+                    {tabBadges[t.key] > 99 ? "99+" : tabBadges[t.key]}
+                  </span>
+                )}
               </button>
             );
           })}

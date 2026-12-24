@@ -535,7 +535,7 @@ function Calendar({ month, joiningDate, attendanceMap = new Map(), myApprovedLea
     weekoff:        { background: "#f1f5f9", color: "#64748b", fontWeight: 500 },
     future:         { color: "#d4c8c4", fontWeight: 400 },
     pending:        { background: "#f8fafc", color: "#94a3b8", fontWeight: 500 },
-    before_joining: { color: "#ede5e0", fontWeight: 400, background: "transparent" },
+    before_joining: { color: "#a8998f", fontWeight: 500, background: "#f7f4f2" },
   };
 
   return (
@@ -550,20 +550,16 @@ function Calendar({ month, joiningDate, attendanceMap = new Map(), myApprovedLea
           <div
             key={i}
             className="md-cal-day"
-            title={cell ? ([cell.label ? `Holiday: ${cell.label}` : cell.status.replace("_", " "), ...(meetingDays.get(cell.day) || []).map((m) => `Meeting: ${m.title}`)].join(" · ")) : ""}
+            title={cell ? ([cell.label ? `Holiday: ${cell.label}` : (cell.status === "before_joining" ? "Before joining - not counted" : cell.status.replace("_", " ")), ...(meetingDays.get(cell.day) || []).map((m) => `Meeting: ${m.title}`)].join(" · ")) : ""}
             style={{
               outline: cell?.isToday ? "1.5px solid #730042" : "none",
               outlineOffset: -1.5,
-              opacity: cell?.status === "before_joining" ? 0.3 : 1,
+              opacity: 1,
               position: "relative",
               ...(cell ? calStyle[cell.status] ?? {} : {}),
             }}
           >
-            {cell?.status === "before_joining" ? (
-              <span style={{ fontSize: 8, opacity: 0.4 }}>{cell.day}</span>
-            ) : (
-              cell?.day
-            )}
+            {cell?.day}
             {cell && meetingDays.has(cell.day) && <span style={{ position:"absolute", bottom:2, left:"50%", transform:"translateX(-50%)", width:4, height:4, borderRadius:"50%", background:"#730042" }} />}
           </div>
         ))}

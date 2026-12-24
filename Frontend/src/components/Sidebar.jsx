@@ -39,6 +39,9 @@ import { useAdminLogout } from "../auth/server-state/adminauth/adminauth.hook";
 import { useLogoutManager } from "../auth/server-state/manager/managerauth/managerauth.hook";
 import { useLogoutUser } from "../auth/server-state/employee/employeeauth/employeeauth.hook";
 import { useLogoutSuperAdmin } from "../auth/server-state/superadmin/auth/suauth.hook";
+import { useGetAllManagerLeaves, useGetForwardedLeavesManager } from "../auth/server-state/manager/managerleave/managerleave.hook";
+import { useGetForwardedLeaves as useGetAdminForwardedLeaves } from "../auth/server-state/adminleave/adminleave.hook";
+import { useShowAllLeaves as useSuperAdminAllLeaves } from "../auth/server-state/superadmin/leave/suleave.hook";
 import { usePermissionStore } from "../auth/store/permission/permissionStore";
 import { usePlanFeatures } from "../auth/server-state/planFeature/planFeature.hook";
 import { clearAgentToken } from "../pages/utils/Desktopagent";
@@ -237,6 +240,86 @@ const menuByRole = {
   manager:    managerMenu,
   employee:   employeeMenu,
 };
+
+// Live count of leave requests waiting for the logged-in approver's action,
+// shown next to "Leave" in the sidebar. Each role has its own small component
+// so that role's query runs ONLY when it is rendered (role + Leave item).
+const LEAVE_MENU_PATHS = {
+  manager: "/leave-manager",
+  admin: "/leave-admin",
+  superadmin: "/superadmin-leaves",
+};
+
+const asList = (x) => (Array.isArray(x) ? x : []);
+
+function LeaveBadgeView({ count, collapsed, active }) {
+  if (!count) return null;
+  return (
+    <span
+      className={`inline-flex items-center justify-center rounded-full text-[10px] font-bold leading-none flex-shrink-0 min-w-[18px] h-[18px] px-1 ${
+        collapsed ? "absolute -top-2 -right-2 border-2 border-white" : ""
+      } ${active && !collapsed ? "bg-white text-[#730042]" : "bg-[#EB5757] text-white"}`}
+      title={`${count} pending leave request${count === 1 ? "" : "s"}`}
+    >
+      {count > 99 ? "99+" : count}
+    </span>
+  );
+}
+
+function ManagerLeaveBadge(props) {
+  const { data } = useGetAllManagerLeaves();
+  const { data: fwd } = useGetForwardedLeavesManager();
+  const list = Array.isArray(data)
+    ? data
+    : data?.leaves || data?.data || data?.records || data?.list || [];
+  // own team's pending leaves + leaves forwarded TO this manager that still need his decision
+  const own = asList(list).filter((l) => l?.status === "pending_manager").length;
+  const forwarded =
+    asList(fwd?.employeeLeaves?.leaves).filter(
+      (l) => l?.actionableByMe !== false && l?.status === "forwarded_reporting_manager",
+    ).length +
+    asList(fwd?.managerLeaves?.leaves).filter(
+      (l) => l?.actionableByMe !== false && l?.status === "pending_reporting_manager",
+    ).length;
+  return <LeaveBadgeView count={own + forwarded} {...props} />;
+}
+
+function AdminLeaveBadge(props) {
+  const { data } = useGetAdminForwardedLeaves();
+  const actionable = [
+    "pending_reporting_manager",
+    "pending_admin",
+    "pending_coadmin",
+    "forwarded_admin",
+    "forwarded_reporting_manager",
+    "pending_manager",
+  ];
+  const all = [
+    ...asList(data?.employeeLeaves?.leaves),
+    ...asList(data?.managerLeaves?.leaves),
+  ];
+  // leaves this admin already forwarded are still pending, so they are counted too
+  const count = all.filter((l) => actionable.includes(l?.status)).length;
+  return <LeaveBadgeView count={count} {...props} />;
+}
+
+function SuperAdminLeaveBadge(props) {
+  const { data } = useSuperAdminAllLeaves();
+  const all = [
+    ...asList(data?.adminLeaves?.leaves),
+    ...asList(data?.managerLeaves?.leaves),
+    ...asList(data?.employeeLeaves?.leaves),
+  ];
+  const count = all.filter((l) => l?.status === "pending_superadmin").length;
+  return <LeaveBadgeView count={count} {...props} />;
+}
+
+function LeaveCountBadge({ role, ...props }) {
+  if (role === "manager") return <ManagerLeaveBadge {...props} />;
+  if (role === "admin") return <AdminLeaveBadge {...props} />;
+  if (role === "superadmin") return <SuperAdminLeaveBadge {...props} />;
+  return null; // employees only apply for leave, they have nothing to approve
+}
 
 // NOTE: added `className` (default "") to props so the parent
 // (MainLayout) can pass positioning/sticky classes down to the
@@ -541,13 +624,19 @@ function Sidebar({ collapsed, setCollapsed, className = "" }) {
                       ${!active && !allowed ? "text-gray-400 cursor-not-allowed" : ""}
                     `}
                   >
-                    <span className={`text-sm flex-shrink-0 ${!allowed ? "opacity-50" : ""}`}>
+                    <span className={`relative text-sm flex-shrink-0 ${!allowed ? "opacity-50" : ""}`}>
                       {item.icon}
+                      {collapsed && allowed && LEAVE_MENU_PATHS[role] === item.path && (
+                        <LeaveCountBadge role={role} collapsed active={active} />
+                      )}
                     </span>
 
                     {!collapsed && (
                       <span className="flex-1 flex items-center justify-between text-sm">
                         <span className={!allowed ? "opacity-50" : ""}>{item.name}</span>
+                        {allowed && LEAVE_MENU_PATHS[role] === item.path && (
+                          <LeaveCountBadge role={role} active={active} />
+                        )}
                         {!allowed && planLocked && (
                           <span className="text-[9px] font-semibold uppercase tracking-wide text-[#CD166E] flex-shrink-0" title="Upgrade to Advance or Enterprise">
                             Upgrade
